@@ -115,13 +115,14 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
     const zone = drone.interceptZone;
     if (!zone) continue;
     drone.interceptZone = null;
-    // 以施法点为中心的行/列 3 格范围
+    // 以施法点为中心的行/列 3 格范围 (与 HarvestRow/Col 等行/列操作一致):
+    // 行 = 同一行内以施法点为中心的 3 格 (x ±1, y 相同); 列 = 同一列内 (x 相同, y ±1)。
     for (const other of world.drones) {
       if (other.player === drone.player || other.bounty <= 0) continue;
-      const dist = zone.axis === 'row'
-        ? Math.abs(other.position[1] - zone.center[1])
-        : Math.abs(other.position[0] - zone.center[0]);
-      if (dist > 1) continue;
+      const inZone = zone.axis === 'row'
+        ? other.position[1] === zone.center[1] && Math.abs(other.position[0] - zone.center[0]) <= 1
+        : other.position[0] === zone.center[0] && Math.abs(other.position[1] - zone.center[1]) <= 1;
+      if (!inZone) continue;
       const bounty = other.bounty;
       other.bounty = 0;
       world.players[drone.player].money += bounty;

@@ -579,18 +579,42 @@ describe('engine: 能量机制', () => {
     const w = combat();
     w.drones[0].energy = 6;
     w.drones[0].position = [4, 3];
-    w.drones[2].position = [9, 3]; // 行距 0, 范围内
+    w.drones[2].position = [5, 3]; // 同一行, 行内 1 格, 范围内
     w.drones[2].bounty = 7;
-    w.drones[3].position = [6, 5]; // 行距 2, 范围外
+    w.drones[3].position = [6, 3]; // 同一行但超出 3 格, 范围外
     w.drones[3].bounty = 8;
     const events = stepTurn(w, actions([0, { type: 'interceptRow' }]));
     const intercepts = eventsOfType(events, 'intercept');
-    expect(intercepts).toHaveLength(1); // 只拦到行距 0 的 drone2
+    expect(intercepts).toHaveLength(1); // 只拦到行内 3 格中的 drone2
     expect((intercepts[0] as any).thief).toBe(2);
     expect(w.drones[2].bounty).toBe(0);
-    expect(w.drones[3].bounty).toBe(8); // 范围外不受影响
+    expect(w.drones[3].bounty).toBe(8); // 超出 3 格不受影响
     expect(w.players[0].money).toBe(27); // 20 + 7
     expect(w.drones[0].energy).toBe(0); // 6 - 6
+  });
+
+  it('行/列拦截只覆盖施法点周围的 3 格, 不会误伤远处的偷菜无人机 (回归)', () => {
+    const w = combat();
+    w.drones[0].energy = 30;
+    w.drones[0].position = [4, 3]; // 施法点 (P1)
+    // P2 的偷菜无人机停在 P1 半场深处 (x < 7, 不会自动 stash): 与施法点同行但相距 4 格
+    w.drones[2].position = [0, 3];
+    w.drones[2].bounty = 7;
+    let events = stepTurn(w, actions([0, { type: 'interceptRow' }]));
+    expect(eventsOfType(events, 'intercept')).toHaveLength(0);
+    expect(w.drones[2].bounty).toBe(7);
+
+    // 列拦截同样只覆盖同一列的 3 格: (4,6) 与施法点同列但相距 3 格
+    w.drones[2].position = [4, 6];
+    events = stepTurn(w, actions([0, { type: 'interceptCol' }]));
+    expect(eventsOfType(events, 'intercept')).toHaveLength(0);
+    expect(w.drones[2].bounty).toBe(7);
+
+    // 行拦截不应覆盖不同行: (4,4) 与施法点同列不同行 (旧实现会因行距 1 误伤)
+    w.drones[2].position = [4, 4];
+    events = stepTurn(w, actions([0, { type: 'interceptRow' }]));
+    expect(eventsOfType(events, 'intercept')).toHaveLength(0);
+    expect(w.drones[2].bounty).toBe(7);
   });
 
   it('InterceptCol: 拦截以施法点为中心的列 3 格内对方偷菜无人机', () => {
