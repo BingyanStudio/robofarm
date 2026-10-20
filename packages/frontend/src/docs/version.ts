@@ -19,6 +19,16 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
     {
+        version: '2.3.3',
+        title: 'v2.3.3',
+        items: [
+            '## Bug 修复',
+            '修复多人对战历史记录下载回放得到空 JSON (`{}`) 的问题; 回放现在可以正常播放与统计',
+            '## 新增',
+            '多人对战历史记录每场对局新增 "观看" 按钮, 可直接打开回放界面播放',
+        ],
+    },
+    {
         version: '2.3.2',
         title: 'v2.3.2',
         items: [
