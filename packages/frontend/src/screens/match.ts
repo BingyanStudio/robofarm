@@ -143,6 +143,11 @@ export function matchScreen(root: HTMLElement): void {
           el('span', { class: 'muted', text: fmtTime(r.created_at) }),
         ]);
         const actions = el('div', { class: 'row-actions' }, []);
+        const watchBtn = button('观看', () => (location.hash = `#/replay?id=${r.id}`), {
+          class: 'btn btn-small btn-start',
+        });
+        watchBtn.addEventListener('click', (e) => e.stopPropagation());
+        actions.append(watchBtn);
         const statBtn = button('统计', () => {
           void (async () => {
             const res = await api.get(`/combat/replay/${r.id}`);

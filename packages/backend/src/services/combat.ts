@@ -1,6 +1,6 @@
 // 竞技模式服务: 对战房间管理、比赛推演、WebSocket 直播、回放存储。
 import { WebSocket } from 'ws';
-import { GameController, compilePlayerCode, DEFAULT_MAX_TURNS, GameEvent, ReplayRecorder } from '@robofarm/shared';
+import { GameController, compilePlayerCode, DEFAULT_MAX_TURNS, GameEvent, ReplayRecorder, ReplayFile } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
 import { getCombatCode, insertMatch, getMatch, listMatchesForUser, recordCombatResult, getUserById, listCombatCodesExcluding, ensureCwd } from '../db';
 import { randomBytes } from 'node:crypto';
@@ -255,16 +255,42 @@ export function matchHistory(userId: number) {
   return listMatchesForUser(userId);
 }
 
+/** 旧版对局回放格式 (直接保存事件流); 当前格式为 ReplayFile。 */
+interface LegacyReplay {
+  config: unknown;
+  events: GameEvent[];
+}
+
+/**
+ * 解析对局回放载荷, 兼容新旧格式:
+ * - 当前: ReplayFile (与单人回放同一格式, 播放时确定性重推演)
+ * - 旧版: { config, events } (直接保存事件流)
+ * 返回 null 表示数据无法识别。
+ */
+export function parseMatchReplayPayload(raw: string): ReplayFile | LegacyReplay | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+  const p = parsed as Partial<ReplayFile> & Partial<LegacyReplay>;
+  if (Array.isArray(p.rounds) && Array.isArray(p.players) && typeof p.maxTurns === 'number') {
+    return p as ReplayFile;
+  }
+  if (Array.isArray(p.events) && p.config != null) {
+    return p as LegacyReplay;
+  }
+  return null;
+}
+
 export function matchReplay(matchId: number, userId: number):
-  | { config: unknown; events: GameEvent[] }
+  | ReplayFile
+  | LegacyReplay
   | { error: string } {
   const m = getMatch(matchId);
   if (!m) return { error: '对局不存在' };
   if (m.player1_id !== userId && m.player2_id !== userId) return { error: '无权查看该对局' };
-  try {
-    const parsed = JSON.parse(m.replay) as { config: unknown; events: GameEvent[] };
-    return { config: parsed.config, events: parsed.events };
-  } catch {
-    return { error: '回放数据损坏' };
-  }
+  return parseMatchReplayPayload(m.replay) ?? { error: '回放数据损坏' };
 }
