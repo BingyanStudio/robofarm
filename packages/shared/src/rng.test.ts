@@ -1,5 +1,5 @@
 // pickThirstPoints: 缺水时机 = 均匀分布基准 + 每点 ±2 回合随机偏移, 且互不重合。
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { pickThirstPoints } from './rng';
 
 describe('pickThirstPoints: 均匀分布 + 随机偏移', () => {

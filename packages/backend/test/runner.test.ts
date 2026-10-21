@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll } from 'bun:test';
 import { pathToFileURL } from 'node:url';
 import { compilePlayerCode, setWasmUrl, TIMEOUT_MS } from '@robofarm/shared';
 import { NodeProgram } from '../src/runner/node-program';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { GameController } from './game-controller';
 import { snapshotOf } from './view';
 import {

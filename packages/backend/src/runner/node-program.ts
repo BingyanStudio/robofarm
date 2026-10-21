@@ -18,14 +18,14 @@ interface PendingRequest {
 }
 
 /**
- * worker 文件路径: 因打包产物位于 dist/runner/, 而 vitest / tsx / 发布版
+ * worker 文件路径: 因打包产物位于 dist/runner/, 而 Bun test / bun / 发布版
  * 的 __dirname 各不相同, 因此同时探测多个候选路径。
  */
 function resolveWorkerPath(): string {
   const candidates = [
     join(__dirname, 'runner.worker.js'), // 生产: dist/runner/
     join(__dirname, 'runner', 'runner.worker.js'), // 发布版: release/runner/
-    join(__dirname, '..', 'dist', 'runner', 'runner.worker.js'), // vitest: test/
+    join(__dirname, '..', 'dist', 'runner', 'runner.worker.js'), // bun test: test/
     join(__dirname, '..', '..', 'dist', 'runner', 'runner.worker.js'), // tsx: src/runner/
   ];
   return candidates.find((p) => existsSync(p)) ?? candidates[0];

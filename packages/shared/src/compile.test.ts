@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeAll } from 'vitest';
+import { describe, expect, it, beforeAll } from 'bun:test';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { compilePlayerCode, setWasmUrl } from './compile';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { stepTurn } from './engine';
 import { createCombatWorld, createSingleWorld, placeCrop } from './maps';
 import { CropState, CropType, GameEvent, TileType } from './types';

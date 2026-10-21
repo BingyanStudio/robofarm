@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { normalizeOp } from './ops';
 import { CollectWater, Clear, Harvest, Intercept, Move, NewDrone, Plant, PlantCol, PlantRow, Teleport, Water } from './player-api';
 import { CropType } from './types';

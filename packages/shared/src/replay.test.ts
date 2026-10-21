@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { GameController, PlayerProgram, PlayerTurnResult } from './game-controller';
 import { PlayerView } from './types';
 import { Move } from './player-api';
