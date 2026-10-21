@@ -15,7 +15,7 @@
     "dev:frontend": "npm run-script dev -w @robofarm/frontend"
   },
   "dependencies": {
-    "@babel/runtime": "^8.0.0",
-    "@uiw/codemirror-theme-tokyo-night": "^4.25.11"
+    "@babel/runtime": "^8.0.7",
+    "@uiw/codemirror-theme-tokyo-night": "^4.25.12"
   }
 }
