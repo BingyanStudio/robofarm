@@ -19,6 +19,22 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
     {
+        version: '2.4.0',
+        title: 'v2.4.0',
+        items: [
+            '## 单人模式',
+            '单人模式改为二级菜单, 可选择 "农业入门" 教程或 "种植挑战" 排行榜',
+            '新增 "农业入门" 关卡树: 从移动、种植、收获开始, 逐步学习浇水、肥力、能量、范围操作、地形改造与多无人机',
+            '教程支持主线/选修分支、拖拽查看、地图四角坐标, 并可点击 API 名称直达右侧手册',
+            '新增 "超越光速" 与 "多线程" 选修挑战',
+            '挑战地图抽象为 SingleChallenge, 回放记录 challengeId, 为后续轮换地图预留',
+            '## Bug 修复',
+            '修复本地单人回放 rounds 为空、无法重演的问题',
+            '修复关卡树拖拽后点击无法进入关卡的问题',
+            '修复右侧 API 手册顶部 MCP 与 Tab 随内容滚动的问题',
+        ],
+    },
+    {
         version: '2.3.3',
         title: 'v2.3.3',
         items: [
