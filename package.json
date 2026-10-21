@@ -6,16 +6,20 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run-script build -w @robofarm/shared && npm run-script build -w @robofarm/backend && npm run-script build -w @robofarm/frontend",
-    "package": "node scripts/package.mjs",
-    "test": "npm run-script test -w @robofarm/shared && npm run-script test -w @robofarm/backend",
-    "typecheck": "npm run-script typecheck -ws --if-present",
-    "dev:shared": "npm run-script dev -w @robofarm/shared",
-    "dev:backend": "npm run-script dev -w @robofarm/backend",
-    "dev:frontend": "npm run-script dev -w @robofarm/frontend"
+    "build": "bun run build:shared && bun run build:backend && bun run build:frontend",
+    "build:shared": "bun run --filter @robofarm/shared build",
+    "build:backend": "bun run --filter @robofarm/backend build",
+    "build:frontend": "bun run --filter @robofarm/frontend build",
+    "package": "bun scripts/package.mjs",
+    "test": "bun run --filter @robofarm/shared test && bun run --filter @robofarm/backend test",
+    "typecheck": "bun run --filter '*' typecheck",
+    "dev:shared": "bun run --filter @robofarm/shared dev",
+    "dev:backend": "bun run --filter @robofarm/backend dev",
+    "dev:frontend": "bun run --filter @robofarm/frontend dev"
   },
   "dependencies": {
     "@babel/runtime": "^8.0.7",
     "@uiw/codemirror-theme-tokyo-night": "^4.25.12"
-  }
+  },
+  "packageManager": "bun@1.4.0"
 }

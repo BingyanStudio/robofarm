@@ -1,13 +1,13 @@
 // 打包脚本: 构建全部包, 并把后端 + 前端产物打包成一个可独立部署的发布目录。
 //
-//   npm run package  →  生成 ./release/
+//   bun run package  →  生成 ./release/
 //
-// release/ 结构 (完全自包含, 只需 Node >= 24):
+// release/ 结构 (完全自包含, 只需 Bun):
 //   server.cjs                后端单文件 (express + 全部服务 + 内嵌 esbuild-wasm 浏览器入口)
 //   esbuild.wasm              玩家代码编译所需的 wasm (进程内加载, 无需 node_modules)
 //   runner/runner.worker.js   玩家代码执行沙箱 (worker_threads)
 //   public/                   前端构建产物 (由后端静态托管, 单端口访问)
-//   start.sh / start.cmd      启动脚本 ("可执行文件")
+//   start.sh / start.cmd      启动脚本 ("可执行文件", 需要 Bun)
 //   .env.example              环境变量示例
 //
 // 启动:  ./release/start.sh   (默认端口 3001)
@@ -24,7 +24,7 @@ const backend = join(root, 'packages/backend');
 const frontend = join(root, 'packages/frontend');
 
 console.log('==> 构建 shared / backend / frontend...');
-execSync('npm run build', { cwd: root, stdio: 'inherit' });
+execSync('bun run build', { cwd: root, stdio: 'inherit' });
 
 console.log('==> 清理并创建 release/...');
 rmSync(release, { recursive: true, force: true });
@@ -116,7 +116,7 @@ writeFileSync(
   join(release, 'start.sh'),
   `#!/usr/bin/env bash
 # RoboFarm 服务启动脚本 (Linux / macOS)
-# 用法: ./start.sh   (可在任意目录执行)
+# 用法: ./start.sh   (可在任意目录执行, 需要 Bun)
 # .env 与 data.db 均基于当前工作目录 (pwd), 不随脚本位置变化。
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -126,7 +126,7 @@ if [ -f ./.env ]; then
   . ./.env
   set +a
 fi
-exec node "$DIR/server.cjs" "$@"
+exec bun "$DIR/server.cjs" "$@"
 `
 );
 writeFileSync(
@@ -136,7 +136,7 @@ rem RoboFarm 服务启动脚本 (Windows)
 rem 在任意目录执行; .env 与 data.db 基于当前工作目录
 set "DIR=%~dp0"
 if exist .env call .env
-node "%DIR%server.cjs" %*
+bun "%DIR%server.cjs" %*
 `
 );
 chmodSync(join(release, 'start.sh'), 0o755);
@@ -145,7 +145,7 @@ chmodSync(join(release, 'server.cjs'), 0o755);
 const size = await dirSize(release);
 console.log('==> 打包完成: ./release/ (' + (size / 1024 / 1024).toFixed(1) + ' MB)');
 console.log('    启动: ./release/start.sh  (默认端口 3001, 可用 PORT/HOST 环境变量覆盖)');
-console.log('    或:   node release/server.cjs');
+console.log('    或:   bun release/server.cjs');
 
 async function dirSize(dir) {
   let total = 0;

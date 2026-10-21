@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/copy-wasm.mjs && vite",
-    "build": "node scripts/copy-wasm.mjs && tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "dev": "bun scripts/copy-wasm.mjs && bun x --bun vite",
+    "build": "bun scripts/copy-wasm.mjs && bun x --bun tsc --noEmit && bun x --bun vite build",
+    "preview": "bun x --bun vite preview",
+    "typecheck": "bun x --bun tsc --noEmit"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",
