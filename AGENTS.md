@@ -4,7 +4,7 @@ RoboFarm: 玩家编写 TypeScript 控制无人机的回合制农场游戏。设�
 [`agent/`](agent/AGENT.md) (游戏规则 / 前端 / 后端), 本文件补充实现层面的
 非显而易见知识。
 
-## 仓库结构 (npm workspaces)
+## 仓库结构 (Bun workspaces)
 
 ```
 packages/shared   游戏核心, 纯 TS, 零平台依赖 (仅 esbuild-wasm)
@@ -14,26 +14,25 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 ```
 
 **构建顺序依赖**: frontend/backend 依赖 shared 的 dist (exports map: `.` 与
-`./player` 两个入口)。开发 shared 时需 `npm run dev:shared` (tsc -w) 保持产物最新。
+`./player` 两个入口)。开发 shared 时需 `bun run dev:shared` (tsc -w) 保持产物最新。
 前端 vite.config.ts 将 `@robofarm/shared` 直接 alias 到 TS 源码 (无需重建 shared),
 但 **backend 始终使用 shared 的 dist**, 改动 shared 后必须重新构建才能在后端生效。
 
 ## 命令
 
-- `npm test` — shared + backend 的 vitest 测试; backend 的 `npm test` 会先 build。
-- `npm run build` — shared → backend (含 runner.worker.js 的 esbuild 打包) → frontend。
-- `npm run package` — 构建 + 打包出独立部署目录 `release/` (见下文"发布版打包")。
-  **每次修改完成后都要运行一次 `npm run package`**, 确认发布版构建未被改动破坏。
-- `npm run dev:backend` (tsx watch, 端口 3001) / `npm run dev:frontend` (vite, 5173, 已代理 /auth /single /combat /ws)。
+- `bun install` — 安装依赖 (唯一锁文件 `bun.lock`)。
+- `bun run test` — shared + backend 的全部测试 (Bun test); backend 的 `test` 会先 build。
+- `bun run build` — shared → backend (含 runner.worker.js 的 esbuild 打包) → frontend。
+- `bun run package` — 构建 + 打包出独立部署目录 `release/` (见下文"发布版打包")。
+  **每次修改完成后都要运行一次 `bun run package`**, 确认发布版构建未被改动破坏。
+- `bun run dev:backend` (bun --watch, 端口 3001) / `bun run dev:frontend` (vite, 5173, 已代理 /auth /single /combat /ws)。
 - 未配置 `GITHUB_CLIENT_ID` 时后端进入开发模式, 所有请求自动以 `local-dev` 登录。
-- 也可用 bun (仓库含 `bun.lock`): `bun install` / `bun run build` / `bun run test` / `bun run package`。
-  根 `package.json` 的工作区派发必须写 `npm run-script ... -w <pkg>` 而非 `npm run ...` —— bun 会把
-  脚本里的 `npm run` 改写为 `bun run`, 而 bun 不认 npm 的 `-w`, 会无限重入卡死; `run-script` 别名
-  可同时被 npm 与 bun 正常执行 (改根脚本时勿改回 `npm run`)。
+- 工作区脚本统一用 `bun run --filter <pkg> <script>` 派发; `bun x --bun tsc/vite` 强制 CLI 也运行在 Bun 上。
+- 不要重新引入 npm/package-lock 或 Node 运行时依赖 (项目工具链完全使用 Bun)。
 
 ## 发布版打包 (scripts/package.mjs)
 
-`npm run package` 生成完全自包含的 `release/` (只需目标机安装 Node >= 24, 无需 npm install):
+`bun run package` 生成完全自包含的 `release/` (只需目标机安装 Bun, 无需 bun install):
 
 - **server.cjs**: esbuild 把整个后端 (express + 全部服务) 打成单文件。
   关键技巧: `alias` 把 `esbuild-wasm` 指向其 **浏览器入口** (`lib/browser.js`),
@@ -51,16 +50,18 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - 其他文件: `runner/runner.worker.js` (沙箱, 经 node-program.ts 的
   `resolveWorkerPath()` 候选路径 `__dirname/runner/` 找到)、`public/` (前端产物,
   由 app.ts 的 `resolveFrontendDist()` 探测)、`start.sh`/`start.cmd`、`.env.example`。
-- 改了打包逻辑后重新 `npm run package` 并启动 `release/start.sh` 冒烟验证
+- 改了打包逻辑后重新 `bun run package` 并启动 `release/start.sh` 冒烟验证
   (单人验证会走内嵌 wasm 编译路径, 竞技对战会走 release/runner/ 的 worker)。
 
 ## 容器化 (Dockerfile)
 
-- 多阶段构建: `node:24-slim` 构建阶段 `npm ci && npm run package` 生成 `release/`,
-  运行阶段只拷贝 `release/` (无需 node_modules)。对外单端口 3001 暴露全部服务:
+- 多阶段构建: 构建与运行阶段均使用 `oven/bun:1-slim`; 构建阶段
+  `bun install --frozen-lockfile && bun run package` 生成 `release/`, 运行阶段只拷贝
+  `release/` 并用 `bun /app/server.cjs` 启动 (不依赖 Node, 无需 node_modules)。
+  对外单端口 3001 暴露全部服务:
   前端页面 / 后端 API / MCP (POST /mcp) / WS 直播。`.dockerignore` 排除 node_modules /
   dist / release / .env / data.db。
-- **数据卷**: 容器内 `/data` (node 用户, UID 1000) 为挂载点, 启动 cwd=/data →
+- **数据卷**: 容器内 `/data` (UID 1000) 为挂载点, 启动 cwd=/data →
   `data.db` 与 `.env` 都落在卷内 (db.ts 的 startCwd 在模块加载时捕获, 不会被
   index.ts 的 chdir 切走), 挂载 `-v 卷:/data` 即可持久化/备份。bind mount 需宿主目录
   对 UID 1000 可写。
@@ -241,7 +242,7 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 ## 平台执行细节与坑
 
 - **backend worker 路径**: `node-program.ts` 的 `resolveWorkerPath()` 探测多个
-  候选路径, 因为 vitest 下 `__dirname` 指向 test/ 而非 dist/runner/。改路径逻辑要小心。
+  候选路径, 因为 Bun test 下 `__dirname` 指向 test/ 而非 dist/runner/。改路径逻辑要小心。
 - **runner.worker.ts 被排除在 tsc 之外**, 由 `scripts/build-worker.mjs` (esbuild)
   单独打包到 dist/runner/runner.worker.js。改了 worker 必须重新 build backend,
   否则测试/运行仍在用旧产物 (本仓库踩过这个坑)。
@@ -311,7 +312,7 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
   "Type instantiation is excessively deep" —— 实现用底层 `Server` API +
   原生 JSON Schema, 不依赖 zod 类型推断。
 - 发布版已内嵌 MCP (esbuild 打包 SDK)。
-- `src/mcp-cli.ts` / `npm run mcp` 保留为 stdio 开发工具 (不对外文档化)。
+- `src/mcp-cli.ts` / `bun run mcp` 保留为 stdio 开发工具 (不对外文档化)。
 
 ## 后端 API 速览
 
@@ -352,8 +353,8 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - shared: `engine.test.ts` (回合语义/仲裁/偷菜/拦截), `maps.test.ts` (镜像对称),
   `compile.test.ts`, `game-controller.test.ts` (视图坐标/回合编排)。
 - backend: `test/runner.test.ts` (沙箱: 执行/日志/超时/加载错误/Node 全局隔离)。
-- vitest 配置了 30s 超时 (esbuild-wasm 初始化较慢)。
-- 改引擎/注册表/地图后跑 `npm test`; 改前端后至少 `npm run build -w @robofarm/frontend`。
+- 测试使用 Bun 内置 test runner (`bun:test`); 编译相关用例自带 30s 超时 (esbuild-wasm 初始化较慢)。
+- 改引擎/注册表/地图后跑 `bun run test`; 改前端后至少 `bun run --filter @robofarm/frontend build`。
 
 ## Bug
 

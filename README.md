@@ -58,7 +58,7 @@
 
 ## 架构
 
-项目采用 npm workspaces 组织，包含三个包：
+项目采用 Bun workspaces 组织，包含三个包：
 
 ```
 packages/
@@ -75,22 +75,22 @@ packages/
 
 ## 环境要求
 
-- Node.js >= 24（使用内置 `node:sqlite`，启动时输出 ExperimentalWarning，可忽略）
-- npm >= 10
+- Bun >= 1.4（包管理、脚本、构建、测试与服务器运行统一使用 Bun）
+- 无需单独安装 Node.js（源码仍通过 `node:` 兼容 API 运行在 Bun 上）
 
 ## 快速开始
 
 ```bash
-npm install
+bun install
 
 # 终端 1: 增量编译共享包 (修改 shared 源码后需重新构建, 亦可保持 tsc -w 运行)
-npm run dev:shared
+bun run dev:shared
 
 # 终端 2: 启动后端 (默认端口 3001)
-npm run dev:backend
+bun run dev:backend
 
 # 终端 3: 启动前端开发服务器 (默认端口 5173, 已配置代理到后端)
-npm run dev:frontend
+bun run dev:frontend
 ```
 
 访问 http://localhost:5173 。
@@ -101,22 +101,22 @@ npm run dev:frontend
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm run build` | 依次构建 shared → backend → frontend |
-| `npm run package` | 构建并生成可独立部署的 `release/` 目录（前端产物 + 后端单文件 + 启动脚本） |
-| `npm test` | 运行 shared 与 backend 的全部测试（vitest） |
-| `npm run typecheck` | 对所有包执行 `tsc --noEmit` |
-| `npm run dev:shared` | 共享包增量编译（tsc -w） |
-| `npm run dev:backend` | 后端热重载（tsx watch） |
-| `npm run dev:frontend` | 前端开发服务器（vite） |
-| `npm run build -w @robofarm/backend` | 构建后端（含 runner.worker.js 打包） |
-| `npm run build -w @robofarm/frontend` | 构建前端（自动复制 esbuild.wasm 至 public/） |
-| `node scripts/verify-browser-sandbox.js` | 验证浏览器沙箱机制（Node 环境模拟） |
+| `bun run build` | 依次构建 shared → backend → frontend |
+| `bun run package` | 构建并生成可独立部署的 `release/` 目录（前端产物 + 后端单文件 + 启动脚本） |
+| `bun run test` | 运行 shared 与 backend 的全部测试（Bun test） |
+| `bun run typecheck` | 对所有包执行 `tsc --noEmit` |
+| `bun run dev:shared` | 共享包增量编译（tsc -w） |
+| `bun run dev:backend` | 后端热重载（bun --watch） |
+| `bun run dev:frontend` | 前端开发服务器（vite） |
+| `bun run --filter @robofarm/backend build` | 构建后端（含 runner.worker.js 打包） |
+| `bun run --filter @robofarm/frontend build` | 构建前端（自动复制 esbuild.wasm 至 public/） |
+| `bun scripts/verify-browser-sandbox.js` | 验证浏览器沙箱机制（Bun 环境模拟） |
 
 ## 生产部署
 
 ### 方式一：独立发布包（推荐）
 
-执行 `npm run package` 生成完全自包含的 `release/` 目录。目标机器仅需安装 Node.js >= 24，无需 `npm install`：
+执行 `bun run package` 生成完全自包含的 `release/` 目录。目标机器仅需安装 Bun，无需 `bun install`：
 
 ```
 release/
@@ -148,7 +148,7 @@ docker build -t robofarm:1.0.1 .
 docker run -d -p 3001:3001 -v robofarm-data:/data robofarm:1.0.1
 ```
 
-- **数据持久化**：容器内 `/data` 为数据卷挂载点。`data.db` 与 `.env` 均基于启动时工作目录（`/data`）生成，挂载 `-v 卷:/data` 即可持久化与备份；使用 bind mount 时需确保宿主目录对容器内 `node` 用户（UID 1000）可写。
+- **数据持久化**：容器内 `/data` 为数据卷挂载点。`data.db` 与 `.env` 均基于启动时工作目录（`/data`）生成，挂载 `-v 卷:/data` 即可持久化与备份；使用 bind mount 时需确保宿主目录对容器内 UID 1000 可写。
 - **配置注入**：通过环境变量或挂载至 `/data/.env` 的配置文件提供（容器环境变量优先）。
 
 ### 方式三：源码直接运行
@@ -156,9 +156,9 @@ docker run -d -p 3001:3001 -v robofarm-data:/data robofarm:1.0.1
 适用于开发或自托管场景：
 
 ```bash
-npm run build
+bun run build
 cd packages/backend
-node dist/index.js        # 自动托管 packages/frontend/dist
+bun dist/index.js         # 自动托管 packages/frontend/dist
 ```
 
 ### GitHub OAuth 配置
@@ -183,7 +183,7 @@ node dist/index.js        # 自动托管 packages/frontend/dist
 **接入方式（HTTP，streamable HTTP）**：
 
 - Claude Desktop：将 MCP 服务器地址配置为 `http://<host>:3001/mcp`。
-- 或使用 `npx mcp-remote http://<host>:3001/mcp`。
+- 或使用 `bunx mcp-remote http://<host>:3001/mcp`。
 
 界面内展示的接入地址默认与前端同源（`/mcp`）；前后端分离部署时，可通过前端环境变量 `VITE_MCP_BASE` 覆盖。
 
@@ -203,7 +203,10 @@ node dist/index.js        # 自动托管 packages/frontend/dist
 | 路由 | 页面 |
 | --- | --- |
 | `#/` 或 `#/menu` | 主菜单 |
-| `#/single` | 单人种植 |
+| `#/single` | 单人模式菜单 |
+| `#/single/challenge` | 种植挑战 |
+| `#/single/learn` | 农业入门关卡树 |
+| `#/single/learn?level=<id>` | 教程关卡 |
 | `#/simulate` | 模拟竞技 |
 | `#/match` | 多人竞技匹配 |
 | `#/battle?opponentId=:id` | 多人对战（挑战指定玩家） |
