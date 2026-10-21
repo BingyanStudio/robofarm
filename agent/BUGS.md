@@ -10,3 +10,9 @@
     - 现象: 多人对战结束后在"历史记录"中点击"下载回放", 得到 `{}`; 回放页也无法播放。
     - 原因: 对局结束已改为按新 `ReplayFile` 格式 (`rounds` 等) 入库, 但 `matchReplay` 仍按旧格式只返回 `{ config, events }`; 新格式中这两个字段不存在, JSON 序列化时被丢弃, 响应因此变为 `{}`。
     - 修复: `matchReplay` 改为原样返回完整回放载荷, 新增 `parseMatchReplayPayload` 统一兼容新 `ReplayFile` 与旧 `{ config, events }` 格式; 新增 `combat-replay.test.ts` 回归用例。历史对局列表补充"观看"按钮, 可直接跳转回放页播放。
+- [x] 单人模式: 本地"保存回放"的 rounds 为空, 回放无法重演
+    - 原因: `GameRunner` 的 precompute 模式 (`runFullSimulation`) 没有调用 `onTurn`, 而单人回放录制依赖该回调收集每回合操作。
+    - 修复: precompute 循环中补调 `onTurn`; 同时新增 `onSimulated(result, events)` 供教程在模拟完成后判定通关。新增教程可解性回归测试覆盖自定义世界与目标判定。
+- [x] 农业入门关卡树: 拖拽功能上线后点击关卡无法进入
+    - 原因: 画布在 `pointerdown` 时立即 `setPointerCapture`, 使随后的 click 目标变成画布而非关卡按钮, 按钮的 onClick 不再触发。
+    - 修复: 只在拖动超过阈值后才捕获指针; 普通点击不再 capture, click 正常落到关卡按钮, 拖动结束则抑制误触 click。

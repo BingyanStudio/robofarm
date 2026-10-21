@@ -23,6 +23,7 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - `npm test` — shared + backend 的 vitest 测试; backend 的 `npm test` 会先 build。
 - `npm run build` — shared → backend (含 runner.worker.js 的 esbuild 打包) → frontend。
 - `npm run package` — 构建 + 打包出独立部署目录 `release/` (见下文"发布版打包")。
+  **每次修改完成后都要运行一次 `npm run package`**, 确认发布版构建未被改动破坏。
 - `npm run dev:backend` (tsx watch, 端口 3001) / `npm run dev:frontend` (vite, 5173, 已代理 /auth /single /combat /ws)。
 - 未配置 `GITHUB_CLIENT_ID` 时后端进入开发模式, 所有请求自动以 `local-dev` 登录。
 - 也可用 bun (仓库含 `bun.lock`): `bun install` / `bun run build` / `bun run test` / `bun run package`。
@@ -196,6 +197,30 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - **ChangeTile**: 消耗 CHANGE_TILE_COST=4, 需上下左右有同类型地块 (orthNeighbors 检查),
   有作物的地块不可转换; 转为土地时肥力为 0; 按操作类方式注册
   (ops/change-tile.ts + ops/index.ts)。
+
+## 核心设计: 单人模式 / 农业入门
+
+- 路由: `#/single` 是二级菜单 (`screens/single-menu.ts`), `#/single/challenge`
+  是原单人挑战 (`screens/single.ts`), `#/single/learn` 是关卡树,
+  `#/single/learn?level=<id>` 是具体教程 (`screens/tutorial.ts`)。
+- **挑战地图抽象**: `shared/src/single-challenge.ts` 的 `SINGLE_CHALLENGE`
+  (id/name/maxTurns/createWorld) 是前后端共用地图来源; 后端验证也必须用它。
+  未来换图 = 新增 challenge 并登记 `SINGLE_CHALLENGES`, 提升游戏版本;
+  `ReplayFile.challengeId` (可选, 旧回放缺省 classic) 保证旧回放用录制地图重推演。
+- **教程关卡**: `shared/src/tutorials.ts` 存放全部关卡 (ASCII 7x7 地图、
+  初始无人机/肥力/预种植作物、固定 seed、目标、提示、初始代码)。目标判定是
+  纯函数 `evaluateTutorialGoal(level, events)` (事件计数 + 最终快照)。
+  新增关卡 = 在 `TUTORIAL_LEVELS` 加一项并设好 `prerequisites/column/row`;
+  主线/选修由 `optional` 区分, 最终关只依赖主线。
+- 自定义世界通过 `GameControllerOptions.worldFactory` 注入, 引擎语义不变。
+- 教程进度仅存 localStorage (`frontend/src/core/tutorial-progress.ts`:
+  `robofarm.tutorial.completed` 与每关代码 `robofarm.tutorial.code.<id>`)。
+- `GameRunner` 的 precompute 模式现在会触发 `onTurn`, 并在全部回合模拟完后
+  回调 `onSimulated(result, events)` (教程据此提前判定通关并保存进度; 同时
+  修复了本地单人回放 rounds 为空的问题)。回合上限来自 `previewWorld().maxTurns`,
+  不要再写死 DEFAULT_MAX_TURNS。
+- 教程/挑战页面离开时需 `runner.stopGame()` 释放 worker (tutorial.ts 已监听
+  hashchange; 其它新页面也应照做)。
 
 ## 引擎语义 (shared/src/engine.ts, 改前必读)
 
