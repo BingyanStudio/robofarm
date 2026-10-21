@@ -14,7 +14,7 @@ export function menuScreen(root: HTMLElement): void {
       onClick: () => (location.hash = '#/single'),
     }, [
       el('img', { class: 'hero-icon hero-icon-single', src: '/sprites/icon_single.svg', alt: '' }),
-      el('span', { class: 'hero-label', text: '单人种植' }),
+      el('span', { class: 'hero-label', text: '单人模式' }),
     ]),
     el('button', {
       class: 'btn-hero',

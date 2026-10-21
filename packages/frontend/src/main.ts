@@ -6,7 +6,7 @@
 // action slot) lives in #app permanently; only the #content area swaps per
 // route, so the top bar never rebuilds on navigation (Astro-style shell).
 import { setWasmUrl, prewarmCompiler } from '@robofarm/shared';
-import { el, topBar, toast } from './ui/ui';
+import { el, topBar, toast, setTopbarBack } from './ui/ui';
 import { userCard } from './ui/user-card';
 import { topActionsEl, setTopActions } from './ui/topbar-state';
 import { menuScreen } from './screens/menu';
@@ -45,7 +45,12 @@ void (async () => {
 type ScreenLoader = (params: URLSearchParams) => void | Promise<void>;
 const NAVIGATE: Record<string, ScreenLoader> = {
   menu: () => menuScreen(content),
-  single: async () => (await import('./screens/single')).singleScreen(content),
+  single: async () => (await import('./screens/single-menu')).singleMenuScreen(content),
+  'single/challenge': async () => (await import('./screens/single')).singleScreen(content),
+  'single/learn': async (p) => {
+    if (p.get('level')) (await import('./screens/tutorial')).tutorialScreen(content, p);
+    else (await import('./screens/learn')).learnScreen(content);
+  },
   simulate: async () => (await import('./screens/simulate')).simulateScreen(content),
   match: async () => (await import('./screens/match')).matchScreen(content),
   battle: async (p) => (await import('./screens/battle')).battleScreen(content, p),
@@ -78,6 +83,7 @@ function route(): void {
   bar.classList.toggle('menu-route', key === 'menu');
   // Clear the previous screen's top-bar actions before loading the next screen.
   setTopActions([]);
+  setTopbarBack('#/menu', '返回菜单');
   // 移除上一屏幕遗留的弹窗 (例如在弹窗内点击跳转, route 不会自动关闭它)
   document.querySelectorAll('.modal-overlay').forEach((node) => node.remove());
   content.replaceChildren();

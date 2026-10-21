@@ -1,0 +1,329 @@
+/* 农业入门关卡树与教程页面。 */
+
+.learn-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 26px 26px;
+  overflow: hidden;
+}
+
+.learn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.learn-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+
+.learn-sub {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.learn-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.learn-progress-text {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.learn-legend {
+  display: flex;
+  gap: 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+  flex: none;
+}
+
+.learn-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.learn-legend-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.learn-legend-dot.done {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.learn-legend-dot.available {
+  border-color: var(--accent-border);
+}
+
+.learn-legend-dot.locked {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.learn-legend-dot.optional {
+  border-style: dashed;
+}
+
+.learn-tree-scroll {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 18% 10%, rgba(111, 191, 115, 0.07), transparent 34%),
+    var(--bg-panel);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.learn-tree-scroll.dragging {
+  cursor: grabbing;
+}
+
+.learn-tree {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.learn-links {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.learn-link {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.learn-link.done {
+  stroke: var(--accent);
+  opacity: 0.8;
+}
+
+.learn-link.optional {
+  stroke-dasharray: 6 5;
+}
+
+.learn-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.learn-node:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+.learn-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.learn-node-chapter {
+  letter-spacing: 0.4px;
+}
+
+.learn-node-status {
+  color: var(--text-faint);
+}
+
+.learn-node-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.learn-node-desc {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.learn-node-lock {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.learn-node.done {
+  border-color: var(--success-border);
+  background: linear-gradient(145deg, var(--success-bg), var(--bg-surface));
+}
+
+.learn-node.done .learn-node-status {
+  color: var(--success);
+}
+
+.learn-node.available {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px rgba(111, 191, 115, 0.16);
+}
+
+.learn-node.available .learn-node-status {
+  color: var(--accent-hover);
+}
+
+.learn-node.locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.learn-node.optional {
+  border-style: dashed;
+}
+
+.learn-node.optional.done {
+  border-style: solid;
+}
+
+/* ---------- Tutorial level page ---------- */
+
+.tutorial-brief {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-raised);
+  max-height: 38%;
+  overflow-y: auto;
+}
+
+.tutorial-objective {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.tutorial-objective-label {
+  flex: none;
+  color: var(--money);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tutorial-objective-text {
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.tutorial-apis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tutorial-api {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-chip);
+  border: 1px solid var(--border);
+  color: var(--link);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.tutorial-api-link {
+  cursor: pointer;
+  transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast);
+}
+
+.tutorial-api-link:hover {
+  border-color: var(--link);
+  background: var(--bg-hover);
+  color: var(--link-hover);
+}
+
+.tutorial-inline-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tutorial-inline-link:hover {
+  color: var(--link-hover);
+}
+
+.tutorial-hints {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.tutorial-hints summary {
+  cursor: pointer;
+  color: var(--link);
+}
+
+.tutorial-hints ul {
+  margin: 7px 0 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.tutorial-fail-list {
+  margin: 8px 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+
+.tutorial-fail-list li {
+  color: var(--danger-text);
+}
+
+.tutorial-fail-list li.done {
+  color: var(--success);
+}

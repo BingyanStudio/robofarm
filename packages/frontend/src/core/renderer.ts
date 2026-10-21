@@ -62,6 +62,8 @@ export interface RenderOptions {
   interactive?: boolean;
   /** Disable wheel-zoom / drag-pan while keeping hover tooltips (menu showcase backdrop). */
   allowZoom?: boolean;
+  /** Show tutorial corner coordinates (x, y) outside the map's four corners. */
+  showCornerCoords?: boolean;
 }
 
 export class Renderer {
@@ -582,6 +584,43 @@ export class Renderer {
       ctx.lineWidth = 2;
       ctx.strokeRect(px + 1, py + 1, TILE * this.scale - 2, TILE * this.scale - 2);
     }
+
+    if (this.opts.showCornerCoords) this.drawCornerCoords();
+  }
+
+  /** Tutorial corner coordinates: white (x, y) labels just outside the four map corners. */
+  private drawCornerCoords(): void {
+    if (!this.state) return;
+    const ctx = this.ctx;
+    const { map } = this.state;
+    const s = TILE * this.scale;
+    const left = this.ox;
+    const top = this.oy;
+    const right = left + map[0].length * s;
+    const bottom = top + map.length * s;
+    const maxX = map[0].length - 1;
+    const maxY = map.length - 1;
+    const gap = Math.max(4, Math.min(10, s * 0.12));
+    const fontSize = Math.max(11, Math.min(15, s * 0.3));
+
+    ctx.save();
+    ctx.font = `600 ${fontSize}px 'Maple Mono', ui-monospace, Consolas, monospace`;
+    ctx.fillStyle = theme.textOnDark;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.textBaseline = 'middle';
+
+    const label = (text: string, x: number, y: number, align: CanvasTextAlign): void => {
+      ctx.textAlign = align;
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    };
+
+    label(`(0, 0)`, left - gap, top - gap, 'right');
+    label(`(${maxX}, 0)`, right + gap, top - gap, 'left');
+    label(`(0, ${maxY})`, left - gap, bottom + gap, 'right');
+    label(`(${maxX}, ${maxY})`, right + gap, bottom + gap, 'left');
+    ctx.restore();
   }
 
   /** Draw a single tile: prefer the sprite (from the TILES registry), otherwise draw procedurally. */

@@ -5,15 +5,14 @@ import { BrowserProgram } from '../core/browser-program';
 import {
   GameController,
   compilePlayerCode,
-  createSingleWorld,
-  DEFAULT_MAX_TURNS,
+  SINGLE_CHALLENGE,
   GameResult,
   ReplayRecorder,
   ReplayFile,
 } from '@robofarm/shared';
 import { DEFAULT_CODE } from '../core/game-layout';
 import { createEditor } from '../ui/editor';
-import { el, button, modal, toast, sleep, downloadJson } from '../ui/ui';
+import { el, button, modal, toast, sleep, downloadJson, setTopbarBack } from '../ui/ui';
 import { icon } from '../ui/icon';
 import { setTopActions } from '../ui/topbar-state';
 import { api, fetchUser } from '../core/net';
@@ -29,6 +28,7 @@ const LB_AVATAR_FAILED = new Set<string>();
 
 export function singleScreen(root: HTMLElement): void {
   root.replaceChildren();
+  setTopbarBack('#/single', '返回单人模式');
 
   const lockBar = el('div', { class: 'editor-lock-bar', style: 'display:none' }, [
     el('span', {}, [icon('lock', 14), document.createTextNode(' 游戏进行中, 代码已锁定')]),
@@ -40,8 +40,8 @@ export function singleScreen(root: HTMLElement): void {
   let replayFile: ReplayFile | null = null;
 
   const runner = new GameRunner({
-    title: '单人种植 · 在限定回合内赚取最多金钱',
-    previewWorld: () => createSingleWorld(DEFAULT_MAX_TURNS),
+    title: `${SINGLE_CHALLENGE.name} · 在限定回合内赚取最多金钱`,
+    previewWorld: () => SINGLE_CHALLENGE.createWorld(),
     buildGame: async (log) => {
       const code = editor.getValue();
       const compiled = await compilePlayerCode(code);
@@ -64,7 +64,8 @@ export function singleScreen(root: HTMLElement): void {
       const controller = new GameController({
         mode: 'single',
         players: [{ name: '玩家', frame: 'normal', program: recorder.wrap(program) }],
-        maxTurns: DEFAULT_MAX_TURNS,
+        maxTurns: SINGLE_CHALLENGE.maxTurns,
+        worldFactory: () => SINGLE_CHALLENGE.createWorld(),
       });
       recorder.seed = controller.world.rngSeed;
       return { controller, programs: [program] };
@@ -89,6 +90,7 @@ export function singleScreen(root: HTMLElement): void {
   });
 
   setTopActions([
+    button('返回单人模式', () => (location.hash = '#/single'), { class: 'btn btn-small' }),
     button('排行榜', () => showLeaderboard(), { class: 'btn btn-gold' }),
     button('我的成绩', () => showHistory()),
   ]);
@@ -103,8 +105,9 @@ export function singleScreen(root: HTMLElement): void {
       if (recorder) {
         replayFile = recorder.buildFile({
           mode: 'single',
-          maxTurns: DEFAULT_MAX_TURNS,
+          maxTurns: SINGLE_CHALLENGE.maxTurns,
           players: ['玩家'],
+          challengeId: SINGLE_CHALLENGE.id,
           result: { type: 'finished', money: [money] },
         });
       }

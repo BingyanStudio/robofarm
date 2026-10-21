@@ -4,7 +4,6 @@
 import {
   GameController,
   compilerState,
-  DEFAULT_MAX_TURNS,
   TURN_INTERVALS_MS,
   GameResult,
   WorldState,
@@ -44,6 +43,10 @@ export interface GameRunnerOptions {
   onTurn?: (events: GameEvent[], round: number) => void;
   /** 一次性把全部回合模拟完成 (而不是随真实时间逐回合计算), 完成后进度条可拖拽到任意已模拟的回合。 */
   precompute?: boolean;
+  /** precompute 模式全部回合模拟完成后回调 (教程判定/进度保存; 早于播放动画结束)。 */
+  onSimulated?: (result: GameResult, events: GameEvent[]) => void;
+  /** 显示地图四角坐标 (x, y)。 */
+  showCornerCoords?: boolean;
 }
 
 export class GameRunner {
@@ -64,6 +67,8 @@ export class GameRunner {
   private curIndex = 0;
   /** Whether this runner simulates every turn up front instead of pacing them in real time. */
   private readonly precompute: boolean;
+  /** 本局总回合数 (来自 previewWorld, 教程短局不能再用默认 500)。 */
+  private readonly maxTurns: number;
   private readonly SPEED_LABELS = ['速度: 正常', '速度: ×2', '速度: ×4', '速度: ×8'];
   private readonly btnStartStop: HTMLButtonElement;
   private readonly btnPause: HTMLButtonElement;
@@ -89,13 +94,19 @@ export class GameRunner {
   constructor(private opts: GameRunnerOptions) {
     this.precompute = !!opts.precompute;
     this.layout = createGameLayout(opts.title);
-    const renderer = new Renderer(this.layout.canvas);
+    const previewWorld = opts.previewWorld();
+    this.maxTurns = previewWorld.maxTurns;
+    const renderer = new Renderer(this.layout.canvas, {
+      showCornerCoords: opts.showCornerCoords,
+      // 四周留出空间, 保证地图外的坐标标签不被裁切。
+      fitFactor: opts.showCornerCoords ? 0.82 : undefined,
+    });
     this.renderer = renderer;
     const logBox = el('div', { class: 'log-box' });
     this.layout.logHost.append(logBox);
     this.logBox = logBox;
 
-    this.statusText = el('span', { class: 'status-text', text: `回合 0 / ${DEFAULT_MAX_TURNS}` });
+    this.statusText = el('span', { class: 'status-text', text: `回合 0 / ${this.maxTurns}` });
     this.layout.statusHost.append(this.statusText);
 
     this.view = new GameView({
@@ -107,10 +118,10 @@ export class GameRunner {
     });
 
     // Show map preview before starting.
-    const preview = snapshotOf(opts.previewWorld());
+    const preview = snapshotOf(previewWorld);
     this.snapshots = [preview];
     this.view.apply([{ type: 'snapshot', state: preview }]);
-    this.statusText.textContent = `回合 0 / ${DEFAULT_MAX_TURNS}`;
+    this.statusText.textContent = `回合 0 / ${this.maxTurns}`;
     // Hold the map invisible so the deferred enter animation (below) is the first thing shown.
     this.renderer.holdSceneFadeOut();
 
@@ -131,7 +142,7 @@ export class GameRunner {
     // Draggable turn scrubber (mirrors the replay player): pauses the sim and jumps to a past snapshot.
     this.progressFill = el('div', { class: 'game-progress-fill' });
     const progressTrack = el('div', { class: 'game-progress-track' }, [this.progressFill]);
-    this.progressLabel = el('span', { class: 'game-progress-label', text: `0 / ${DEFAULT_MAX_TURNS}` });
+    this.progressLabel = el('span', { class: 'game-progress-label', text: `0 / ${this.maxTurns}` });
     const progress = el('div', { class: 'game-progress' }, [progressTrack, this.progressLabel]);
     const seekFromEvent = (clientX: number): void => {
       const rect = progressTrack.getBoundingClientRect();
@@ -172,7 +183,7 @@ export class GameRunner {
   }
 
   private syncProgress(): void {
-    const maxTurns = this.controller?.world.maxTurns ?? this.opts.previewWorld().maxTurns;
+    const maxTurns = this.controller?.world.maxTurns ?? this.maxTurns;
     const ratio = maxTurns ? this.curIndex / maxTurns : 0;
     this.progressFill.style.width = `${Math.min(1, ratio) * 100}%`;
     this.progressLabel.textContent = `${this.curIndex} / ${maxTurns}`;
@@ -222,7 +233,7 @@ export class GameRunner {
     this.turnEvents = [];
     this.curIndex = 0;
     this.view.apply([{ type: 'snapshot', state: preview }]);
-    this.statusText.textContent = `回合 0 / ${DEFAULT_MAX_TURNS}`;
+    this.statusText.textContent = `回合 0 / ${this.maxTurns}`;
     this.syncProgress();
     this.log('[系统] 游戏已停止, 可以修改代码');
     void this.renderer.playSceneEnter();
@@ -300,7 +311,7 @@ export class GameRunner {
     this.snapshots = [initial];
     this.curIndex = 0;
     this.view.apply([{ type: 'snapshot', state: initial }]);
-    this.statusText.textContent = `回合 0 / ${DEFAULT_MAX_TURNS}`;
+    this.statusText.textContent = `回合 0 / ${this.maxTurns}`;
     this.log(this.opts.gameStartLog);
     this.opts.setEditorLocked(true);
     this.updateStartStop();
@@ -328,8 +339,11 @@ export class GameRunner {
       const events = await controller.step();
       this.statsEvents.push(...events);
       this.turnEvents.push(events);
+      this.opts.onTurn?.(events, controller.world.turn);
       for (const e of events) if (e.type === 'snapshot') this.snapshots.push(e.state);
     }
+    const end = [...this.statsEvents].reverse().find((e) => e.type === 'end')?.result;
+    if (end) this.opts.onSimulated?.(end, this.statsEvents);
   }
 
   private async stepOnce(): Promise<void> {

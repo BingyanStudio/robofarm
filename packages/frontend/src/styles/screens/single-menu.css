@@ -1,0 +1,193 @@
+/* 单人模式二级菜单: 农业入门 / 种植挑战。 */
+
+.single-hub {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  padding: 48px 24px;
+  overflow-y: auto;
+}
+
+.single-hub > * {
+  /* 整体上移约 10% 视口高度, 保持水平居中。 */
+  transform: translateY(-10vh);
+}
+
+.single-hub-head {
+  width: min(960px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.single-hub-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 1px;
+  color: var(--text-primary);
+}
+
+.single-hub-sub {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.single-hub-cards {
+  width: min(960px, 100%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.single-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  min-height: 210px;
+  padding: 22px;
+  text-align: left;
+  font: inherit;
+  color: var(--text-primary);
+  background: linear-gradient(145deg, var(--bg-surface), var(--bg-panel));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.single-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+}
+
+.single-card::after {
+  content: '';
+  position: absolute;
+  inset: auto -30% -55% auto;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--accent-glow), transparent 72%);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.single-card-challenge::after {
+  background: radial-gradient(closest-side, var(--gold-tint), transparent 72%);
+}
+
+.single-card-art {
+  width: 116px;
+  height: 116px;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+  flex: none;
+  align-self: center;
+  image-rendering: auto;
+}
+
+.single-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.single-card-kicker {
+  color: var(--text-faint);
+  font-size: 12px;
+  letter-spacing: 1.5px;
+}
+
+.single-card-title {
+  display: block;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: var(--text-primary);
+}
+
+.single-card-desc {
+  display: block;
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.6;
+  flex: 1;
+  white-space: pre-line;
+}
+
+.single-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.single-card-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-log);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.single-card-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width var(--dur-med) var(--ease-out);
+}
+
+.single-card-progress-text,
+.single-card-meta {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.single-card-meta {
+  display: flex;
+  gap: 14px;
+}
+
+.single-card-cta {
+  color: var(--accent-hover);
+  font-weight: 700;
+}
+
+.single-card-challenge .single-card-cta {
+  color: var(--money);
+}
+
+/* 尚未完成任何教程关卡时, 用边缘高亮引导玩家先进入农业入门。 */
+.single-card-learn.single-card-attention {
+  border-color: var(--accent-border);
+  animation: single-card-attention 1.8s var(--ease-in-out) infinite alternate;
+}
+
+@keyframes single-card-attention {
+  from {
+    box-shadow: 0 0 0 1px var(--accent-border), 0 0 16px var(--accent-glow);
+  }
+  to {
+    box-shadow: 0 0 0 2px var(--accent), 0 0 30px var(--accent-glow);
+  }
+}
+
+@media (max-width: 760px) {
+  .single-hub-cards {
+    grid-template-columns: 1fr;
+  }
+}
