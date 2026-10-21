@@ -50,6 +50,7 @@ export abstract class LineHarvestOp extends DroneOperation {
         pos: [pos[0], pos[1]],
         value,
         stole: false,
+        via: axis,
       });
       count++;
     }
@@ -106,7 +107,7 @@ export abstract class LinePlantOp extends DroneOperation {
     for (const pos of lineRangePositions(drone.position, axis, world)) {
       if (plantIdx >= plants.length) break;
       if (!tryPlantAt(world, drone, pos, plants[plantIdx], events)) continue;
-      events.push({ type: 'plant', drone: drone.id, pos: [pos[0], pos[1]], crop: plants[plantIdx] });
+      events.push({ type: 'plant', drone: drone.id, pos: [pos[0], pos[1]], crop: plants[plantIdx], via: axis });
       plantIdx++;
       count++;
     }

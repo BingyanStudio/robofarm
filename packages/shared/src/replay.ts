@@ -7,6 +7,7 @@ import { GameController, PlayerProgram, PlayerTurnResult } from './game-controll
 import { normalizeOp } from './ops';
 import { GameEvent, GameMode, InternalOperation } from './types';
 import { GAME_VERSION } from './version';
+import { singleChallengeById } from './single-challenge';
 
 /** 单回合内某架无人机的操作 */
 export interface ReplayDroneOp {
@@ -30,6 +31,11 @@ export interface ReplayFile {
   mode: GameMode;
   maxTurns: number;
   players: string[];
+  /**
+   * 单人挑战使用的地图/挑战 ID (旧回放缺失时按经典地图处理)。
+   * 用于未来轮换地图后仍能用录制时的地图重推演。
+   */
+  challengeId?: string;
   /**
    * 录制该回放时的游戏版本号 (GAME_VERSION), 播放时用于版本一致性检查;
    * 旧回放文件可能缺失。
@@ -96,11 +102,18 @@ export class ReplayRecorder {
   }
 
   /** 生成回放文件 */
-  buildFile(meta: { mode: GameMode; maxTurns: number; players: string[]; result: ReplayFile['result'] }): ReplayFile {
+  buildFile(meta: {
+    mode: GameMode;
+    maxTurns: number;
+    players: string[];
+    result: ReplayFile['result'];
+    challengeId?: string;
+  }): ReplayFile {
     return {
       mode: meta.mode,
       maxTurns: meta.maxTurns,
       players: meta.players,
+      challengeId: meta.challengeId,
       version: GAME_VERSION,
       seed: this.seed,
       result: meta.result,
@@ -122,12 +135,21 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
     frame: (file.mode === 'combat' && pi === 1 ? 'mirror' : 'normal') as 'normal' | 'mirror',
     program: makeScriptedPlayer(file, pi),
   }));
+  const challenge = file.mode === 'single' ? singleChallengeById(file.challengeId) : null;
   const controller = new GameController({
     mode: file.mode,
     players,
     maxTurns: file.maxTurns,
     // 旧回放文件可能没有 seed, 退化为随机 (新文件一定携带)
     seed: file.seed,
+    // 单人挑战按录制时的地图重推演; 竞技模式保持默认地图
+    worldFactory: challenge
+      ? () => {
+          const world = challenge.createWorld(file.seed);
+          world.maxTurns = file.maxTurns;
+          return world;
+        }
+      : undefined,
   });
   const all: GameEvent[] = [];
   while (!controller.over) {

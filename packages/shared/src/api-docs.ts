@@ -346,7 +346,7 @@ export function apiDocsMarkdown(baseUrl?: string): string {
     }
     out.push('---', '');
   }
-  out.push('## 补充: 回放文件格式 (ReplayFile)', '', '```json', '{ "mode": "single | combat", "maxTurns": 500, "players": ["玩家"], "result": { "type": "finished", "money": [25] }, "rounds": [ { "round": 1, "drones": [{ "id": 0, "op": { "type": "plant", "crop": "strawberry" } }], "output": ["[log] ..."] } ] }', '```', '');
+  out.push('## 补充: 回放文件格式 (ReplayFile)', '', '```json', '{ "mode": "single | combat", "challengeId": "classic", "maxTurns": 500, "players": ["玩家"], "result": { "type": "finished", "money": [25] }, "rounds": [ { "round": 1, "drones": [{ "id": 0, "op": { "type": "plant", "crop": "strawberry" } }], "output": ["[log] ..."] } ] }', '```', '');
   return out.join('\n');
 }
 

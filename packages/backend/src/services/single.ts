@@ -1,6 +1,6 @@
 // 单人种植验证服务: 接收玩家代码, 在服务端连续执行完整对局,
 // 正常结束记录分数进排行榜, 否则记录报错信息。
-import { GameController, compilePlayerCode, DEFAULT_MAX_TURNS, ReplayRecorder, ReplayFile } from '@robofarm/shared';
+import { GameController, compilePlayerCode, SINGLE_CHALLENGE, ReplayRecorder, ReplayFile } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
 import { listSingleHistory, leaderboard, recordSingleSubmission, getSingleSubmission, ensureCwd, userRank, listLeaderboardSnapshots, LEADERBOARD_VERSION } from '../db';
 import { availableParallelism } from 'node:os';
@@ -93,11 +93,12 @@ async function runValidation(userId: number, code: string): Promise<void> {
       const controller = new GameController({
         mode: 'single',
         players: [{ name: '玩家', frame: 'normal', program: recorder.wrap(program) }],
-        maxTurns: DEFAULT_MAX_TURNS,
+        maxTurns: SINGLE_CHALLENGE.maxTurns,
         seed,
+        worldFactory: () => SINGLE_CHALLENGE.createWorld(seed),
       });
       recorder.seed = controller.world.rngSeed;
-      console.log(`[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${DEFAULT_MAX_TURNS} 回合)`);
+      console.log(`[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${SINGLE_CHALLENGE.maxTurns} 回合)`);
       let endResult: { type: string; message?: string; money?: number[] } | null = null;
       while (!controller.over) {
         const events = await controller.step();
@@ -119,8 +120,9 @@ async function runValidation(userId: number, code: string): Promise<void> {
       try {
         const file = recorder.buildFile({
           mode: 'single',
-          maxTurns: DEFAULT_MAX_TURNS,
+          maxTurns: SINGLE_CHALLENGE.maxTurns,
           players: ['玩家'],
+          challengeId: SINGLE_CHALLENGE.id,
           result: { type: 'finished', money: [runScore] },
         });
         runReplays.push(file);
