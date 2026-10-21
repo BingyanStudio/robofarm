@@ -260,32 +260,55 @@ function cropsSection(): HTMLElement {
   return cropList;
 }
 
+/** Activate the tab containing a doc entry, then scroll it into view. */
+const jumpTimers = new WeakMap<HTMLElement, number>();
+function jumpToDocRef(root: HTMLElement, ref: string): boolean {
+  const target = root.querySelector<HTMLElement>(`[id="${ref}"]`);
+  if (!target) return false;
+  const tabBar = root.querySelector<HTMLElement>('.api-tabs');
+  const panels = [...root.querySelectorAll<HTMLElement>('.api-panel')];
+  const panel = target.closest('.api-panel') as HTMLElement | null;
+  const idx = panel ? panels.indexOf(panel) : -1;
+  if (tabBar && idx >= 0) {
+    tabBar.querySelectorAll<HTMLButtonElement>('.api-tab').forEach((b, j) => {
+      b.classList.toggle('active', j === idx);
+      panels[j].style.display = j === idx ? '' : 'none';
+    });
+  }
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Flash the jumped-to section, then let it fade out as a visual cue.
+  const prev = jumpTimers.get(target);
+  if (prev !== undefined) window.clearTimeout(prev);
+  target.classList.remove('doc-jump-highlight');
+  void target.offsetWidth; // restart the animation on repeated clicks
+  target.classList.add('doc-jump-highlight');
+  jumpTimers.set(target, window.setTimeout(() => {
+    target.classList.remove('doc-jump-highlight');
+    jumpTimers.delete(target);
+  }, 800));
+  return true;
+}
+
 /** Enable in-doc hyperlinks: activate the target tab first if its panel is hidden */
-function wireDocLinks(root: HTMLElement, tabBar: HTMLElement | null, panels: HTMLElement[]): void {
+function wireDocLinks(root: HTMLElement): void {
   root.querySelectorAll<HTMLAnchorElement>('a.doc-link[data-ref]').forEach((a) => {
     a.addEventListener('click', (e) => {
       e.preventDefault();
-      const target = document.getElementById(a.dataset.ref ?? '');
-      if (!target) return;
-      if (tabBar && panels.length > 0) {
-        const panel = target.closest('.api-panel') as HTMLElement | null;
-        const idx = panel ? panels.indexOf(panel) : -1;
-        if (idx >= 0) {
-          tabBar.querySelectorAll<HTMLButtonElement>('.api-tab').forEach((b, j) => {
-            b.classList.toggle('active', j === idx);
-            panels[j].style.display = j === idx ? '' : 'none';
-          });
-        }
-      }
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      jumpToDocRef(root, a.dataset.ref ?? '');
     });
   });
+}
+
+/** Open the right-hand API manual and jump to a doc entry (used by tutorial API hints). */
+let openDocInSidebar: ((ref: string) => void) | null = null;
+export function openApiDoc(ref: string): void {
+  openDocInSidebar?.(ref);
 }
 
 /** Full manual body (used by main menu modal, fully expanded) */
 export function apiManualContent(): HTMLElement {
   const root = el('div', { class: 'manual' }, [mcpGuide(), ...buildSections()]);
-  wireDocLinks(root, null, []);
+  wireDocLinks(root);
   return root;
 }
 
@@ -310,8 +333,10 @@ function apiManualTabs(): HTMLElement {
     if (i !== 0) p.style.display = 'none';
   });
   const mcpStrip = mcpCollapse();
-  const root = el('div', { class: 'api-tabs-root' }, [mcpStrip, tabBar, ...panels]);
-  wireDocLinks(root, tabBar, panels);
+  const fixedTop = el('div', { class: 'api-fixed-top' }, [mcpStrip, tabBar]);
+  const panelHost = el('div', { class: 'api-panel-host' }, panels);
+  const root = el('div', { class: 'api-tabs-root' }, [fixedTop, panelHost]);
+  wireDocLinks(root);
   return root;
 }
 
@@ -336,6 +361,10 @@ export function mountApiManual(): () => void {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && open) setOpen(false);
   });
+  openDocInSidebar = (ref: string) => {
+    setOpen(true);
+    requestAnimationFrame(() => jumpToDocRef(body, ref));
+  };
   // Return control handle (for auto-expand on first visit)
   return () => setOpen(true);
 }

@@ -66,16 +66,32 @@ export function page(children: (Node | string)[]): HTMLElement {
   return el('div', { class: 'page' }, children);
 }
 
+let backHash = '#/menu';
+let backTitle = '返回菜单';
+let backBtnEl: HTMLButtonElement | null = null;
+
+/** Change the top-left back button target for the current screen. */
+export function setTopbarBack(hash: string, title = '返回'): void {
+  backHash = hash;
+  backTitle = title;
+  if (backBtnEl) {
+    backBtnEl.title = title;
+    const img = backBtnEl.querySelector('img');
+    if (img) img.alt = title;
+  }
+}
+
 export function topBar(right: Node[] = []): HTMLElement {
-  // Back-to-menu icon button (rendered to the left of the logo).
-  // Always present; the menu route hides it via the .topbar.hide-back class.
+  // Back icon button (rendered to the left of the logo). Its target is screen-dependent.
+  // Always present; the menu route hides it via the .topbar.menu-route class.
   const backBtn = el('button', {
     class: 'btn btn-small btn-icon topbar-back',
-    title: '返回菜单',
-    onClick: () => (location.hash = '#/menu'),
+    title: backTitle,
+    onClick: () => (location.hash = backHash),
   }, [
-    el('img', { class: 'icon-img', src: '/sprites/back.svg', alt: '返回菜单' }),
-  ]);
+    el('img', { class: 'icon-img', src: '/sprites/back.svg', alt: backTitle }),
+  ]) as HTMLButtonElement;
+  backBtnEl = backBtn;
   return el('div', { class: 'topbar' }, [
     el('div', { class: 'topbar-left' }, [
       backBtn,
