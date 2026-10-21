@@ -19,6 +19,11 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
     {
+        version: '2.4.1',
+        title: 'v2.4.1',
+        items: ['完善项目安全性与稳定性'],
+    },
+    {
         version: '2.4.0',
         title: 'v2.4.0',
         items: [
