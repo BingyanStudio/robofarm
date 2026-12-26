@@ -8,7 +8,7 @@ import { statsFromReplay, showGameStats } from '../core/stats';
 
 const KEY = 'robofarm.simulate.me'; // Synced with simulate's "my drone"
 
-export function matchScreen(root: HTMLElement): void {
+export function matchScreen(root: HTMLElement): () => void {
   root.replaceChildren();
 
   setTopActions([button('历史记录', () => showHistory())]);
@@ -179,4 +179,5 @@ export function matchScreen(root: HTMLElement): void {
   }
 
   void refresh();
+  return () => editor.destroy();
 }

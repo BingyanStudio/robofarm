@@ -41,22 +41,36 @@ void (async () => {
   prewarmCompiler();
 })();
 
-/** Lazy screen loaders — keyed by route name. `menu` is eager (landing screen). */
-type ScreenLoader = (params: URLSearchParams) => void | Promise<void>;
+/** Lazy screen loaders — keyed by route name. `menu` is eager (landing screen).
+ *  Loader 先异步加载模块并返回 mount 函数; 路由在确认没有切换后才调用 mount,
+ *  避免慢 chunk 返回时覆盖已切换的新页面。screen 可返回 cleanup, 离开路由前调用。 */
+type ScreenCleanup = () => void;
+type ScreenMount = (root: HTMLElement) => void | ScreenCleanup | Promise<void | ScreenCleanup>;
+type ScreenLoader = (params: URLSearchParams) => ScreenMount | Promise<ScreenMount>;
 const NAVIGATE: Record<string, ScreenLoader> = {
-  menu: () => menuScreen(content),
-  single: async () => (await import('./screens/single-menu')).singleMenuScreen(content),
-  'single/challenge': async () => (await import('./screens/single')).singleScreen(content),
+  menu: () => (root) => menuScreen(root),
+  single: async () => (await import('./screens/single-menu')).singleMenuScreen,
+  'single/challenge': async () => (await import('./screens/single')).singleScreen,
   'single/learn': async (p) => {
-    if (p.get('level')) (await import('./screens/tutorial')).tutorialScreen(content, p);
-    else (await import('./screens/learn')).learnScreen(content);
+    if (p.get('level')) {
+      const { tutorialScreen } = await import('./screens/tutorial');
+      return (root) => tutorialScreen(root, p);
+    }
+    const { learnScreen } = await import('./screens/learn');
+    return (root) => learnScreen(root);
   },
-  simulate: async () => (await import('./screens/simulate')).simulateScreen(content),
-  match: async () => (await import('./screens/match')).matchScreen(content),
-  battle: async (p) => (await import('./screens/battle')).battleScreen(content, p),
-  replay: async (p) => (await import('./screens/replay')).replayScreen(content, p),
-  spectate: async () => (await import('./screens/spectate')).spectateScreen(content),
-  'api-docs': async () => (await import('./screens/api-docs')).apiDocsScreen(content),
+  simulate: async () => (await import('./screens/simulate')).simulateScreen,
+  match: async () => (await import('./screens/match')).matchScreen,
+  battle: async (p) => {
+    const { battleScreen } = await import('./screens/battle');
+    return (root) => battleScreen(root, p);
+  },
+  replay: async (p) => {
+    const { replayScreen } = await import('./screens/replay');
+    return (root) => replayScreen(root, p);
+  },
+  spectate: async () => (await import('./screens/spectate')).spectateScreen,
+  'api-docs': async () => (await import('./screens/api-docs')).apiDocsScreen,
 };
 
 /** GitHub OAuth 回调错误 → 用户可读提示 (后端跳转 /#/menu?login_error=<code>) */
@@ -68,7 +82,11 @@ const LOGIN_ERROR_MSG: Record<string, string> = {
   exchange: 'GitHub 登录失败, 请重试',
 };
 
-function route(): void {
+let currentCleanup: ScreenCleanup | null = null;
+let routeSeq = 0;
+
+async function route(): Promise<void> {
+  const seq = ++routeSeq;
   const hash = location.hash.replace(/^#\/?/, '');
   const [path, queryStr] = hash.split('?');
   const params = new URLSearchParams(queryStr ?? '');
@@ -81,18 +99,44 @@ function route(): void {
   const key = path === '' ? 'menu' : path;
   // Keep the persistent navigation shell mounted and animate its menu state.
   bar.classList.toggle('menu-route', key === 'menu');
-  // Clear the previous screen's top-bar actions before loading the next screen.
+  // Release previous screen resources (workers / timers / websocket) before swapping content.
+  if (currentCleanup) {
+    try {
+      currentCleanup();
+    } catch {
+      // ignore cleanup errors
+    }
+    currentCleanup = null;
+  }
+  const loader = NAVIGATE[key] ?? NAVIGATE.menu;
+  let mount: ScreenMount;
+  try {
+    mount = await loader(params);
+  } catch (err) {
+    if (seq !== routeSeq) return;
+    setTopActions([]);
+    setTopbarBack('#/menu', '返回菜单');
+    document.querySelectorAll('.modal-overlay').forEach((node) => node.remove());
+    content.replaceChildren(el('p', { class: 'hint', text: `页面加载失败: ${err instanceof Error ? err.message : String(err)}` }));
+    return;
+  }
+  if (seq !== routeSeq) return; // 加载期间已切换到其他路由
+  // Clear the previous screen's top-bar actions before mounting the next screen.
   setTopActions([]);
   setTopbarBack('#/menu', '返回菜单');
   // 移除上一屏幕遗留的弹窗 (例如在弹窗内点击跳转, route 不会自动关闭它)
   document.querySelectorAll('.modal-overlay').forEach((node) => node.remove());
   content.replaceChildren();
-  const loader = NAVIGATE[key] ?? NAVIGATE.menu;
-  void loader(params);
+  const cleanup = await mount(content);
+  if (seq !== routeSeq) {
+    if (typeof cleanup === 'function') cleanup();
+    return;
+  }
+  currentCleanup = typeof cleanup === 'function' ? cleanup : null;
 }
 
-window.addEventListener('hashchange', route);
-route();
+window.addEventListener('hashchange', () => void route());
+void route();
 
 // Version check: auto-expand API manual on first visit, show update log on upgrade/unrecognized version.
 // MUST run after the initial route(): route() sweeps leftover .modal-overlay nodes, which would

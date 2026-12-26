@@ -12,12 +12,15 @@ import { setTopActions } from '../ui/topbar-state';
 import { api } from '../core/net';
 import { GameView } from '../core/game-layout';
 import { warnReplayVersion } from '../core/stats';
-import { replayEvents, createSingleWorld, createCombatWorld, snapshotOf } from '@robofarm/shared';
-import type { GameEvent, ReplayFile } from '@robofarm/shared';
+import { createProgressScrubber } from '../core/scrubber';
+import { replayEvents, createSingleWorld, createCombatWorld, snapshotOf, singleChallengeById } from '@robofarm/shared';
+import type { GameEvent, ReplayFile, SnapshotState } from '@robofarm/shared';
 
 interface ReplayData {
   config: { mode: string; players: { name: string }[]; maxTurns: number };
   events: GameEvent[];
+  /** 回放初始世界的快照 (按回放录制时的地图/种子重建) */
+  initialSnapshot?: SnapshotState;
 }
 
 /** Normalize data from any source into { config, events } (old/new formats + imported files handled uniformly) */
@@ -31,9 +34,18 @@ async function normalizeReplay(data: unknown): Promise<ReplayData | null> {
     // 版本一致性检查: 录制版本与当前版本不一致时弹出警告
     warnReplayVersion(file);
     const events = await replayEvents(file);
+    let initialWorld;
+    if (file.mode === 'single') {
+      const challenge = singleChallengeById(file.challengeId);
+      initialWorld = challenge.createWorld(file.seed);
+      initialWorld.maxTurns = file.maxTurns;
+    } else {
+      initialWorld = createCombatWorld(file.maxTurns, file.seed);
+    }
     return {
       config: { mode: file.mode, players: file.players.map((n) => ({ name: n })), maxTurns: file.maxTurns },
       events,
+      initialSnapshot: snapshotOf(initialWorld),
     };
   }
   return null;
@@ -55,12 +67,14 @@ function groupByTurn(events: GameEvent[]): GameEvent[][] {
   return groups;
 }
 
-export function replayScreen(root: HTMLElement, params: URLSearchParams): void {
+export function replayScreen(root: HTMLElement, params: URLSearchParams): (() => void) | void {
   root.replaceChildren();
   const id = params.get('id');
   const singleId = params.get('single');
   const run = params.get('run');
   const autoPlay = params.get('autoplay') === '1';
+  let disposed = false;
+  let stopPlayback: (() => void) | null = null;
   const host = el('div', { class: 'replay-page' }, [el('p', { class: 'hint', text: '加载回放中…' })]);
   setTopActions([button('导入回放记录', () => pickAndImport(), { class: 'btn btn-small' })]);
   root.append(host);
@@ -79,7 +93,8 @@ export function replayScreen(root: HTMLElement, params: URLSearchParams): void {
           host.replaceChildren(el('p', { text: '无法识别的回放文件' }));
           return;
         }
-        startPlayback(data, host);
+        stopPlayback?.();
+        stopPlayback = startPlayback(data, host);
       } catch (err) {
         toast(`回放文件解析失败: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -113,6 +128,7 @@ export function replayScreen(root: HTMLElement, params: URLSearchParams): void {
       ? `/single/replay/${singleId}${run != null ? `?run=${run}` : ''}`
       : `/combat/replay/${id}`;
     const res = await api.get(url);
+    if (disposed) return;
     if (res.status !== 200) {
       host.replaceChildren(el('p', { text: res.data?.error ?? '回放加载失败' }));
       return;
@@ -122,14 +138,20 @@ export function replayScreen(root: HTMLElement, params: URLSearchParams): void {
       host.replaceChildren(el('p', { text: '回放数据无法识别' }));
       return;
     }
-    startPlayback(data, host, autoPlay);
+    stopPlayback = startPlayback(data, host, autoPlay);
   })();
+
+  return () => {
+    disposed = true;
+    stopPlayback?.();
+    stopPlayback = null;
+  };
 }
 
-function startPlayback(data: ReplayData, host: HTMLElement, autoPlay = false): void {
+function startPlayback(data: ReplayData, host: HTMLElement, autoPlay = false): () => void {
   const groups = groupByTurn(data.events);
   const endEvent = data.events.find((e) => e.type === 'end');
-  buildPlayer(data, groups, endEvent, host, autoPlay);
+  return buildPlayer(data, groups, endEvent, host, autoPlay);
 }
 
 function buildPlayer(
@@ -138,7 +160,7 @@ function buildPlayer(
   endEvent: GameEvent | undefined,
   host: HTMLElement,
   autoPlay = false
-): void {
+): () => void {
   const maxTurns = data.config.maxTurns;
   host.replaceChildren();
 
@@ -155,13 +177,14 @@ function buildPlayer(
     onEnd: () => undefined,
   });
 
-  // Turn 0 initial state: consistent with the game UI, showing the freshly created world (spawn points / terrain)
-  const initialSnapshot = snapshotOf(
-    data.config.mode === 'combat' ? createCombatWorld(maxTurns) : createSingleWorld(maxTurns)
-  );
+  // Turn 0 initial state: 新格式按录制时的地图/种子重建; 旧格式回退默认地图
+  const initialSnapshot =
+    data.initialSnapshot ??
+    snapshotOf(data.config.mode === 'combat' ? createCombatWorld(maxTurns) : createSingleWorld(maxTurns));
 
   let idx = 0; // Current turn being displayed (0 means not started)
   let playing = false;
+  let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let speed = 1;
 
@@ -176,30 +199,9 @@ function buildPlayer(
   });
 
   // Scrubber: click/drag the track to jump to a turn; fill + label track the current position.
-  const progressFill = el('div', { class: 'replay-progress-fill' });
-  const progressTrack = el('div', { class: 'replay-progress-track' }, [progressFill]);
-  const progressLabel = el('span', { class: 'replay-progress-label', text: `0 / ${groups.length}` });
-  const seekFromEvent = (clientX: number): void => {
-    const rect = progressTrack.getBoundingClientRect();
-    const ratio = rect.width ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
-    seek(Math.round(ratio * groups.length));
-  };
-  progressTrack.addEventListener('click', (ev) => seekFromEvent(ev.clientX));
-  // Drag-to-scrub: hold the pointer down on the track and move to scrub.
-  progressTrack.addEventListener('pointerdown', (ev) => {
-    ev.preventDefault();
-    seekFromEvent(ev.clientX);
-    const move = (e: PointerEvent) => seekFromEvent(e.clientX);
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  });
-  const progress = el('div', { class: 'replay-progress' }, [progressTrack, progressLabel]);
+  const scrubber = createProgressScrubber('replay', (ratio) => seek(Math.round(ratio * groups.length)));
 
-  const controls = el('div', { class: 'replay-controls' }, [btnBack, btnStepBack, btnPlay, btnStep, btnSpeed, progress]);
+  const controls = el('div', { class: 'replay-controls' }, [btnBack, btnStepBack, btnPlay, btnStep, btnSpeed, scrubber.el]);
 
   // Stack players + status into a single overlay top-left (consistent with the game page overlay).
   const overlay = el('div', { class: 'replay-overlay' }, [playersLine, status]);
@@ -208,9 +210,7 @@ function buildPlayer(
   host.append(canvasHost, controls);
 
   function syncProgress(): void {
-    const ratio = groups.length ? idx / groups.length : 0;
-    progressFill.style.width = `${ratio * 100}%`;
-    progressLabel.textContent = `${idx} / ${groups.length}`;
+    scrubber.setProgress(idx, groups.length);
   }
 
   function render(): void {
@@ -257,6 +257,7 @@ function buildPlayer(
   function schedule(): void {
     if (timer) clearTimeout(timer);
     timer = setTimeout(async () => {
+      if (stopped) return;
       if (idx >= groups.length) {
         playing = false;
         btnPlay.textContent = '播放';
@@ -269,4 +270,10 @@ function buildPlayer(
 
   render();
   if (autoPlay) togglePlay();
+  return () => {
+    stopped = true;
+    playing = false;
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
 }

@@ -80,6 +80,8 @@ export interface EditorHandle {
   setValue(v: string): void;
   /** Toggle read-only (lock code while game is running). */
   setReadOnly(readonly: boolean): void;
+  /** Destroy CodeMirror view (release listeners/observers). */
+  destroy(): void;
   /** CodeMirror root DOM node (can be remounted when switching tabs). */
   dom: HTMLElement;
 }
@@ -123,6 +125,7 @@ export function createEditor(
   });
   return {
     getValue: () => view.state.doc.toString(),
+    destroy: () => view.destroy(),
     setValue: (v: string) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } }),
     setReadOnly: (ro: boolean) => view.dispatch({ effects: readOnlyEffect.of(ro) }),
     dom: view.dom,

@@ -9,6 +9,7 @@ import {
   GameResult,
   ReplayRecorder,
   ReplayFile,
+  codeByteLength,
 } from '@robofarm/shared';
 import { DEFAULT_CODE } from '../core/game-layout';
 import { createEditor } from '../ui/editor';
@@ -26,7 +27,7 @@ const CODE_KEY = 'robofarm.single';
 /** 排行榜头像: 已确认 GitHub 拉取失败的用户名, 避免每次打开排行榜重复请求 */
 const LB_AVATAR_FAILED = new Set<string>();
 
-export function singleScreen(root: HTMLElement): void {
+export function singleScreen(root: HTMLElement): (() => void) | void {
   root.replaceChildren();
   setTopbarBack('#/single', '返回单人模式');
 
@@ -61,9 +62,10 @@ export function singleScreen(root: HTMLElement): void {
       // Record replay: wrap the program to capture each turn's actions
       recorder = new ReplayRecorder();
       replayFile = null;
+      const priority = codeByteLength(code);
       const controller = new GameController({
         mode: 'single',
-        players: [{ name: '玩家', frame: 'normal', program: recorder.wrap(program) }],
+        players: [{ name: '玩家', frame: 'normal', priority, program: recorder.wrap(program, 0, priority) }],
         maxTurns: SINGLE_CHALLENGE.maxTurns,
         worldFactory: () => SINGLE_CHALLENGE.createWorld(),
       });
@@ -504,6 +506,12 @@ export function singleScreen(root: HTMLElement): void {
       // Keep current state on network errors
     }
   }, 2000);
+
+  return () => {
+    clearInterval(validatePoll);
+    editor.destroy();
+    runner.dispose();
+  };
 
   async function submitFromButton(): Promise<void> {
     const user = await fetchUser();

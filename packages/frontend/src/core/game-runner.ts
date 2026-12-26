@@ -16,6 +16,7 @@ import { Renderer } from './renderer';
 import { el, button } from '../ui/ui';
 import { icon } from '../ui/icon';
 import { statsFromEvents, GameStats } from './stats';
+import { createProgressScrubber, ProgressScrubber } from './scrubber';
 
 export interface BuiltGame {
   controller: GameController;
@@ -57,8 +58,7 @@ export class GameRunner {
   private readonly view: GameView;
   private readonly renderer: Renderer;
   private readonly logBox: HTMLElement;
-  private readonly progressFill: HTMLElement;
-  private readonly progressLabel: HTMLElement;
+  private readonly scrubber: ProgressScrubber;
   /** Snapshots per turn (index 0 = initial preview), used by the progress scrubber. */
   private snapshots: import('@robofarm/shared').SnapshotState[] = [];
   /** Per-turn event group (index i = events for turn i+1), same shape controller.step() returns; only filled in precompute mode. */
@@ -90,6 +90,9 @@ export class GameRunner {
    * playback/scrubbing reaches the final frame, so button/lock state must track this instead.
    */
   private finished = true;
+  private disposed = false;
+  /** 异步流程代次: dispose / stopForEdit / 新开对局时递增, 旧流程完成后直接放弃 */
+  private generation = 0;
 
   constructor(private opts: GameRunnerOptions) {
     this.precompute = !!opts.precompute;
@@ -140,29 +143,11 @@ export class GameRunner {
     });
 
     // Draggable turn scrubber (mirrors the replay player): pauses the sim and jumps to a past snapshot.
-    this.progressFill = el('div', { class: 'game-progress-fill' });
-    const progressTrack = el('div', { class: 'game-progress-track' }, [this.progressFill]);
-    this.progressLabel = el('span', { class: 'game-progress-label', text: `0 / ${this.maxTurns}` });
-    const progress = el('div', { class: 'game-progress' }, [progressTrack, this.progressLabel]);
-    const seekFromEvent = (clientX: number): void => {
-      const rect = progressTrack.getBoundingClientRect();
-      const ratio = rect.width ? Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) : 0;
+    this.scrubber = createProgressScrubber('game', (ratio) => {
       this.seek(Math.round(ratio * (this.snapshots.length - 1)));
-    };
-    progressTrack.addEventListener('click', (ev) => seekFromEvent(ev.clientX));
-    progressTrack.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      seekFromEvent(ev.clientX);
-      const move = (e: PointerEvent) => seekFromEvent(e.clientX);
-      const up = () => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
     });
 
-    this.layout.controlsHost.append(this.btnStartStop, this.btnPause, this.btnStep, this.btnSpeed, progress);
+    this.layout.controlsHost.append(this.btnStartStop, this.btnPause, this.btnStep, this.btnSpeed, this.scrubber.el);
     this.updatePauseButton();
     this.syncProgress();
   }
@@ -184,9 +169,7 @@ export class GameRunner {
 
   private syncProgress(): void {
     const maxTurns = this.controller?.world.maxTurns ?? this.maxTurns;
-    const ratio = maxTurns ? this.curIndex / maxTurns : 0;
-    this.progressFill.style.width = `${Math.min(1, ratio) * 100}%`;
-    this.progressLabel.textContent = `${this.curIndex} / ${maxTurns}`;
+    this.scrubber.setProgress(this.curIndex, maxTurns);
   }
 
   /** Append an extra button to the controls bar (e.g. the "提交" button in single-player mode). */
@@ -218,6 +201,14 @@ export class GameRunner {
     this.updatePauseButton();
   }
 
+  /** 页面卸载时调用: 停止定时器/释放 Worker/中止所有进行中的异步流程 (幂等)。 */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.generation++;
+    this.stopGame();
+  }
+
   /** Stop the game and allow editing code (back to initial map preview).
    *  Plays the scene exit animation on the current state, resets, then replays the enter animation. */
   async stopForEdit(): Promise<void> {
@@ -225,7 +216,9 @@ export class GameRunner {
     this.playing = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    const gen = ++this.generation;
     await this.renderer.playSceneExit();
+    if (this.disposed || gen !== this.generation) return;
     this.stopGame();
     this.opts.setEditorLocked(false);
     const preview = snapshotOf(this.opts.previewWorld());
@@ -285,7 +278,12 @@ export class GameRunner {
     }
   }
 
+  private stale(gen: number): boolean {
+    return this.disposed || gen !== this.generation;
+  }
+
   private async newGame(autoPlay: boolean): Promise<void> {
+    const gen = ++this.generation;
     this.stopGame();
     this.statsEvents = [];
     this.turnEvents = [];
@@ -299,6 +297,10 @@ export class GameRunner {
           : '[系统] 首次编译, 正在下载编译器…'
     );
     const built = await this.opts.buildGame((line) => this.log(line));
+    if (this.stale(gen)) {
+      for (const p of built?.programs ?? []) p.dispose();
+      return;
+    }
     if (!built) {
       this.opts.setEditorLocked(false);
       return;
@@ -319,7 +321,8 @@ export class GameRunner {
       // Run every turn to completion up front (no per-turn pacing), so the scrubber can jump to any
       // already-simulated turn immediately instead of only turns played so far in real time.
       this.log('[系统] 正在模拟全部回合…');
-      await this.runFullSimulation();
+      await this.runFullSimulation(gen);
+      if (this.stale(gen)) return;
       this.log(`[系统] 模拟完成, 共 ${this.turnEvents.length} 回合, 可拖拽进度条查看任意回合`);
       this.syncProgress();
     }
@@ -332,28 +335,33 @@ export class GameRunner {
   }
 
   /** Precompute mode: step the controller to completion silently, collecting every turn's snapshot + events. */
-  private async runFullSimulation(): Promise<void> {
+  private async runFullSimulation(gen: number): Promise<void> {
     const controller = this.controller;
     if (!controller) return;
     while (!controller.over) {
+      if (this.stale(gen)) return;
       const events = await controller.step();
+      if (this.stale(gen)) return;
       this.statsEvents.push(...events);
       this.turnEvents.push(events);
       this.opts.onTurn?.(events, controller.world.turn);
       for (const e of events) if (e.type === 'snapshot') this.snapshots.push(e.state);
     }
+    if (this.stale(gen)) return;
     const end = [...this.statsEvents].reverse().find((e) => e.type === 'end')?.result;
     if (end) this.opts.onSimulated?.(end, this.statsEvents);
   }
 
   private async stepOnce(): Promise<void> {
-    if (!this.controller || this.controller.over) {
+    const controller = this.controller;
+    if (!controller || controller.over) {
       this.playing = false;
       return;
     }
-    const events = await this.controller.step();
+    const events = await controller.step();
+    if (this.disposed || this.controller !== controller) return;
     this.statsEvents.push(...events);
-    this.opts.onTurn?.(events, this.controller.world.turn);
+    this.opts.onTurn?.(events, controller.world.turn);
     for (const e of events) if (e.type === 'snapshot') this.snapshots.push(e.state);
     this.curIndex = this.snapshots.length - 1;
     this.view.apply(events);
@@ -371,11 +379,12 @@ export class GameRunner {
   }
 
   private scheduleNext(delay: number = TURN_INTERVALS_MS[this.speedIdx]): void {
-    if (!this.playing) return;
+    if (!this.playing || this.disposed) return;
     if (this.timer) clearTimeout(this.timer);
     if (this.precompute) {
       // Everything is already simulated; playback just paces through the precomputed timeline.
       this.timer = setTimeout(() => {
+        if (this.disposed || !this.playing) return;
         const moved = this.advanceDisplay();
         if (!moved) {
           this.playing = false;
@@ -391,6 +400,7 @@ export class GameRunner {
       const t0 = performance.now();
       await this.stepOnce();
       const dur = performance.now() - t0;
+      if (this.disposed) return;
       if (this.playing && this.controller && !this.controller.over) {
         const interval = TURN_INTERVALS_MS[this.speedIdx];
         // ×8: inter-turn delay is the max of 0.1s and actual program execution time (timed from this turn's start).
@@ -422,6 +432,7 @@ export class GameRunner {
     if (!hadController) {
       await this.newGame(false);
     }
+    if (this.disposed || !this.controller) return;
     if (this.precompute) {
       // First step after a fresh compile already lands on turn 0 (newGame's initial render); advance to turn 1.
       this.advanceDisplay();

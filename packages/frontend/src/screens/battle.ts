@@ -8,7 +8,7 @@ import { api, openRoomWs } from '../core/net';
 import { createCombatWorld, snapshotOf, DEFAULT_MAX_TURNS } from '@robofarm/shared';
 import type { GameEvent, GameResult } from '@robofarm/shared';
 
-export function battleScreen(root: HTMLElement, params: URLSearchParams): void {
+export function battleScreen(root: HTMLElement, params: URLSearchParams): (() => void) | void {
   root.replaceChildren();
   const opponentId = params.get('opponentId');
   const roomId = params.get('roomId');
@@ -30,13 +30,6 @@ export function battleScreen(root: HTMLElement, params: URLSearchParams): void {
   let started = false;
   let btnStart: HTMLButtonElement | null = null;
 
-  // Close the WebSocket immediately on route change (screen unmount):
-  // otherwise the stale connection still subscribes to the room, and a later spectate would add another, so one room receives duplicate broadcasts (duplicate modals).
-  const onHashChange = () => {
-    ws?.close();
-    window.removeEventListener('hashchange', onHashChange);
-  };
-  window.addEventListener('hashchange', onHashChange);
 
   const view = new GameView({
     renderer,
@@ -149,4 +142,8 @@ export function battleScreen(root: HTMLElement, params: URLSearchParams): void {
       if (started) statusText.textContent = '连接已断开';
     };
   }
+
+  return () => {
+    ws?.close();
+  };
 }

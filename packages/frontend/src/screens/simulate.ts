@@ -2,7 +2,7 @@
 // The turn loop (compile/start/pause/step/speed/end) is provided by GameRunner; here we keep only
 // the dual-tab editor and win/lose display, the simulate-specific logic.
 import { BrowserProgram } from '../core/browser-program';
-import { GameController, compilePlayerCode, createCombatWorld, DEFAULT_MAX_TURNS, GameResult } from '@robofarm/shared';
+import { GameController, compilePlayerCode, createCombatWorld, DEFAULT_MAX_TURNS, GameResult, codeByteLength } from '@robofarm/shared';
 import { DEFAULT_CODE } from '../core/game-layout';
 import { createEditor } from '../ui/editor';
 import type { EditorHandle } from '../ui/editor';
@@ -14,7 +14,7 @@ import { showGameStats } from '../core/stats';
 const KEY_ME = 'robofarm.simulate.me';
 const KEY_ENEMY = 'robofarm.simulate.enemy';
 
-export function simulateScreen(root: HTMLElement): void {
+export function simulateScreen(root: HTMLElement): (() => void) | void {
   root.replaceChildren();
 
   const lockBar = el('div', { class: 'editor-lock-bar', style: 'display:none' }, [
@@ -46,8 +46,8 @@ export function simulateScreen(root: HTMLElement): void {
         const controller = new GameController({
           mode: 'combat',
           players: [
-            { name: '我方', frame: 'normal', program: programA },
-            { name: '对方', frame: 'mirror', program: programB },
+            { name: '我方', frame: 'normal', priority: codeByteLength(codeA), program: programA },
+            { name: '对方', frame: 'mirror', priority: codeByteLength(codeB), program: programB },
           ],
           maxTurns: DEFAULT_MAX_TURNS,
         });
@@ -126,4 +126,10 @@ export function simulateScreen(root: HTMLElement): void {
   showTab('me');
 
   root.append(runner.layout.root);
+
+  return () => {
+    runner.dispose();
+    editors.me?.destroy();
+    editors.enemy?.destroy();
+  };
 }

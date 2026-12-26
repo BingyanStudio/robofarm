@@ -1,5 +1,5 @@
 // 农业入门关卡: 复用 GameRunner, 增加目标说明、提示与通关判定。
-import { GameController, compilePlayerCode, createTutorialWorld, evaluateTutorialGoal, nextMainTutorialLevel, tutorialLevel, tutorialUnlocked } from '@robofarm/shared';
+import { GameController, compilePlayerCode, createTutorialWorld, evaluateTutorialGoal, nextMainTutorialLevel, tutorialLevel, tutorialUnlocked, DOC_OPERATIONS, DOC_FUNCTIONS } from '@robofarm/shared';
 import type { GameEvent, GameResult, TutorialGoalResult } from '@robofarm/shared';
 import { BrowserProgram } from '../core/browser-program';
 import { GameRunner } from '../core/game-runner';
@@ -16,7 +16,7 @@ import {
   saveTutorialCode,
 } from '../core/tutorial-progress';
 
-export function tutorialScreen(root: HTMLElement, params: URLSearchParams): void {
+export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() => void) | void {
   const found = tutorialLevel(params.get('level'));
   root.replaceChildren();
   setTopbarBack('#/single/learn', '返回关卡选择');
@@ -114,13 +114,11 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): void
   });
   root.append(runner.layout.root);
 
-  // 离开页面时释放 worker, 避免教程反复进入后残留进程。
+  // 离开页面时由路由调用 cleanup 释放 worker 与编辑器。
   const cleanup = (): void => {
-    if (runner.layout.root.isConnected) return;
-    runner.stopGame();
-    window.removeEventListener('hashchange', cleanup);
+    editor.destroy();
+    runner.dispose();
   };
-  window.addEventListener('hashchange', cleanup);
 
   function handleEnd(result: GameResult): void {
     if (result.type === 'error' || simulationError) {
@@ -212,15 +210,12 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): void
     ]);
     const m = modal('程序中止', body);
   }
+
+  return cleanup;
 }
 
-
-const OP_NAMES = new Set([
-  'Move', 'Teleport', 'Plant', 'CollectWater', 'Water', 'WaterRow', 'PlantRow', 'PlantCol',
-  'WaterCol', 'Harvest', 'HarvestRow', 'HarvestCol', 'Clear', 'Intercept', 'InterceptRow',
-  'InterceptCol', 'NewDrone', 'Charge', 'ChangeTile', 'Fertilize', 'FertilizeRow', 'FertilizeCol',
-]);
-const FN_NAMES = new Set(['getSelf', 'getGame', 'getMap', 'getTile', 'getCrop', 'getDrone']);
+const OP_NAMES = new Set(DOC_OPERATIONS.map((e) => e.name));
+const FN_NAMES = new Set(DOC_FUNCTIONS.map((e) => e.name.split('(')[0]));
 
 /** 从“本关新 API”文本推导右侧手册锚点 (只链接能对应到文档条目的名称)。 */
 function tutorialApiRef(text: string): string | null {
