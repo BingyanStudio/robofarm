@@ -12,7 +12,7 @@
     "build:frontend": "bun run --filter @robofarm/frontend build",
     "package": "bun scripts/package.mjs",
     "test": "bun run --filter @robofarm/shared test && bun run --filter @robofarm/backend test",
-    "typecheck": "bun run --filter '*' typecheck",
+    "typecheck": "bun run build:shared && bun run --filter @robofarm/shared typecheck && bun run --filter @robofarm/backend typecheck && bun run --filter @robofarm/frontend typecheck",
     "dev:shared": "bun run --filter @robofarm/shared dev",
     "dev:backend": "bun run --filter @robofarm/backend dev",
     "dev:frontend": "bun run --filter @robofarm/frontend dev"
