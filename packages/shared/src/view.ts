@@ -12,6 +12,7 @@ import {
   WorldState,
 } from './types';
 import { cropInfo } from './registry';
+import { DRONE_LIMIT } from './config';
 import { mirrorPosition, samePos } from './maps';
 
 /** 将绝对坐标转换为玩家本地坐标 */
@@ -72,9 +73,11 @@ export function buildPlayerView(
       bounty: d.bounty,
     });
   }
-  for (const d of enemyDrones) {
+  const enemyIdBase = DRONE_LIMIT[world.mode];
+  for (let ei = 0; ei < enemyDrones.length; ei++) {
+    const d = enemyDrones[ei];
     drones.push({
-      id: d.id,
+      id: enemyIdBase + ei,
       position: toLocal(d.position, width, frame),
       water: d.water,
       energy: d.energy,

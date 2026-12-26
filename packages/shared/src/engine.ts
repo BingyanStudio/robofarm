@@ -53,18 +53,19 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
       events.push({ type: 'invalid-op', drone: drone.id, message: `未知操作类型: ${String(act.op.type)}` });
       continue;
     }
-    const result = cls.apply({ world, drone, events, durationMs: act.durationMs }, act.op, session);
+    const result = cls.apply({ world, drone, events, priority: act.priority ?? 0 }, act.op, session);
     if (!result.ok) {
       events.push({ type: 'invalid-op', drone: drone.id, message: result.message ?? '操作无效' });
     }
   }
 
-  // 阶段 2: 移动仲裁。先按 (耗时, 全局id) 排序, 依次"认领"目标格;
+  // 阶段 1.5: 移动仲裁。先按 (优先级, 全局id) 排序, 依次"认领"目标格;
+  // 优先级来自玩家代码总字节数 (更少者优先), 与机器速度无关, 保证确定性。
   // 目标格被任何无人机最终位置占据则移动失败 (本回合原地不动)。
   const finalPositions = new Map<number, Position>();
   for (const d of world.drones) finalPositions.set(d.id, d.position);
 
-  moveCandidates.sort((a, b) => a.durationMs - b.durationMs || a.drone.id - b.drone.id);
+  moveCandidates.sort((a, b) => a.priority - b.priority || a.drone.id - b.drone.id);
   const accepted = new Set<number>();
   for (const m of moveCandidates) {
     if (!inBounds(world, m.to)) {

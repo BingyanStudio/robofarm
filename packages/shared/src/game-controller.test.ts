@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { GameController, PlayerProgram, PlayerTurnResult } from './game-controller';
 import { PlayerView, CropState, CropType } from './types';
-import { Move } from './player-api';
+import { Move, NewDrone, Teleport } from './player-api';
 import { placeCrop } from './maps';
 
 /** 简单的脚本化玩家程序, 不依赖平台沙箱 */
@@ -87,6 +87,8 @@ describe('GameController: 单人种植', () => {
     const end = events.find((e) => e.type === 'end');
     expect(end.result.type).toBe('error');
     expect(end.result.message).toContain('出错了');
+    // 错误回合也产出 snapshot, 保证 precompute 回放时间轴能播到 end 事件
+    expect(events.some((e) => e.type === 'snapshot')).toBe(true);
   });
 });
 
@@ -200,6 +202,62 @@ describe('GameController: 竞技模式视图坐标系', () => {
     });
     await runToEnd(controller);
     expect(controller.world.drones[0].position).toEqual([3, 3]);
+  });
+});
+
+describe('GameController: P2 镜像坐标 (Teleport / NewDrone) 与视图 ID', () => {
+  it('P2 的 Teleport / NewDrone 坐标同样从本地坐标系映射回绝对坐标', async () => {
+    const controller = new GameController({
+      mode: 'combat',
+      maxTurns: 2,
+      players: [
+        { name: 'A', frame: 'normal', program: new ScriptedProgram(() => null) },
+        {
+          name: 'B',
+          frame: 'mirror',
+          program: new ScriptedProgram((droneId, view) => {
+            if (view.turn !== 1) return null;
+            if (droneId === 0) return new Teleport([5, 2]); // 本地 -> 绝对 [8,2]
+            if (droneId === 1) return new NewDrone([0, 0]); // 本地 -> 绝对 [13,0]
+            return null;
+          }),
+        },
+      ],
+    });
+    controller.world.drones[2].energy = 10;
+    controller.world.players[1].money = 5000;
+    const { events } = await runToEnd(controller);
+    expect(controller.world.drones[2].position).toEqual([8, 2]);
+    expect(events.some((e) => e.type === 'move' && e.drone === 2 && e.to[0] === 8)).toBe(true);
+    const spawned = events.find((e) => e.type === 'new-drone');
+    expect(spawned).toBeDefined();
+    expect(spawned.pos).toEqual([13, 0]);
+  });
+
+  it('P2 视图中所有无人机 id 唯一 (己方 0..N-1, 对方从 droneLimit 开始)', async () => {
+    const views: PlayerView[] = [];
+    const controller = new GameController({
+      mode: 'combat',
+      maxTurns: 1,
+      players: [
+        { name: 'A', frame: 'normal', program: new ScriptedProgram(() => null) },
+        {
+          name: 'B',
+          frame: 'mirror',
+          program: new ScriptedProgram((_d, view) => {
+            views.push(view);
+            return null;
+          }),
+        },
+      ],
+    });
+    await runToEnd(controller);
+    const v = views[0];
+    const ids = v.drones.map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(v.drones.filter((d) => !d.isOpponent).map((d) => d.id)).toEqual([0, 1]);
+    expect(v.drones.filter((d) => d.isOpponent).map((d) => d.id)).toEqual([3, 4]);
+    expect(v.drones.find((d) => d.id === v.self.id)?.isOpponent).toBe(false);
   });
 });
 

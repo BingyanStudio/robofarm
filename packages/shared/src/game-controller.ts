@@ -12,7 +12,7 @@ import {
 import { createCombatWorld, createSingleWorld } from './maps';
 import { buildPlayerView, snapshotOf, fromLocal } from './view';
 import { stepTurn } from './engine';
-import { normalizeOp } from './ops';
+import { mapOpPositions, normalizeOp } from './ops';
 
 export interface PlayerTurnResult {
   operation: InternalOperation | null;
@@ -37,6 +37,11 @@ export interface GamePlayer {
   /** 该玩家的坐标系: 竞技模式 P1 为 normal, P2 为 mirror */
   frame: 'normal' | 'mirror';
   program: PlayerProgram;
+  /**
+   * 冲突仲裁优先级 (代码 UTF-8 字节数, 越小越优先)。
+   * 同一玩家所有无人机共享该优先级; 相同时按全局无人机 id 升序。
+   */
+  priority?: number;
 }
 
 export interface GameControllerOptions {
@@ -50,28 +55,33 @@ export interface GameControllerOptions {
    * 提供时直接使用其返回值, 忽略 mode 对应的默认地图。
    */
   worldFactory?: () => WorldState;
+  /**
+   * 按回合解析玩家优先级 (回放使用录制文件中的每回合优先顺序)。
+   * 返回 undefined 时回退到 GamePlayer.priority。
+   */
+  roundPriority?: (round: number, playerIndex: number) => number | undefined;
 }
 
 /**
- * 玩家在本地坐标系编程 (竞技模式 P2 为 mirror), 操作中的坐标
- * (移动目标/拦截目标) 需映射回绝对坐标后再交给引擎; normal 帧为恒等变换。
+ * 玩家在本地坐标系编程 (竞技模式 P2 为 mirror): 所有 kind === 'position'
+ * 的操作字段都按操作注册表声明的字段元数据统一映射回绝对坐标。
  */
 function toAbsolute(op: InternalOperation | null, frame: Frame, width: number): InternalOperation | null {
   if (!op) return op;
-  if (op.type === 'move') return { type: 'move', to: fromLocal(op.to, width, frame) };
-  if (op.type === 'intercept') return { type: 'intercept', at: fromLocal(op.at, width, frame) };
-  return op;
+  return mapOpPositions(op, (pos) => fromLocal(pos, width, frame));
 }
 
 export class GameController {
   readonly world: WorldState;
   readonly mode: GameMode;
   readonly players: GamePlayer[];
+  private readonly roundPriority: GameControllerOptions['roundPriority'];
   /** 每个玩家的全局无人机 id 列表 (按世界生成顺序) */
   private readonly droneIdsByPlayer: number[][];
 
   constructor(opts: GameControllerOptions) {
     this.players = opts.players;
+    this.roundPriority = opts.roundPriority;
     this.world = opts.worldFactory
       ? opts.worldFactory()
       : opts.mode === 'single'
@@ -81,6 +91,10 @@ export class GameController {
     const byPlayer: number[][] = this.players.map(() => []);
     for (const d of this.world.drones) byPlayer[d.player].push(d.id);
     this.droneIdsByPlayer = byPlayer;
+  }
+
+  private priorityOf(playerIndex: number, round: number): number {
+    return this.roundPriority?.(round, playerIndex) ?? this.players[playerIndex].priority ?? 0;
   }
 
   /** 游戏是否已结束 (回合耗尽或任意玩家程序死亡) */
@@ -94,11 +108,13 @@ export class GameController {
    */
   async step(): Promise<GameEvent[]> {
     const events: GameEvent[] = [{ type: 'turn', turn: this.world.turn + 1 }];
-    const actions: Record<number, { op: InternalOperation | null; durationMs: number }> = {};
+    const round = this.world.turn + 1;
+    const actions: Record<number, { op: InternalOperation | null; priority: number }> = {};
 
     for (let pi = 0; pi < this.players.length; pi++) {
       if (!this.world.players[pi].alive) continue;
       const player = this.players[pi];
+      const priority = this.priorityOf(pi, round);
       const ids = this.droneIdsByPlayer[pi];
       for (let di = 0; di < ids.length; di++) {
         const view = buildPlayerView(this.world, pi, di, player.frame);
@@ -118,27 +134,29 @@ export class GameController {
         }
         if (result.error) {
           this.world.players[pi].alive = false;
+          this.world.turn += 1;
+          events.push({ type: 'snapshot', state: snapshotOf(this.world) });
           events.push({
             type: 'end',
             result: { type: 'error', player: pi, message: result.error },
           });
-          this.world.turn += 1;
           return events;
         }
         // 统一规范化操作 (玩家 class 实例 → 纯对象), 保证引擎拿到一致结构
         const normalized = normalizeOp(result.operation);
         if (!normalized.ok) {
           this.world.players[pi].alive = false;
+          this.world.turn += 1;
+          events.push({ type: 'snapshot', state: snapshotOf(this.world) });
           events.push({
             type: 'end',
             result: { type: 'error', player: pi, message: normalized.error },
           });
-          this.world.turn += 1;
           return events;
         }
         actions[ids[di]] = {
           op: toAbsolute(normalized.op, player.frame, this.world.map[0].length),
-          durationMs: result.durationMs,
+          priority,
         };
       }
     }

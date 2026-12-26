@@ -1,8 +1,9 @@
-// 回放文件: 记录每一回合的回合数、各无人机操作与程序输出。
-// - 录制: ReplayRecorder 包装玩家程序, 捕获每回合的操作 (本地坐标, 未转换),
-//   配合控制器 step 返回的 log 事件, 生成 ReplayFile (JSON 可序列化)。
-// - 播放: replayEvents 用记录的操作为脚本, 重新跑一遍引擎 (确定性),
-//   再生出完整事件流 (含每回合 snapshot), 回放界面按快照播放。
+// 回放文件: 按回合记录每位玩家每架无人机返回的操作 (本地坐标)、程序输出、
+// 以及该回合的冲突仲裁优先级 (代码字节数, 越小越优先)。
+// - 录制: ReplayRecorder 按玩家包装程序, 捕获操作; 输出来自控制器的 log 事件。
+// - 播放: replayEvents 用记录的操作为脚本, 配合录制的 seed 与每回合优先级重跑引擎。
+// 旧回放文件兼容: 旧 rounds 只有聚合的 drones/output 且无 priority, 回放时尽力播放
+// (按 droneId 查找, 优先级退化为 0); 无法完全还原旧竞技回放中的玩家归属。
 import { GameController, PlayerProgram, PlayerTurnResult } from './game-controller';
 import { normalizeOp } from './ops';
 import { GameEvent, GameMode, InternalOperation } from './types';
@@ -17,13 +18,31 @@ export interface ReplayDroneOp {
   op: InternalOperation | null;
 }
 
+/** 新格式: 某位玩家在该回合的记录 */
+export interface ReplayPlayerRound {
+  /** 玩家下标 (0 / 1) */
+  player: number;
+  /** 该玩家本回合各无人机的操作 */
+  drones: ReplayDroneOp[];
+  /** 该玩家本回合的程序输出 */
+  output: string[];
+}
+
 /** 单回合记录 */
 export interface ReplayRound {
   /** 回合数 (从 1 开始) */
   round: number;
-  drones: ReplayDroneOp[];
-  /** 该回合的程序输出 (日志行) */
-  output: string[];
+  /**
+   * 本回合各玩家的冲突仲裁优先级 (下标 = 玩家下标; 值 = 代码字节数, 越小越优先)。
+   * 新格式必填; 旧回放缺失时按全局无人机 id 仲裁。
+   */
+  priority?: number[];
+  /** 新格式: 按玩家归属的操作与日志 */
+  players?: ReplayPlayerRound[];
+  /** 旧格式兼容: 聚合的操作列表 (无玩家归属) */
+  drones?: ReplayDroneOp[];
+  /** 旧格式兼容: 聚合的日志 (无玩家归属) */
+  output?: string[];
 }
 
 /** 回放文件 (JSON) */
@@ -77,28 +96,48 @@ export function wrapProgramForReplay(
   };
 }
 
-/** 录制会话: 收集各回合的操作与日志, 生成回放文件 */
+/** 录制会话: 按玩家收集操作与日志, 生成回放文件 */
 export class ReplayRecorder {
   private readonly rounds: ReplayRound[] = [];
-  private pending: ReplayDroneOp[] = [];
+  private readonly pendingByPlayer = new Map<number, ReplayDroneOp[]>();
+  private readonly playerPriorities = new Map<number, number>();
+
   /** 本局随机种子 (来自 controller.world.rngSeed, 随回放文件保存) */
   seed: number = 0;
 
-  /** 包装玩家程序 (每个玩家各包装一次) */
-  wrap(program: PlayerProgram): PlayerProgram {
+  /**
+   * 包装某位玩家的程序 (每人各包装一次)。
+   * @param playerIndex 玩家下标 (默认 0, 单人模式)
+   * @param priority 该玩家的冲突优先级 (代码字节数)
+   */
+  wrap(program: PlayerProgram, playerIndex = 0, priority = 0): PlayerProgram {
+    this.playerPriorities.set(playerIndex, priority);
+    if (!this.pendingByPlayer.has(playerIndex)) this.pendingByPlayer.set(playerIndex, []);
     return wrapProgramForReplay(program, (id, op) => {
-      this.pending.push({ id, op });
+      const list = this.pendingByPlayer.get(playerIndex)!;
+      list.push({ id, op });
     });
   }
 
-  /** 每回合 step() 完成后调用: 把该回合的操作与日志落盘 */
-  afterStep(events: GameEvent[], round: number): void {
-    const output: string[] = [];
+  /** 每回合 step() 完成后调用: 把该回合各玩家的操作、日志与优先顺序落盘 */
+  afterStep(events: GameEvent[], round: number, priorities?: number[]): void {
+    const logsByPlayer = new Map<number, string[]>();
     for (const e of events) {
-      if (e.type === 'log') output.push(...e.lines);
+      if (e.type !== 'log') continue;
+      const list = logsByPlayer.get(e.player) ?? [];
+      list.push(...e.lines);
+      logsByPlayer.set(e.player, list);
     }
-    this.rounds.push({ round, drones: this.pending, output });
-    this.pending = [];
+    const playerSet = new Set<number>([...this.pendingByPlayer.keys(), ...logsByPlayer.keys(), ...this.playerPriorities.keys()]);
+    const indices = [...playerSet].sort((a, b) => a - b);
+    const players: ReplayPlayerRound[] = indices.map((player) => ({
+      player,
+      drones: this.pendingByPlayer.get(player) ?? [],
+      output: logsByPlayer.get(player) ?? [],
+    }));
+    const priority = indices.map((player) => priorities?.[player] ?? this.playerPriorities.get(player) ?? 0);
+    this.rounds.push({ round, priority, players });
+    for (const player of this.pendingByPlayer.keys()) this.pendingByPlayer.set(player, []);
   }
 
   /** 生成回放文件 */
@@ -127,13 +166,50 @@ export function replayVersionMismatch(file: Pick<ReplayFile, 'version'>): boolea
   return file.version != null && file.version !== GAME_VERSION;
 }
 
-/** 从回放文件重新推演 (脚本化操作, 用回放文件里的随机种子, 确定性), 返回完整事件流 (含 snapshot / end) */
+function roundsByNumber(file: ReplayFile): Map<number, ReplayRound> {
+  const map = new Map<number, ReplayRound>();
+  for (const r of file.rounds) map.set(r.round, r);
+  return map;
+}
+
+function roundPriorityOf(file: ReplayFile, rounds: Map<number, ReplayRound>, round: number, playerIndex: number): number {
+  const rec = rounds.get(round) ?? file.rounds[round - 1];
+  return rec?.priority?.[playerIndex] ?? 0;
+}
+
+function scriptedPlayer(
+  rounds: Map<number, ReplayRound>,
+  playerIndex: number
+): PlayerProgram {
+  return {
+    async runTurn(droneId: number, view: { turn: number }): Promise<PlayerTurnResult> {
+      const rec = rounds.get(view.turn);
+      let op: InternalOperation | null = null;
+      let logs: string[] = [];
+      if (rec?.players) {
+        const pr = rec.players.find((p) => p.player === playerIndex);
+        op = pr?.drones.find((d) => d.id === droneId)?.op ?? null;
+        logs = pr?.output ?? [];
+      } else {
+        // 旧格式: 聚合记录无玩家归属, 保持原查找方式尽力回放
+        op = rec?.drones?.find((d) => d.id === droneId)?.op ?? null;
+        logs = playerIndex === 0 ? rec?.output ?? [] : [];
+      }
+      return { operation: op, durationMs: 0, logs };
+    },
+    dispose: () => undefined,
+  };
+}
+
+/** 从回放文件重新推演 (脚本化操作, 用回放文件里的随机种子与录制优先级, 确定性), 返回完整事件流 */
 export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
+  const rounds = roundsByNumber(file);
   const players = file.players.map((name, pi) => ({
     name,
     // 竞技模式 P2 为镜像坐标系, 与正式对局一致
     frame: (file.mode === 'combat' && pi === 1 ? 'mirror' : 'normal') as 'normal' | 'mirror',
-    program: makeScriptedPlayer(file, pi),
+    program: scriptedPlayer(rounds, pi),
+    priority: roundPriorityOf(file, rounds, 1, pi),
   }));
   const challenge = file.mode === 'single' ? singleChallengeById(file.challengeId) : null;
   const controller = new GameController({
@@ -142,6 +218,8 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
     maxTurns: file.maxTurns,
     // 旧回放文件可能没有 seed, 退化为随机 (新文件一定携带)
     seed: file.seed,
+    // 每回合的冲突优先顺序来自回放文件 (旧回放缺失时退化为 0, 按全局无人机 id 仲裁)
+    roundPriority: (round, pi) => roundPriorityOf(file, rounds, round, pi),
     // 单人挑战按录制时的地图重推演; 竞技模式保持默认地图
     worldFactory: challenge
       ? () => {
@@ -153,26 +231,12 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
   });
   const all: GameEvent[] = [];
   while (!controller.over) {
-    const events = await controller.step();
-    const round = controller.world.turn;
-    const rec = file.rounds.find((r) => r.round === round);
-    if (rec && rec.output.length > 0) {
-      // 注入该回合录制时产生的程序输出
-      events.unshift({ type: 'log', player: 0, lines: rec.output });
-    }
-    all.push(...events);
+    all.push(...(await controller.step()));
   }
   return all;
 }
 
-/** 按回放文件每回合返回记录的操作 (本地坐标) 的脚本化程序 */
-export function makeScriptedPlayer(file: ReplayFile, _playerIndex: number): PlayerProgram {
-  return {
-    async runTurn(droneId: number, view: { turn: number }): Promise<PlayerTurnResult> {
-      const rec = file.rounds.find((r) => r.round === view.turn);
-      const op = rec?.drones.find((d) => d.id === droneId)?.op ?? null;
-      return { operation: op, durationMs: 10, logs: [] };
-    },
-    dispose: () => undefined,
-  };
+/** 按回放文件每回合返回记录的操作与日志 (playerIndex 指定所属玩家) */
+export function makeScriptedPlayer(file: ReplayFile, playerIndex: number): PlayerProgram {
+  return scriptedPlayer(roundsByNumber(file), playerIndex);
 }

@@ -28,15 +28,15 @@ export interface OpContext {
   world: WorldState;
   drone: DroneState;
   events: GameEvent[];
-  /** run() 执行耗时 (毫秒), 移动冲突仲裁用 */
-  durationMs: number;
+  /** 冲突仲裁优先级 (代码字节数, 越小越优先) */
+  priority: number;
 }
 
 /** 移动候选 (参与阶段 2 的移动仲裁) */
 export interface MoveCandidate {
   drone: DroneState;
   to: Position;
-  durationMs: number;
+  priority: number;
 }
 
 /** 回合内跨阶段收集的会话状态 */

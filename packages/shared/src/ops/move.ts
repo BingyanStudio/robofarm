@@ -21,7 +21,7 @@ export class Move extends DroneOperation {
       return { ok: false, message: '移动目标与当前位置相同' };
     }
     // 登记移动候选, 由引擎阶段 2 统一仲裁
-    session.moveCandidates.push({ drone, to, durationMs: ctx.durationMs });
+    session.moveCandidates.push({ drone, to, priority: ctx.priority });
     return { ok: true };
   }
 }

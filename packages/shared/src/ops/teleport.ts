@@ -34,7 +34,7 @@ export class Teleport extends DroneOperation {
     }
     drone.energy -= cost;
     // 与移动同走仲裁: 目标格被最终位置占据则失败 (能量已消耗)
-    session.moveCandidates.push({ drone, to, durationMs: ctx.durationMs });
+    session.moveCandidates.push({ drone, to, priority: ctx.priority });
     return { ok: true };
   }
 }

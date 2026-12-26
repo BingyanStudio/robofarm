@@ -1,7 +1,8 @@
 // 竞技模式服务: 对战房间管理、比赛推演、WebSocket 直播、回放存储。
 import { WebSocket } from 'ws';
-import { GameController, compilePlayerCode, DEFAULT_MAX_TURNS, GameEvent, ReplayRecorder, ReplayFile } from '@robofarm/shared';
+import { compilePlayerCode, DEFAULT_MAX_TURNS, GameEvent, ReplayFile, codeByteLength } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
+import { runMatch } from './match-runner';
 import { getCombatCode, insertMatch, getMatch, listMatchesForUser, recordCombatResult, getUserById, listCombatCodesExcluding, ensureCwd } from '../db';
 import { randomBytes } from 'node:crypto';
 
@@ -65,7 +66,7 @@ export function startMatch(
   setTimeout(() => {
     if (rooms.get(id) === room) rooms.delete(id);
   }, 10 * 60 * 1000);
-  runMatch(room, mine.code, theirs.code).catch((err) => {
+  runRoomMatch(room, mine.code, theirs.code).catch((err) => {
     room.status = 'error';
     room.error = err instanceof Error ? err.message : String(err);
     broadcast(room, { type: 'error', message: room.error });
@@ -73,7 +74,7 @@ export function startMatch(
   return { roomId: id };
 }
 
-async function runMatch(room: Room, codeA: string, codeB: string): Promise<void> {
+async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<void> {
   ensureCwd(); // cwd 可能被外部删除, 运行前自愈
   console.log(`[${stamp()}] [combat] room=${room.id} 对局开始: ${room.players[0].name} vs ${room.players[1].name}`);
   const compiledA = await compilePlayerCode(codeA);
@@ -92,16 +93,8 @@ async function runMatch(room: Room, codeA: string, codeB: string): Promise<void>
     return failMatch(room, err instanceof Error ? err.message : String(err));
   }
 
-  const recorder = new ReplayRecorder();
-  const controller = new GameController({
-    mode: 'combat',
-    players: [
-      { name: room.players[0].name, frame: room.players[0].frame, program: recorder.wrap(programA) },
-      { name: room.players[1].name, frame: room.players[1].frame, program: recorder.wrap(programB) },
-    ],
-    maxTurns: DEFAULT_MAX_TURNS,
-  });
-  recorder.seed = controller.world.rngSeed;
+  const priorityA = codeByteLength(codeA);
+  const priorityB = codeByteLength(codeB);
 
   room.status = 'running';
   broadcast(room, {
@@ -114,25 +107,25 @@ async function runMatch(room: Room, codeA: string, codeB: string): Promise<void>
   });
 
   const interval = Number(process.env.TURN_INTERVAL_MS ?? 800);
-  let endResult: GameEvent | null = null;
-  try {
-    while (!controller.over) {
-      const events = await controller.step();
-      recorder.afterStep(events, controller.world.turn);
+  const { recorder, endResult } = await runMatch({
+    mode: 'combat',
+    players: [
+      { name: room.players[0].name, frame: room.players[0].frame, priority: priorityA, program: programA },
+      { name: room.players[1].name, frame: room.players[1].frame, priority: priorityB, program: programB },
+    ],
+    maxTurns: DEFAULT_MAX_TURNS,
+    onStep: async (events, controller) => {
       room.events.push(...events);
-      for (const e of events) if (e.type === 'end') endResult = e;
       broadcast(room, { type: 'turn', turn: controller.world.turn, events });
       await sleep(interval);
-    }
-  } finally {
-    programA.dispose();
-    programB.dispose();
-  }
+    },
+  });
+  programA.dispose();
+  programB.dispose();
 
-  const end = endResult;
-  if (!end || end.type !== 'end') return failMatch(room, '对局意外结束');
+  if (!endResult) return failMatch(room, '对局意外结束');
 
-  const result = end.result;
+  const result = endResult;
   let winnerId: number | null = null;
   let loserId: number | null = null;
   let winner: string | null = null;
@@ -171,9 +164,9 @@ async function runMatch(room: Room, codeA: string, codeB: string): Promise<void>
       maxTurns: DEFAULT_MAX_TURNS,
       players: room.players.map((p) => p.name),
       result:
-        end.result.type === 'error'
-          ? { type: 'error', message: end.result.message }
-          : { type: 'finished', money: end.result.scores.map((s) => s.money) },
+        result.type === 'error'
+          ? { type: 'error', message: result.message }
+          : { type: 'finished', money: result.scores.map((s) => s.money) },
     })
   );
   const matchId = insertMatch(room.id, room.players[0].userId, room.players[1].userId, winnerId, outcome, replay);

@@ -1,7 +1,8 @@
 // 单人种植验证服务: 接收玩家代码, 在服务端连续执行完整对局,
 // 正常结束记录分数进排行榜, 否则记录报错信息。
-import { GameController, compilePlayerCode, SINGLE_CHALLENGE, ReplayRecorder, ReplayFile } from '@robofarm/shared';
+import { compilePlayerCode, SINGLE_CHALLENGE, ReplayFile, codeByteLength } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
+import { runMatch } from './match-runner';
 import { listSingleHistory, leaderboard, recordSingleSubmission, getSingleSubmission, ensureCwd, userRank, listLeaderboardSnapshots, LEADERBOARD_VERSION } from '../db';
 import { availableParallelism } from 'node:os';
 
@@ -82,6 +83,7 @@ async function runValidation(userId: number, code: string): Promise<void> {
       console.log(`[${stamp()}] [single] user=${userId} 编译失败: ${error}`);
       return;
     }
+    const priority = codeByteLength(code);
     // 固定 5 个随机种子各完整执行一局, 平均分 (向上取整) 作为最终成绩
     const total = VALIDATION_SEEDS.length;
     for (let i = 0; i < total; i++) {
@@ -89,29 +91,21 @@ async function runValidation(userId: number, code: string): Promise<void> {
       // 每局独立 worker: 玩家代码的模块级状态不跨局残留
       program = new NodeProgram(compiled.js);
       await program.load();
-      const recorder = new ReplayRecorder();
-      const controller = new GameController({
+      console.log(`[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${SINGLE_CHALLENGE.maxTurns} 回合)`);
+      const { controller, recorder, endResult } = await runMatch({
         mode: 'single',
-        players: [{ name: '玩家', frame: 'normal', program: recorder.wrap(program) }],
+        players: [{ name: '玩家', frame: 'normal', priority, program }],
         maxTurns: SINGLE_CHALLENGE.maxTurns,
         seed,
         worldFactory: () => SINGLE_CHALLENGE.createWorld(seed),
+        onStep: (_events, ctrl) => {
+          const st = states.get(userId);
+          if (st) st.progress = Math.min(1, (i + ctrl.world.turn / ctrl.world.maxTurns) / total);
+        },
       });
-      recorder.seed = controller.world.rngSeed;
-      console.log(`[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${SINGLE_CHALLENGE.maxTurns} 回合)`);
-      let endResult: { type: string; message?: string; money?: number[] } | null = null;
-      while (!controller.over) {
-        const events = await controller.step();
-        recorder.afterStep(events, controller.world.turn);
-        for (const e of events) {
-          if (e.type === 'end') endResult = e.result as { type: string; message?: string; money?: number[] };
-        }
-        const st = states.get(userId);
-        if (st) st.progress = Math.min(1, (i + controller.world.turn / controller.world.maxTurns) / total);
-      }
       program.dispose();
       program = null;
-      if (endResult && endResult.type === 'error') {
+      if (endResult?.type === 'error') {
         error = endResult.message ?? '程序执行失败';
         break;
       }

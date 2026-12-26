@@ -5,8 +5,9 @@ export type { Position, InternalOperation, TileInfo, CropInfo, DroneInfo, GameIn
 export { TileType, CropType, CropState } from './types';
 export { normalizeOp } from './ops';
 export type { NormalizeResult } from './ops';
-export { TILES, CROPS, BaseTile, BaseCrop, isCropType, cropConfig, cropInfo, plantableTiles } from './registry';
+export { TILES, CROPS, BaseTile, BaseCrop, isCropType, cropConfig, cropInfo, plantableTiles, CHANGEABLE_TILE_TYPES, isChangeableTileType, createCropData } from './registry';
 export type { TileTypeConfig, CropTypeConfig } from './registry';
+export { codeByteLength } from './priority';
 export { SINGLE_WIDTH, SINGLE_HEIGHT, COMBAT_WIDTH, COMBAT_HEIGHT, mirrorPosition, createSingleWorld, createCombatWorld, isOwnHalf, isOwnHalfAt, inBounds, tileAt, samePos, orthNeighbors, placeCrop, isWater } from './maps';
 export { CLASSIC_SINGLE_CHALLENGE, SINGLE_CHALLENGE, SINGLE_CHALLENGES, singleChallengeById } from './single-challenge';
 export type { SingleChallenge } from './single-challenge';
