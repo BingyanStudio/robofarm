@@ -102,7 +102,8 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - 地图 14×7, 左半 = 单人地图, 右半为镜像 (地图构造保证关于 x=6.5 对称)。
 - P1 frame=`normal`, P2 frame=`mirror`: 双方都用"自己半场在左"的本地坐标系编程。
 - `shared/src/view.ts`: `buildPlayerView(world, player, drone, frame)` 负责
-  本地坐标转换, `fromLocal()` 把玩家操作中的坐标映射回绝对坐标 (移动/拦截目标)。
+  本地坐标转换; `GameController` 按操作 `OpField.kind === 'position'` 元数据统一把
+  所有操作坐标字段 (Move/Teleport/Intercept/NewDrone 等) 从本地映射回绝对坐标。
 - 前端渲染与回放一律使用**绝对坐标**; 观战/回放页可选 mirror 视角 (渲染器 `rx()`)。
 - **不要破坏镜像对称**: 改地图 (maps.ts) 或新增水/地分布时, 竞技地图必须保持对称。
 
@@ -195,7 +196,7 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - **动态生长周期**: 作物在 `growCycles(tile, world)` 里重写即可自定义实际周期
   (基类默认按地块 growthFactor, 沙地 ×3; 覆盖则忽略地块倍率), 如香菇的
   growCyclesBase + 2×场上香菇数 (engine/helpers 的 `tryPlantAt` 与香菇扩散都走它)。
-- **ChangeTile**: 消耗 CHANGE_TILE_COST=4, 需上下左右有同类型地块 (orthNeighbors 检查),
+- **ChangeTile**: 消耗 CHANGE_TILE_COST=3, 需上下左右有同类型地块 (orthNeighbors 检查),
   有作物的地块不可转换; 转为土地时肥力为 0; 按操作类方式注册
   (ops/change-tile.ts + ops/index.ts)。
 
@@ -221,12 +222,14 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
   修复了本地单人回放 rounds 为空的问题)。回合上限来自 `previewWorld().maxTurns`,
   不要再写死 DEFAULT_MAX_TURNS。
 - 教程/挑战页面离开时需 `runner.stopGame()` 释放 worker (tutorial.ts 已监听
-  hashchange; 其它新页面也应照做)。
+  路由 cleanup 释放资源; 新页面应返回 cleanup 函数)。
 
 ## 引擎语义 (shared/src/engine.ts, 改前必读)
 
 - 所有操作视为回合结束瞬间同时发生。移动冲突仲裁: 目标格被任何无人机的
-  **最终位置**占据则失败, 按 (执行耗时, 全局无人机 id) 升序认领。
+  **最终位置**占据则失败, 按 (代码 UTF-8 字节数, 全局无人机 id) 升序认领。
+  代码字节数由游戏运行时根据提交代码计算, 与机器执行速度无关; 回放按录制的
+  每回合 `round.priority` 重演仲裁 (旧回放缺失时退化为全局 id)。
   静止无人机占据其所在格; 因此**相邻互换会被阻止** (双方目标都是对方
   回合开始时所在格), 但移入"另一架无人机正在离开的空格"是允许的。
 - **移动范围限制**: 只能移动到周围 8 格 (相邻格), 超出或原地不动都会
