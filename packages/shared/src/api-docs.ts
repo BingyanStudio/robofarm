@@ -2,6 +2,7 @@
 // - 纯 Markdown 输出 (GET /api-docs, 并入 GET /llms.txt)
 // - 前端网页版文档页面 (#/api-docs, Tab 分类, 人类友好)
 import { sectionMarkdown } from './docs';
+import { SINGLE_CHALLENGE } from './single-challenge';
 
 export interface ApiDocResponse {
   /** HTTP 状态码, 如 200 / 400 */
@@ -92,7 +93,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/single/validate',
         auth: true,
         title: '提交代码验证',
-        description: '提交玩家代码, 启动服务器端验证执行: 对固定 5 个随机种子各完整执行一局 (最多 500 回合), 平均分 (向上取整) 为最终成绩, 5 份回放均入库 (下载时用 ?run=N 选择)。同一用户同时只能运行一个; 全局并发受限时返回 409 繁忙; 可通过 env SINGLE_SUBMIT_LIMIT_PER_MIN 开启每用户每分钟提交限流, 超限返回 429。',
+        description: `提交玩家代码, 启动服务器端验证执行: 对固定 5 个随机种子各完整执行一局 (最多 ${SINGLE_CHALLENGE.maxTurns} 回合), 平均分 (向上取整) 为最终成绩, 5 份回放均入库 (下载时用 ?run=N 选择)。同一用户同时只能运行一个; 全局并发受限时返回 409 繁忙; 可通过 env SINGLE_SUBMIT_LIMIT_PER_MIN 开启每用户每分钟提交限流, 超限返回 429。`,
         headers: ['Content-Type: application/json'],
         request: '{ "code": "function run(droneId) { ... }" }',
         responses: [

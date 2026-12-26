@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'bun:test';
+import { DOC_OPERATIONS, DOC_TYPES, DOC_RULES } from './docs';
+import { OP_CLASSES, OPS, opApiName } from './ops';
+import { CHANGE_TILE_COST, NEW_DRONE_COST } from './config';
+
+describe('docs: 文档与操作注册表/配置一致', () => {
+  it('每个已注册操作都有对应文档条目, 且文档不包含未知操作', () => {
+    const documented = new Set(DOC_OPERATIONS.map((e) => e.name));
+    for (const type of Object.keys(OP_CLASSES)) {
+      expect(documented.has(opApiName(type))).toBe(true);
+    }
+    for (const name of documented) {
+      expect(name in OPS).toBe(true);
+    }
+  });
+
+  it('数值型说明从配置读取 (ChangeTile / NewDrone)', () => {
+    const changeTile = DOC_OPERATIONS.find((e) => e.name === 'ChangeTile')!;
+    expect(changeTile.desc).toContain(String(CHANGE_TILE_COST));
+    expect(changeTile.desc).toContain('soil');
+    expect(changeTile.desc).toContain('water');
+    expect(changeTile.desc).toContain('sand');
+    expect(changeTile.desc).not.toContain('salt');
+    const newDrone = DOC_OPERATIONS.find((e) => e.name === 'NewDrone')!;
+    expect(newDrone.desc).toContain(String(NEW_DRONE_COST));
+  });
+
+  it('类型与规则文档覆盖当前机制 (4 种地块 / 肥力 / 超时判死 / 代码字节数仲裁)', () => {
+    const tileInfo = DOC_TYPES.find((e) => e.id === 'doc-TileInfo')!;
+    expect(tileInfo.params?.join('\n')).toContain('fertility');
+    expect(tileInfo.params?.join('\n')).toContain('salt');
+    const rules = DOC_RULES.flatMap((s) => s.paragraphs).join('\n');
+    expect(rules).toContain('盐碱地');
+    expect(rules).toContain('肥力');
+    expect(rules).toContain('总字节数');
+    expect(rules).not.toContain('跳过回合');
+  });
+});

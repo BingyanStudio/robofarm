@@ -1,6 +1,7 @@
 // 游戏 API 文档的单一事实来源 (shared)。
 // 前端右侧手册与后端 MCP 服务器都从这里生成内容, 保证两边一致。
-import { CROPS } from './registry';
+import { CROPS, CHANGEABLE_TILE_TYPES, TILES } from './registry';
+import { DRONE_LIMIT, MAX_ENERGY, MAX_WATER, NEW_DRONE_COST, START_MONEY, CHANGE_TILE_COST } from './config';
 
 export interface DocEntry {
     /** 条目锚点 id (供前端文档内跳转) */
@@ -36,7 +37,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
         id: 'doc-Teleport',
         name: 'Teleport',
         def: 'class Teleport extends DroneOperation',
-        desc: '传送到指定位置 (任意距离), 消耗 ceil(欧氏距离) 点能量; 传送失败 (目标越界 / 被占据) 时能量不退还。竞技模式只能从我方半场传送到我方半场。',
+        desc: '传送到指定位置 (任意距离), 消耗 ceil(欧氏距离) 点能量; 越界/非法目标不扣能量, 目标被占据导致移动仲裁失败时能量不退还。竞技模式只能从我方半场传送到我方半场。',
         params: ['`to`: `[number, number]` — 目标坐标 (x, y)'],
         example: 'return new Teleport([6, 3]);',
     },
@@ -146,7 +147,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
         id: 'doc-NewDrone',
         name: 'NewDrone',
         def: 'class NewDrone extends DroneOperation',
-        desc: '花费 4000 金钱在指定位置创建一架新的无人机 (该无人机下一回合开始执行代码)。前提: 金钱足够 / 无人机数量未达上限 (单人 2 / 竞技 3, 见 getGame().droneLimit) / 指定位置没有无人机。',
+        desc: `花费 ${NEW_DRONE_COST} 金钱在指定位置创建一架新的无人机 (该无人机下一回合开始执行代码)。前提: 金钱足够 / 无人机数量未达上限 (单人 ${DRONE_LIMIT.single} / 竞技 ${DRONE_LIMIT.combat}, 见 getGame().droneLimit) / 指定位置没有无人机。`,
         params: ['`at`: `[number, number]` — 创建位置坐标 (x, y)'],
         example: 'return new NewDrone([6, 3]);',
     },
@@ -161,8 +162,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
         id: 'doc-ChangeTile',
         name: 'ChangeTile',
         def: 'class ChangeTile extends DroneOperation',
-        desc: '将脚下地块转换为指定类型 (soil / water / sand), 消耗 3 能量; 转为土地时肥力为 0。前提: 上下左右必须有至少一个与目标类型相同的地块, 不允许凭空创造; 有作物的地块不能转换。',
-        params: ['`tileType`: `\'soil\' | \'water\' | \'sand\'` — 目标地块类型'],
+        desc: `将脚下地块转换为指定类型 (${CHANGEABLE_TILE_TYPES.map((t) => `${t}(${TILES[t].name})`).join(' / ')}), 消耗 ${CHANGE_TILE_COST} 能量; 转为土地时肥力为 0。前提: 上下左右必须有至少一个与目标类型相同的地块, 不允许凭空创造; 有作物的地块不能转换。`,
+        params: [`\`tileType\`: ${CHANGEABLE_TILE_TYPES.map((t) => `\`'${t}'\``).join(' | ')} — 目标地块类型`],
         example: 'return new ChangeTile(\'water\');',
     },
     {
@@ -272,12 +273,12 @@ export const DOC_TYPES: DocEntry[] = [
         id: 'doc-DroneInfo',
         name: 'DroneInfo',
         def: 'interface DroneInfo',
-        desc: '无人机的运行时信息。`id` 为本地编号 (自己的无人机 0..N-1); `isOpponent` 区分敌我; `bounty` 为对方无人机携带的偷菜资金。',
+        desc: '无人机的运行时信息。`id` 在单局视图中唯一: 自己的无人机编号为 0..N-1, 对方无人机从 droneLimit 开始 (仅用于区分, 不保证等于全局 id); `isOpponent` 区分敌我; `bounty` 为对方无人机携带的偷菜资金。',
         params: [
-            '`id`: `number` — 本地无人机编号',
+            '`id`: `number` — 视图内唯一的无人机编号 (己方 0..N-1, 对方从 droneLimit 开始)',
             '`position`: `[number, number]` — 当前坐标',
-            '`water`: `number` — 储水量 (0..5)',
-            '`energy`: `number` — 能量 (0..10, 经 Charge 补充, 供行/列范围操作消耗)',
+            `\`water\`: \`number\` — 储水量 (0..${MAX_WATER})`,
+            `\`energy\`: \`number\` — 能量 (0..${MAX_ENERGY}, 经 Charge 补充, 供行/列范围操作消耗)`,
             '`isOpponent`: `boolean` — 是否为对方无人机',
             '`bounty`: `number` — 偷菜资金池 (仅对方无人机有意义)',
         ],
@@ -286,11 +287,12 @@ export const DOC_TYPES: DocEntry[] = [
         id: 'doc-TileInfo',
         name: 'TileInfo',
         def: 'interface TileInfo',
-        desc: '地块信息: `type` 为土地/水池/沙地, `crop` 为该格作物 (无作物时为 `null`)。',
+        desc: '地块信息: `type` 为土地/水池/沙地/盐碱地, `crop` 为该格作物 (无作物时为 `null`), 土地另有 `fertility` 肥力。',
         params: [
-            '`type`: `\'soil\' | \'water\' | \'sand\'` — 地块类型 (沙地上生长周期 ×1.5)',
+            '`type`: `\'soil\' | \'water\' | \'sand\' | \'salt\'` — 地块类型 (沙地生长周期 ×3; 盐碱地生长周期 ×1.5 且浇水次数 ×2)',
             '`hasCrop`: `boolean` — 是否有作物',
             '`crop`: `CropInfo | null` — 作物信息',
+            '`fertility`: `number | undefined` — 土地肥力 (仅 soil 有值)',
         ],
     },
     cropTypeDocEntry(),
@@ -320,12 +322,13 @@ export const DOC_TYPES: DocEntry[] = [
         id: 'doc-GameInfo',
         name: 'GameInfo',
         def: 'interface GameInfo',
-        desc: '对局全局信息: `mode` 为单人或竞技, `money` 为自己的金钱。',
+        desc: '对局全局信息: `mode` 为单人或竞技, `money` 为自己的金钱, `droneLimit` 为己方无人机数量上限。',
         params: [
             '`mode`: `\'single\' | \'combat\'` — 游戏模式',
             '`turn`: `number` — 当前回合',
             '`maxTurns`: `number` — 总回合数',
-            '`money`: `number` — 自己的金钱 (初始 20)',
+            `\`money\`: \`number\` — 自己的金钱 (初始 ${START_MONEY})`,
+            `\`droneLimit\`: \`number\` — 己方无人机数量上限 (单人 ${DRONE_LIMIT.single} / 竞技 ${DRONE_LIMIT.combat})`,
         ],
     },
 ];
@@ -364,8 +367,8 @@ export const DOC_RULES: DocParagraphSection[] = [
         title: '回合制',
         paragraphs: [
             '游戏按照 [回合] 推进。每一回合, 所有场上的无人机同时执行自己的代码, 返回本回合自己执行的操作。',
-            '代码的执行时间被限制在 **0.4s** 内, 若执行超过 **0.4s**, 则该无人机会因超时而跳过回合。',
-            '如果两台无人机的操作有冲突 (例如, 尝试移动到同一个格子上), 则代码执行时间更短的无人机抢占, 另一个无人机跳过回合。',
+            '代码的执行时间被限制在 **0.4s** 内。超时、报错或内存超限时该玩家的程序被判死, 整局游戏以错误结果提前结束。',
+            '如果两台无人机的操作有冲突 (例如, 尝试移动到同一个格子上), 则玩家提交的代码总字节数 (UTF-8) 更少者优先; 字节数相同则按全局无人机 id 升序。该优先级与机器执行速度无关。',
             '目前，游戏模式限制了总运行回合数，你需要在游戏结束时，取得尽可能多的金钱。',
         ],
     },
@@ -384,8 +387,8 @@ export const DOC_RULES: DocParagraphSection[] = [
             '作物缺水时, 会在右上角显示 💧 图标，**生长将会停滞**。',
             '一种作物在生长中，需要浇水的次数是**固定**的，浇水回合大致**均匀分布**在整个生长阶段 (每个浇水回合带有 **2 回合以内**的随机偏移)。',
             '当前版本存在如下特殊机制',
-            '沙漠化:',
-            '收获作物时, 若该作物周围存在沙地, 则该格也转化为沙地 (仅蚕食土地, 不影响水池)。',
+            '肥力与土地转化:',
+            '收获作物时按作物的肥力消耗扣除脚下土地肥力: 肥力 < 0 时沙漠化为沙地, 肥力超过上限时盐碱化为盐碱地。',
             '间作: ',
             '若作物的四方向邻格至少有 2 个不同于自己种类的作物, 收获收益 +20%。',
         ],
@@ -393,15 +396,15 @@ export const DOC_RULES: DocParagraphSection[] = [
     {
         title: '地块',
         paragraphs: [
-            '当前版本存在 3 种地块 - **土地，沙地，水池**',
+            '当前版本存在 4 种地块 - **土地，沙地，水池，盐碱地**',
             '土地:',
             '基础地块，能种植绝大多数作物',
             '沙地:',
-            '营养较少的地块, 部分作物无法种植; 在上面种植的作物, 生长周期为正常的 3 倍',
+            '营养较少的地块, 部分作物无法种植; 在上面种植的作物, 生长周期为正常的 3 倍。土地肥力低于 0 时沙漠化为沙地',
             '水池:',
             '含水地块，无人机可在上方蓄水。部分水生作物可以在上面种植',
             '盐碱地:',
-            '营养过多而不适宜农业的地块，部分作物无法种植; 在上面种植的作物, 生长周期为正常的 1.5 倍，浇水次数为正常的 2 倍',
+            '营养过多而不适宜农业的地块，部分作物无法种植; 在上面种植的作物, 生长周期为正常的 1.5 倍，浇水次数为正常的 2 倍。土地肥力高于上限时盐碱化为盐碱地',
         ],
     },
     {
@@ -433,7 +436,7 @@ export const DOC_RULES: DocParagraphSection[] = [
     {
         title: '施肥机制',
         paragraphs: [
-            '**土地** 地块现在拥有 "肥力" 属性。游戏开始时，地图中的土地肥力均为 5',
+            '**土地** 地块拥有 "肥力" 属性。游戏开始时，地图中的土地肥力均为 5 (上限 10)',
             '无人机: ',
             '无人机可执行 `Fertilize` 等操作对土地主动施肥，该操作会消耗能量。',
             '农作物: ',
@@ -510,7 +513,7 @@ export function sectionMarkdown(section: string): string {
             break;
         case 'operations':
             out.push('# 无人机操作', '');
-            out.push('所有操作继承自 `DroneOperation`, 引擎按类名识别; `run()` 返回 null 表示本回合不动。', '');
+            out.push('所有操作继承自 `DroneOperation`, 引擎按操作实例的 `type` 字段识别; `run()` 返回 null 表示本回合不动。', '');
             for (const e of DOC_OPERATIONS) out.push(entryMarkdown(e, '##'));
             break;
         case 'functions':

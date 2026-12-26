@@ -13,7 +13,7 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { CROPS, DOC_SECTIONS, isCropType, sectionMarkdown, cropDocEntries, createSingleWorld, createCombatWorld, GAME_VERSION, BaseCrop, plantableTiles } from '@robofarm/shared';
+import { CROPS, DOC_SECTIONS, DOC_OPERATIONS, isCropType, sectionMarkdown, cropDocEntries, createSingleWorld, createCombatWorld, GAME_VERSION, BaseCrop, plantableTiles, SINGLE_CHALLENGE } from '@robofarm/shared';
 import { mcpLoginStart, mcpLoginFinish, userFromToken, AuthUser } from '../auth';
 import * as api from '../services/api';
 
@@ -143,7 +143,7 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       // ---- 单人种植 (需登录, 除排行榜) ----
       {
         name: 'single_validate',
-        description: '提交玩家代码并启动服务器端单人验证 (最多 500 回合), 同一用户同时只能运行一个。之后用 single_validate_status 查询进度与分数。',
+        description: `提交玩家代码并启动服务器端单人验证 (最多 ${SINGLE_CHALLENGE.maxTurns} 回合), 同一用户同时只能运行一个。之后用 single_validate_status 查询进度与分数。`,
         inputSchema: {
           type: 'object',
           properties: {
@@ -251,7 +251,7 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       },
       {
         name: 'combat_replay',
-        description: '下载某场对战回放 ({ config, events }, 仅对局双方可见)。',
+        description: '下载某场对战回放 (ReplayFile JSON, 兼容旧版格式; 仅对局双方可见)。',
         inputSchema: {
           type: 'object',
           properties: {
@@ -520,29 +520,13 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
             text:
               '你正在为 RoboFarm 编写玩家程序 (TypeScript)。规则如下:\n' +
               '- 定义入口函数 `function run(droneId: number)`; 每回合对每架无人机调用一次, 返回一个操作类实例或 `null`。\n' +
-              '- 可用操作类 (均继承 DroneOperation, 按类名识别):\n' +
-              '  - `new Move([x, y])` 移动到周围 8 格之一\n' +
-              '  - `new Teleport([x, y])` 传送到任意位置 (能量 = ceil(欧氏距离), 竞技模式仅限己方半场)\n' +
-              '  - `new Plant(crop)` 在当前位置种植 (crop 用字符串, 如 \'strawberry\')\n' +
-              '  - `new CollectWater()` 在池塘一次取满水 (上限 5 格)\n' +
-              '  - `new Water()` 给当前格缺水作物浇水\n' +
-              '  - `new WaterRow()` / `new WaterCol()` 给整行/列浇水 (3 能量)\n' +
-              '  - `new PlantRow(plants)` / `new PlantCol(plants)` 按数组顺序种植整行/列 (3 能量, 跳过无法种植的格子)\n' +
-              '  - 行/列范围操作实际覆盖以无人机为中心的 3 格; InterceptRow/Col 以施法点为中心 3 格\n' +
-              '  - `new NewDrone([x, y])` 花费 4000 金钱创建新无人机 (上限: 单人 2 / 竞技 3)\n' +
-              '  - `new Harvest()` 收获当前格成熟作物\n' +
-              '  - `new HarvestRow()` / `new HarvestCol()` 收割整行/列 (4 能量, 竞技仅己方半场)\n' +
-              '  - `new Clear()` 铲除当前格作物\n' +
-              '  - `new Intercept([x, y])` 竞技模式单格拦截\n' +
-              '  - `new InterceptRow()` / `new InterceptCol()` 拦截整行/列 (6 能量)\n' +
-              '  - `new Charge()` 原地充能 +5 (能量上限 10)\n' +
-              '  - `new ChangeTile(tileType)` 转换脚下地块为 soil/water/sand (3 能量, 需相邻同类型地块; 转为土地时肥力为 0)\n' +
-              '  - `new Fertilize()` 给脚下土地施肥 +3 肥力 (3 能量, 非土地失败不扣能量)\n' +
-              '  - `new FertilizeRow()` / `new FertilizeCol()` 行/列 3 格土地施肥 +3 (8 能量, 非土地跳过)\n' +
+              '- 可用操作类 (均继承 DroneOperation, 引擎按实例 `type` 字段识别; 参数细节可用 get_doc 查询):\n' +
+              DOC_OPERATIONS.map((e) => `  - ${e.name}: ${e.desc.replace(/`/g, '')}`).join('\n') + '\n' +
               '- 可用 API: `getSelf()` (含 water/energy) / `getGame()` (含 money) / `getMap()` / `getTile(p)` (含 fertility) / `getCrop(p)` / `getDrone(p)`, 坐标越界返回 null。\n' +
               '- 作物列表 (代码名, 成本/收获/成熟回合/需水/可种地块):\n' + cropSummary() + '\n' +
               '- 机制: 土地有肥力 (初始 5, 上限 10): 收获扣除作物肥力消耗, 肥力 < 0 → 沙漠化 (转沙地), 肥力 > 上限 → 盐碱化 (转盐碱地, 生长 ×1.5 且浇水 ×2); 间作 (四方向 ≥2 个不同作物, 收获 +20%); 香菇总周期 = 20 + 2×场上香菇数\n' +
               '- 缺水机制: 作物缺水次数固定, 但缺水时机是**随机的** (非固定回合, 约均匀分布 + 2 回合内随机偏移), 不要硬编码浇水回合, 应通过 API 动态判断作物是否缺水。\n' +
+              '- 移动冲突: 玩家代码总字节数 (UTF-8) 更少者优先, 相同时按全局无人机 id 升序; 与机器执行速度无关。\n' +
               '- 服务器验证: 使用固定的 5 个随机种子各完整执行一局并取平均分; 缺水时机随机, 服务器得分可能与本地试玩略有不同, 但服务器端结果可复现。\n' +
               '- 竞技模式: 自己半场在左侧 (14×7), 对方半场收获进入临时资金池, 返回己方半场入账; 种植不受半场限制 (可到对方半场占位), 铲除仅限己方半场。沙地上生长周期 ×3。\n' +
               '- 限制: 单次 run() 400ms 超时即判负; 禁止网络/异步 API。\n' +
