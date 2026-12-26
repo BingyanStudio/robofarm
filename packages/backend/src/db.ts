@@ -169,62 +169,41 @@ function migrate(d: DatabaseSync): void {
   } else {
     console.log('[db][debug] users 表已有 github_id 列, 跳过迁移');
   }
-  applyV100Migrations(d);
-  applyV200Migrations(d);
+  applyVersionMigrations(d);
 }
 
 /**
- * V1.0.0 一次性数据迁移 (用 meta 表记录, 幂等):
+ * 大版本迁移步骤: 每个版本执行一次 (meta 表记录, 幂等):
  * 1. 清空多人代码匹配池 (所有玩家恢复"未上传代码"状态)
- * 2. 冻结旧版本排行榜 (V0.x 时代的最后一版排行榜成为快照 Tab)
+ * 2. 冻结旧版本排行榜为快照 Tab
  * 3. 清空单人提交: 旧成绩已冻结进快照, 新版本的排行榜从空开始
+ * 注意快照必须先于清空执行。
  */
-function applyV100Migrations(d: DatabaseSync): void {
-  const applied = (key: string): boolean =>
-    d.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined;
-  const mark = (key: string): void => {
-    d.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(key, String(Date.now()));
-  };
+const VERSION_MIGRATIONS: { version: string; label: string }[] = [
+  { version: 'v1.0.0', label: PREV_LEADERBOARD_VERSION },
+  { version: 'v2.0.0', label: PREV_LEADERBOARD_VERSION },
+];
 
-  if (!applied('v1.0.0.clear-combat-codes')) {
-    d.exec('DELETE FROM combat_codes');
-    mark('v1.0.0.clear-combat-codes');
-  }
-  // 快照必须先于清空执行, 否则 V0.x 冻结榜会变成空榜
-  if (!applied('v1.0.0.leaderboard-snapshot')) {
-    takeLeaderboardSnapshot(d, PREV_LEADERBOARD_VERSION);
-    mark('v1.0.0.leaderboard-snapshot');
-  }
-  if (!applied('v1.0.0.clear-single-submissions')) {
-    d.exec('DELETE FROM single_submissions');
-    mark('v1.0.0.clear-single-submissions');
-  }
-}
-
-/**
- * V2.0.0 一次性数据迁移 (用 meta 表记录, 幂等):
- * 1. 清空多人代码匹配池 (所有玩家恢复"未上传代码"状态)
- * 2. 冻结 V1.x 时代排行榜为快照 Tab
- * 3. 清空单人提交: 旧成绩已冻结进快照, 新版本的排行榜从空开始
- */
-function applyV200Migrations(d: DatabaseSync): void {
-  const applied = (key: string): boolean =>
-    d.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined;
-  const mark = (key: string): void => {
-    d.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(key, String(Date.now()));
-  };
-
-  if (!applied('v2.0.0.clear-combat-codes')) {
-    d.exec('DELETE FROM combat_codes');
-    mark('v2.0.0.clear-combat-codes');
-  }
-  if (!applied('v2.0.0.leaderboard-snapshot')) {
-    takeLeaderboardSnapshot(d, PREV_LEADERBOARD_VERSION);
-    mark('v2.0.0.leaderboard-snapshot');
-  }
-  if (!applied('v2.0.0.clear-single-submissions')) {
-    d.exec('DELETE FROM single_submissions');
-    mark('v2.0.0.clear-single-submissions');
+function applyVersionMigrations(d: DatabaseSync): void {
+  for (const { version, label } of VERSION_MIGRATIONS) {
+    const applied = (key: string): boolean =>
+      d.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined;
+    const mark = (key: string): void => {
+      d.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(key, String(Date.now()));
+    };
+    const prefix = `${version}.`;
+    if (!applied(`${prefix}clear-combat-codes`)) {
+      d.exec('DELETE FROM combat_codes');
+      mark(`${prefix}clear-combat-codes`);
+    }
+    if (!applied(`${prefix}leaderboard-snapshot`)) {
+      takeLeaderboardSnapshot(d, label);
+      mark(`${prefix}leaderboard-snapshot`);
+    }
+    if (!applied(`${prefix}clear-single-submissions`)) {
+      d.exec('DELETE FROM single_submissions');
+      mark(`${prefix}clear-single-submissions`);
+    }
   }
 }
 
