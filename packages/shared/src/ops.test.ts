@@ -2,6 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import { normalizeOp } from './ops';
 import { CollectWater, Clear, Harvest, Intercept, Move, NewDrone, Plant, PlantCol, PlantRow, Teleport, Water } from './player-api';
 import { CropType } from './types';
+import { playerApiFactory } from './player-api';
+import { MAX_LOGS_PER_TURN } from './config';
 
 describe('normalizeOp: 玩家操作类 (class API)', () => {
   it('Move 实例 → 纯对象 { type: "move", to }', () => {
@@ -77,4 +79,14 @@ describe('normalizeOp: 玩家操作类 (class API)', () => {
     Object.defineProperty(harvest.constructor, 'name', { value: 'x' });
     expect(normalizeOp(harvest)).toEqual({ ok: true, op: { type: 'harvest' } });
   });
+  it('console 每回合日志数量受限, 超限只追加一次提示', () => {
+    const { console: con, drainLogs } = playerApiFactory(() => null);
+    for (let i = 0; i < MAX_LOGS_PER_TURN + 20; i++) con.log('line', i);
+    const lines = drainLogs();
+    expect(lines.length).toBeLessThanOrEqual(MAX_LOGS_PER_TURN + 1);
+    expect(lines.filter((l) => l.includes('本回合日志过多'))).toHaveLength(1);
+    con.log('next turn');
+    expect(drainLogs()).toEqual(['[log] next turn']);
+  });
+
 });

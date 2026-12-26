@@ -84,21 +84,28 @@ export function playerApiFactory(getView: () => PlayerView | null): {
   drainLogs: () => string[];
 } {
   let logs: string[] = [];
-  let truncated = false;
+  let turnLogCount = 0;
+  let turnTruncated = false;
+  let totalTruncated = false;
 
   const log = (level: string, args: unknown[]) => {
     if (logs.length >= MAX_LOG_LINES) {
-      if (!truncated) {
-        logs.push('[系统] 日志过多, 已截断');
-        truncated = true;
+      if (!totalTruncated) {
+        if (logs.length > 0) logs[logs.length - 1] = '[系统] 日志过多, 已截断';
+        else logs.push('[系统] 日志过多, 已截断');
+        totalTruncated = true;
       }
       return;
     }
-    const line = `[${level}] ${args.map(fmtArg).join(' ')}`;
-    logs.push(line);
-    if (logs.length >= MAX_LOGS_PER_TURN && level !== 'error' && level !== 'warn') {
-      logs.push('[系统] 本回合日志过多, 其余被忽略');
+    if (turnLogCount >= MAX_LOGS_PER_TURN) {
+      if (!turnTruncated) {
+        logs.push('[系统] 本回合日志过多, 其余被忽略');
+        turnTruncated = true;
+      }
+      return;
     }
+    logs.push(`[${level}] ${args.map(fmtArg).join(' ')}`);
+    turnLogCount++;
   };
 
   const consoleObj: PlayerConsole = {
@@ -148,5 +155,16 @@ export function playerApiFactory(getView: () => PlayerView | null): {
     },
   };
 
-  return { api, ops: OPS, console: consoleObj, drainLogs: () => logs.splice(0, logs.length) };
+  return {
+    api,
+    ops: OPS,
+    console: consoleObj,
+    drainLogs: () => {
+      const out = logs.splice(0, logs.length);
+      turnLogCount = 0;
+      turnTruncated = false;
+      totalTruncated = false;
+      return out;
+    },
+  };
 }
