@@ -6,16 +6,11 @@ import { randomUUID } from 'node:crypto';
 import { Server } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { createAuthRouter, requireUser, currentUser, AuthUser, requestProto } from './auth';
+import { createAuthRouter, currentUser, requestProto } from './auth';
 import { llmTxt, apiDocsMarkdown } from './api-docs';
 import * as api from './services/api';
 import * as combat from './services/combat';
 import { createMcpServer } from './mcp/server';
-
-/** requireUser 中间件之后可用: 当前登录用户 */
-function userOf(req: Request): AuthUser {
-  return (req as Request & { user: AuthUser }).user;
-}
 
 /** 共享处理函数 (services/api.ts) 的结果 → HTTP 响应 */
 function send(res: Response, result: api.ApiResult): void {
@@ -92,57 +87,23 @@ export function createApp(): express.Express {
 
   app.use('/auth', createAuthRouter());
 
-  // ---- 单人种植 ----
-  app.get('/single/replay/:id', requireUser, (req: Request, res: Response) => {
-    const run = req.query.run === undefined ? undefined : Number(req.query.run);
-    send(res, api.apiSingleReplay(userOf(req).id, Number(req.params.id), run));
-  });
-
-  app.get('/single/history', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiSingleHistory(userOf(req).id));
-  });
-
-  app.post('/single/validate', requireUser, async (req: Request, res: Response) => {
-    send(res, await api.apiSingleValidateSubmit(userOf(req).id, req.body));
-  });
-
-  app.get('/single/validate', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiSingleValidateStatus(userOf(req).id));
-  });
-
-  app.get('/single/leaderboard', (req: Request, res: Response) => {
-    const name = typeof req.query.user === 'string' ? req.query.user.trim() : '';
-    send(res, api.apiSingleLeaderboard(currentUser(req)?.id ?? null, name));
-  });
-
-  // ---- 竞技模式 ----
-  app.get('/combat/state', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiCombatState(userOf(req).id));
-  });
-
-  app.post('/combat/upload', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiCombatUpload(userOf(req).id, req.body));
-  });
-
-  app.get('/combat/list', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiCombatList(userOf(req).id));
-  });
-
-  app.post('/combat/start', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiCombatStart(userOf(req).id, req.body));
-  });
-
-  app.get('/combat/room', (_req: Request, res: Response) => {
-    // 观战列表无需登录 (与 /ws 观战通道一致)
-    send(res, api.apiCombatRoom());
-  });
-
-  app.get('/combat/history', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiCombatHistory(userOf(req).id));
-  });
-
-  app.get('/combat/replay/:id', requireUser, (req: Request, res: Response) => {
-    send(res, api.apiCombatReplay(userOf(req).id, Number(req.params.id)));
+  // ---- 游戏 API (单人/竞技): 统一调度, 与 MCP 共用 services/api.ts ----
+  app.use(['/single', '/combat'], async (req: Request, res: Response, next) => {
+    if (req.method !== 'GET' && req.method !== 'POST') {
+      next();
+      return;
+    }
+    try {
+      const result = await api.dispatchApi(
+        req.method,
+        req.originalUrl,
+        currentUser(req),
+        req.body
+      );
+      send(res, result);
+    } catch (err) {
+      next(err);
+    }
   });
 
   // MCP over HTTP: 向任意 Agent 提供游戏 API 文档

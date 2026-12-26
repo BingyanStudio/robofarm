@@ -280,38 +280,8 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
     body?: unknown,
     token?: unknown
   ): Promise<{ status: number; data: unknown }> {
-    const m = method.toUpperCase();
-    const [seg, queryStr] = path.split('?');
-    const q = new URLSearchParams(queryStr ?? '');
     const user = userOfToken(token);
-    const userId = user?.id ?? null;
-
-    if (m === 'GET' && seg === '/auth/me') return api.apiAuthMe(user);
-    if (m === 'GET' && seg === '/config') return api.apiConfig();
-    if (m === 'GET' && seg === '/single/leaderboard') {
-      return api.apiSingleLeaderboard(userId, q.get('user') ?? '');
-    }
-    if (seg === '/single/validate') {
-      if (m === 'POST') return await api.apiSingleValidateSubmit(userId, body);
-      if (m === 'GET') return api.apiSingleValidateStatus(userId);
-    }
-    if (m === 'GET' && seg === '/single/history') return api.apiSingleHistory(userId);
-    const replayM = /^\/single\/replay\/(\d+)$/.exec(seg ?? '');
-    if (m === 'GET' && replayM) {
-      const run = q.get('run') === null ? undefined : Number(q.get('run'));
-      return api.apiSingleReplay(userId, Number(replayM[1]), run);
-    }
-
-    if (m === 'GET' && seg === '/combat/state') return api.apiCombatState(userId);
-    if (m === 'POST' && seg === '/combat/upload') return api.apiCombatUpload(userId, body);
-    if (m === 'GET' && seg === '/combat/list') return api.apiCombatList(userId);
-    if (m === 'POST' && seg === '/combat/start') return api.apiCombatStart(userId, body);
-    if (m === 'GET' && seg === '/combat/room') return api.apiCombatRoom();
-    if (m === 'GET' && seg === '/combat/history') return api.apiCombatHistory(userId);
-    const combatReplayM = /^\/combat\/replay\/(\d+)$/.exec(seg ?? '');
-    if (m === 'GET' && combatReplayM) return api.apiCombatReplay(userId, Number(combatReplayM[1]));
-
-    return api.apiUnknown(m, seg ?? '');
+    return api.dispatchApi(method, path, user, body);
   }
 
   /** 封装 callBackend 结果: 非 2xx 标记错误, 401 提示登录流程 */

@@ -122,6 +122,50 @@ export function apiCombatReplay(userId: number | null, id: number): ApiResult {
   return ok(result);
 }
 
+/**
+ * 统一 API 调度: 按 method + path(+query) 调用对应处理函数。
+ * HTTP 路由 (app.ts) 与 MCP `api_call` 共用这一份实现, 避免维护两套路径匹配。
+ */
+export async function dispatchApi(
+  method: string,
+  urlPath: string,
+  user: AuthUser | null,
+  body?: unknown
+): Promise<ApiResult> {
+  const userId = user?.id ?? null;
+  const m = method.toUpperCase();
+  const [seg, queryStr] = urlPath.split('?');
+  const q = new URLSearchParams(queryStr ?? '');
+  const path = seg ?? '';
+
+  if (m === 'GET' && path === '/auth/me') return apiAuthMe(user);
+  if (m === 'GET' && path === '/config') return apiConfig();
+  if (m === 'GET' && path === '/single/leaderboard') {
+    return apiSingleLeaderboard(userId, q.get('user') ?? '');
+  }
+  if (path === '/single/validate') {
+    if (m === 'POST') return await apiSingleValidateSubmit(userId, body);
+    if (m === 'GET') return apiSingleValidateStatus(userId);
+  }
+  if (m === 'GET' && path === '/single/history') return apiSingleHistory(userId);
+  const singleReplay = /^\/single\/replay\/(\d+)$/.exec(path);
+  if (m === 'GET' && singleReplay) {
+    const run = q.get('run') === null ? undefined : Number(q.get('run'));
+    return apiSingleReplay(userId, Number(singleReplay[1]), run);
+  }
+
+  if (m === 'GET' && path === '/combat/state') return apiCombatState(userId);
+  if (m === 'POST' && path === '/combat/upload') return apiCombatUpload(userId, body);
+  if (m === 'GET' && path === '/combat/list') return apiCombatList(userId);
+  if (m === 'POST' && path === '/combat/start') return apiCombatStart(userId, body);
+  if (m === 'GET' && path === '/combat/room') return apiCombatRoom();
+  if (m === 'GET' && path === '/combat/history') return apiCombatHistory(userId);
+  const combatReplay = /^\/combat\/replay\/(\d+)$/.exec(path);
+  if (m === 'GET' && combatReplay) return apiCombatReplay(userId, Number(combatReplay[1]));
+
+  return apiUnknown(m, path);
+}
+
 /** 未知接口 (MCP api_call 兜底; HTTP 路由不会走到这里) */
 export function apiUnknown(method: string, path: string): ApiResult {
   return bad(404, `未知接口: ${method} ${path}`);
