@@ -6,7 +6,7 @@ import { DroneOperation, OpContext, OpField, OpResult, TurnSession } from './bas
 import { tryPlantAt } from './helpers';
 
 export class Plant extends DroneOperation {
-  static readonly fields: OpField[] = [{ name: 'crop', kind: 'string' }];
+  static readonly fields: OpField[] = [{ name: 'crop', kind: 'crop' }];
   readonly type = 'plant';
   constructor(public crop: CropType) {
     super();

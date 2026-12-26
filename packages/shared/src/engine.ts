@@ -21,12 +21,13 @@ import { cropConfig } from './registry';
 import { inBounds, isOwnHalf, samePos } from './maps';
 import { opClassOf } from './ops';
 import type { MoveCandidate, TurnSession } from './ops';
+import { lineRangePositions } from './ops/helpers';
 
 /** 某架无人机本回合的动作 */
 export interface DroneAction {
   op: InternalOperation | null;
-  /** run() 执行耗时 (毫秒), 用于冲突仲裁 */
-  durationMs: number;
+  /** 冲突仲裁优先级 (越小越优先; 缺省 0) */
+  priority?: number;
 }
 
 /**
@@ -119,9 +120,7 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
     // 行 = 同一行内以施法点为中心的 3 格 (x ±1, y 相同); 列 = 同一列内 (x 相同, y ±1)。
     for (const other of world.drones) {
       if (other.player === drone.player || other.bounty <= 0) continue;
-      const inZone = zone.axis === 'row'
-        ? other.position[1] === zone.center[1] && Math.abs(other.position[0] - zone.center[0]) <= 1
-        : other.position[0] === zone.center[0] && Math.abs(other.position[1] - zone.center[1]) <= 1;
+      const inZone = lineRangePositions(zone.center, zone.axis, world).some((p) => samePos(p, other.position));
       if (!inZone) continue;
       const bounty = other.bounty;
       other.bounty = 0;

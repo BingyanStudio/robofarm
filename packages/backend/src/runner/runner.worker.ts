@@ -18,11 +18,13 @@ import {
   playerApiFactory,
   normalizeOp,
   OP_CLASSES,
-  OPS,
-  TILES,
   CROPS,
   LOAD_TIMEOUT_MS,
   TIMEOUT_MS,
+  CHANGEABLE_TILE_TYPES,
+  fieldError,
+  opApiName,
+  type OpFieldKind,
 } from '@robofarm/shared/player';
 
 const port = parentPort!;
@@ -33,9 +35,9 @@ const { api: hostApi, console: hostConsole, drainLogs } = playerApiFactory(() =>
 
 interface OpParamSpec {
   name: string;
-  kind: 'position' | 'string' | 'crops';
-  /** 沙箱内校验方式 (crop/tile 为特殊字符串字段, string 为普通字符串) */
-  validate: 'position' | 'crops' | 'crop' | 'tile' | 'string';
+  kind: OpFieldKind;
+  /** 沙箱内校验方式 (与字段 kind 一致) */
+  validate: OpFieldKind;
   /** 校验失败时的完整错误信息 (与宿主操作类保持一致); 含值占位时拼在末尾 */
   message: string;
   /** 错误信息末尾是否追加接收到的值 */
@@ -50,23 +52,11 @@ interface OpSpec {
 
 /** 由共享注册表推导沙箱内需要定义的操作类 (name / type / 构造参数校验) */
 function opSpecs(): OpSpec[] {
-  const nameByCtor = new Map<unknown, string>(Object.entries(OPS).map(([n, c]) => [c, n]));
   return Object.entries(OP_CLASSES).map(([type, cls]) => {
-    const name = nameByCtor.get(cls) ?? cls.name;
+    const name = opApiName(type);
     const params: OpParamSpec[] = cls.fields.map((f) => {
-      if (f.kind === 'position') {
-        return { name: f.name, kind: f.kind, validate: 'position', message: `${name} 的参数 ${f.name} 必须是 [x, y] 坐标`, withValue: false };
-      }
-      if (f.kind === 'crops') {
-        return { name: f.name, kind: f.kind, validate: 'crops', message: `${name} 的参数 ${f.name} 必须是非空作物类型数组 (如 ['strawberry', 'grape'])`, withValue: false };
-      }
-      if (type === 'plant') {
-        return { name: f.name, kind: f.kind, validate: 'crop', message: `${name} 的参数 ${f.name} 必须是作物类型 (如 CropType.Strawberry), 收到: `, withValue: true };
-      }
-      if (type === 'changeTile') {
-        return { name: f.name, kind: f.kind, validate: 'tile', message: `${name} 的目标类型必须是 soil / water / sand 之一, 收到: `, withValue: true };
-      }
-      return { name: f.name, kind: f.kind, validate: 'string', message: `${name} 的参数 ${f.name} 必须是字符串`, withValue: false };
+      const err = fieldError(name, f);
+      return { name: f.name, kind: f.kind, validate: f.kind, message: err.message, withValue: err.withValue };
     });
     return { name, type, params };
   });
@@ -159,7 +149,7 @@ function errorMessage(err: unknown): string {
 // 在上下文内构建 API (上下文 realm 对象, 不泄漏宿主函数)
 try {
   const boot = vm.runInContext(
-    bootstrapSource(opSpecs(), Object.keys(CROPS), Object.keys(TILES)),
+    bootstrapSource(opSpecs(), Object.keys(CROPS), [...CHANGEABLE_TILE_TYPES]),
     sandbox,
     { timeout: LOAD_TIMEOUT_MS }
   ) as (api: unknown, con: unknown, perf: unknown) => void;

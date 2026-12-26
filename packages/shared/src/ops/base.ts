@@ -12,10 +12,12 @@ import type {
   WorldState,
 } from '../types';
 
-/** 结构校验字段模式 (normalizeOp 用) */
+/** 结构校验字段模式 (normalizeOp / 沙箱 bootstrap / 坐标映射共用) */
+export type OpFieldKind = 'position' | 'string' | 'crops' | 'crop' | 'tile';
+
 export interface OpField {
   name: string;
-  kind: 'position' | 'string' | 'crops';
+  kind: OpFieldKind;
 }
 
 /** 操作执行结果 (engine 收到 !ok 时产生 invalid-op 事件并带出 message) */

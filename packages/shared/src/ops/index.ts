@@ -4,10 +4,10 @@
 //   不再有 if-else 分支 / 处理器字典; 新增操作 = 在 ops/ 新建操作类 + 在此登记。
 // - normalizeOp 负责把玩家代码的返回值 (操作类实例或纯对象) 校验并规范化为纯对象,
 //   便于跨 realm / postMessage 传输。
-import { InternalOperation } from '../types';
-import { TILES, isCropType } from '../registry';
+import { InternalOperation, Position } from '../types';
+import { isChangeableTileType, isCropType, CHANGEABLE_TILE_TYPES } from '../registry';
 import { isPosition } from './base';
-import type { OpClass } from './base';
+import type { OpClass, OpField, OpFieldKind } from './base';
 import { Move } from './move';
 import { Teleport } from './teleport';
 import { NewDrone } from './new-drone';
@@ -32,7 +32,7 @@ import { FertilizeRow } from './fertilize-row';
 import { FertilizeCol } from './fertilize-col';
 
 export { DroneOperation, isPosition } from './base';
-export type { OpClass, OpContext, OpField, OpResult, TurnSession, MoveCandidate } from './base';
+export type { OpClass, OpContext, OpField, OpFieldKind, OpResult, TurnSession, MoveCandidate } from './base';
 // 操作类对外的具名导出 (玩家侧 API 经 player-api.ts 二次导出到沙箱)
 export { Move } from './move';
 export { Teleport } from './teleport';
@@ -94,6 +94,84 @@ for (const [type, cls] of Object.entries(OP_CLASSES)) {
   OP_CLASS_TYPES[cls.name] = type;
 }
 
+/** 操作类型对应的玩家侧类名 (单一映射, 供文档/沙箱/错误信息共用) */
+const OP_API_NAMES: Record<string, string> = {
+  move: 'Move',
+  teleport: 'Teleport',
+  newDrone: 'NewDrone',
+  plant: 'Plant',
+  collectWater: 'CollectWater',
+  water: 'Water',
+  harvest: 'Harvest',
+  clear: 'Clear',
+  intercept: 'Intercept',
+  charge: 'Charge',
+  harvestRow: 'HarvestRow',
+  harvestCol: 'HarvestCol',
+  waterRow: 'WaterRow',
+  waterCol: 'WaterCol',
+  interceptRow: 'InterceptRow',
+  interceptCol: 'InterceptCol',
+  plantRow: 'PlantRow',
+  plantCol: 'PlantCol',
+  changeTile: 'ChangeTile',
+  fertilize: 'Fertilize',
+  fertilizeRow: 'FertilizeRow',
+  fertilizeCol: 'FertilizeCol',
+};
+
+export function opApiName(type: string): string {
+  return OP_API_NAMES[type] ?? type;
+}
+
+/** 玩家侧操作类集合 (按 API 类名); 由 OP_CLASSES 派生, 不再单独维护一份 */
+export const OPS: Record<string, OpClass> = Object.fromEntries(
+  Object.entries(OP_CLASSES).map(([type, cls]) => [opApiName(type), cls])
+);
+
+export function validateField(kind: OpFieldKind, v: unknown): boolean {
+  if (kind === 'position') return isPosition(v);
+  if (kind === 'string') return typeof v === 'string';
+  if (kind === 'crops') return Array.isArray(v) && v.length > 0 && v.every((c) => isCropType(c));
+  if (kind === 'crop') return isCropType(v);
+  return isChangeableTileType(v);
+}
+
+/** 字段校验失败的文案模板 (沙箱 bootstrap 与 normalizeOp 共用, 避免两边漂移) */
+export function fieldError(opName: string, field: OpField): { message: string; withValue: boolean } {
+  if (field.kind === 'position') {
+    return { message: `${opName} 的参数 ${field.name} 必须是 [x, y] 坐标`, withValue: false };
+  }
+  if (field.kind === 'crops') {
+    return { message: `${opName} 的参数 ${field.name} 必须是非空作物类型数组 (如 ['strawberry', 'grape'])`, withValue: false };
+  }
+  if (field.kind === 'crop') {
+    return { message: `${opName} 的参数 ${field.name} 必须是作物类型 (如 CropType.Strawberry), 收到: `, withValue: true };
+  }
+  if (field.kind === 'tile') {
+    return {
+      message: `${opName} 的目标类型必须是 ${CHANGEABLE_TILE_TYPES.join(' / ')} 之一, 收到: `,
+      withValue: true,
+    };
+  }
+  return { message: `${opName} 的参数 ${field.name} 必须是字符串`, withValue: false };
+}
+
+/** 将操作中的本地坐标字段 (OpField.kind === 'position') 按给定变换映射 */
+export function mapOpPositions<T extends InternalOperation>(op: T, fn: (pos: Position) => Position): T {
+  const cls = opClassOf(op.type);
+  if (!cls) return op;
+  const out: Record<string, unknown> = { ...op };
+  let changed = false;
+  for (const field of cls.fields) {
+    if (field.kind !== 'position') continue;
+    const value = out[field.name] as Position;
+    out[field.name] = fn(value);
+    changed = true;
+  }
+  return (changed ? out : op) as T;
+}
+
 export type NormalizeResult =
   | { ok: true; op: InternalOperation | null }
   | { ok: false; error: string };
@@ -129,23 +207,13 @@ export function normalizeOp(raw: unknown): NormalizeResult {
     return { ok: false, error: '无法识别的操作: 请使用 new Move(...) / new Plant(...) 等操作类, 或 { type: "move", ... }' };
   }
   const cls = OP_CLASSES[type];
-  for (const { name, kind } of cls.fields) {
-    const v = op[name];
-    if (kind === 'position' && !isPosition(v)) {
-      return { ok: false, error: `操作 ${type} 的字段 ${name} 必须是 [x, y] 坐标` };
+  const className = opApiName(type);
+  for (const field of cls.fields) {
+    const v = op[field.name];
+    if (!validateField(field.kind, v)) {
+      const err = fieldError(className, field);
+      return { ok: false, error: err.withValue ? err.message + String(v) : err.message };
     }
-    if (kind === 'string' && typeof v !== 'string') {
-      return { ok: false, error: `操作 ${type} 的字段 ${name} 必须是字符串` };
-    }
-    if (kind === 'crops' && !(Array.isArray(v) && v.length > 0 && v.every((c) => isCropType(c)))) {
-      return { ok: false, error: `操作 ${type} 的字段 ${name} 必须是非空作物类型数组 (如 ['strawberry', 'grape'])` };
-    }
-  }
-  if (type === 'plant' && !isCropType(op.crop)) {
-    return { ok: false, error: `未知作物类型: ${String(op.crop)}` };
-  }
-  if (type === 'changeTile' && !(String(op.tileType) in TILES)) {
-    return { ok: false, error: `ChangeTile 的目标类型必须是 soil / water / sand 之一, 收到: ${String(op.tileType)}` };
   }
   // 输出干净的纯对象 (丢弃额外字段, 便于跨 worker 传输)
   const out: Record<string, unknown> = { type };

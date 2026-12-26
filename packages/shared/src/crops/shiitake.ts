@@ -1,10 +1,9 @@
 // 香菇: 成熟后按 [上右下左] 顺序扩散 4 株; 场上香菇越多生长越慢。
 // 全部机制 (成熟特效 onGrown / 成熟后每回合扩散 grownUpdate / 动态周期 growCycles 重写)
 // 都定义在本文件, 引擎只负责在对应时机调用回调。
-import { CropState, CropType, Position, Tile, TileType, WorldState } from '../types';
+import { CropType, Position, Tile, TileType, WorldState } from '../types';
 import type { GameEvent, GrownEffectContext, MaturityEffectContext } from '../types';
-import { TILES } from '../registry';
-import { pickThirstPoints, plantingSeed } from '../rng';
+import { TILES, createCropData } from '../registry';
 import { BaseCrop } from './base';
 
 /** 场上香菇总数 (用于动态生长周期, 种植/扩散时按当时场上数量计算) */
@@ -66,18 +65,7 @@ export class Shiitake extends BaseCrop {
     if (tile.crop || tile.type !== TileType.Soil) return;
     // 扩散出的香菇同样按场上香菇总数动态计算生长周期 (本类重写的 growCycles),
     // 缺水时机同样确定性随机 (种子含位置/回合)
-    const cycles = this.growCycles(tile, world);
-    tile.crop = {
-      type: CropType.Shiitake,
-      state: CropState.Growing,
-      growthRemaining: cycles,
-      thirstAt: pickThirstPoints(
-        plantingSeed(world, [nx, ny], CropType.Shiitake, -1),
-        cycles,
-        this.thirstCount(tile, world)
-      ),
-      thirstsDone: 0,
-    };
+    tile.crop = createCropData(world, tile, CropType.Shiitake, [nx, ny], -1);
     // 扩散种下同样触发地块的"作物种下"回调
     TILES[tile.type].onCropPlanted?.({ world, pos: [nx, ny], crop: tile.crop, events });
     events.push({ type: 'plant', drone: -1, pos: [nx, ny], crop: CropType.Shiitake });

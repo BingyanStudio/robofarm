@@ -1,8 +1,7 @@
 // 操作语义共用的辅助函数 (从 engine.ts 迁出, 供各操作类使用)。
-import { CropState, CropType, DroneState, GameEvent, Position, WorldState } from '../types';
-import { TILES, cropConfig } from '../registry';
-import { inBounds, orthNeighbors } from '../maps';
-import { pickThirstPoints, plantingSeed } from '../rng';
+import { CropState, CropType, DroneState, GameEvent, Position, TileType, WorldState } from '../types';
+import { TILES, cropConfig, createCropData } from '../registry';
+import { inBounds, isOwnHalfAt, orthNeighbors } from '../maps';
 
 /** 以无人机为中心的行/列 3 格范围 (越界跳过) */
 export function lineRangePositions(center: Position, axis: 'row' | 'col', world: WorldState): Position[] {
@@ -51,19 +50,70 @@ export function tryPlantAt(
   // 实际周期 = 作物 growCycles(tile, world) (基类默认按地块倍率 (沙地 ×3) 向下取整);
   // 缺水次数 = 作物 thirstCount(tile, world) (基类默认按周期/间隔 × 地块浇水倍率);
   // 缺水时机 = 种植时确定性随机选取 (thirstAt, 保证回放一致)
-  const adjusted = cfg.growCycles(tile, world);
-  tile.crop = {
-    type: crop,
-    state: CropState.Growing,
-    growthRemaining: adjusted,
-    thirstAt: pickThirstPoints(
-      plantingSeed(world, pos, crop, drone.player),
-      adjusted,
-      cfg.thirstCount(tile, world)
-    ),
-    thirstsDone: 0,
-  };
+  tile.crop = createCropData(world, tile, crop, pos, drone.player);
   // 地块的"作物种下"回调
   TILES[tile.type].onCropPlanted?.({ world, pos, crop: tile.crop, events });
+  return true;
+}
+
+/** 收获指定格的成熟作物 (单格 Harvest 与行/列收割共用)。 */
+export function harvestCropAt(
+  world: WorldState,
+  drone: DroneState,
+  pos: Position,
+  opts: { via?: 'row' | 'col'; requireOwnHalf?: boolean; events: GameEvent[] }
+): { value: number; stole: boolean } | null {
+  const tile = world.map[pos[1]][pos[0]];
+  const crop = tile.crop;
+  if (!crop || crop.state !== CropState.Grown) return null;
+  const ownHalf = isOwnHalfAt(world, drone.player, pos);
+  if (opts.requireOwnHalf && world.mode === 'combat' && !ownHalf) return null;
+  const cfg = cropConfig(crop.type);
+  const value = intercroppingValue(world, pos, crop.type, cfg.value);
+  tile.crop = null;
+  const stole = !opts.via && world.mode === 'combat' && !ownHalf;
+  if (stole) drone.bounty += value;
+  else world.players[drone.player].money += value;
+  TILES[tile.type].onCropHarvested?.({ world, pos, crop, events: opts.events });
+  cfg.onHarvested?.({ world, pos, crop, events: opts.events });
+  opts.events.push({
+    type: 'harvest',
+    drone: drone.id,
+    pos: [pos[0], pos[1]],
+    value,
+    stole,
+    ...(opts.via ? { via: opts.via } : {}),
+  });
+  return { value, stole };
+}
+
+/** 给指定格缺水作物浇水 (单格/范围浇水与水仙自动浇水共用); 成功返回 true。 */
+export function waterCropAt(
+  world: WorldState,
+  pos: Position,
+  events: GameEvent[],
+  droneId: number
+): boolean {
+  const tile = world.map[pos[1]][pos[0]];
+  const crop = tile.crop;
+  if (!crop || crop.state !== CropState.Thirsty) return false;
+  crop.state = CropState.Growing;
+  TILES[tile.type].onCropWatered?.({ world, pos, crop, events });
+  events.push({ type: 'water', drone: droneId, pos: [pos[0], pos[1]] });
+  return true;
+}
+
+/** 给指定格土地施肥; 非土地返回 false。 */
+export function fertilizeAt(
+  world: WorldState,
+  pos: Position,
+  events: GameEvent[],
+  droneId: number,
+  gain: number
+): boolean {
+  const tile = world.map[pos[1]][pos[0]];
+  if (tile.type !== TileType.Soil) return false;
+  tile.fertility = (tile.fertility ?? 0) + gain;
+  events.push({ type: 'fertilize', drone: droneId, pos: [pos[0], pos[1]] });
   return true;
 }

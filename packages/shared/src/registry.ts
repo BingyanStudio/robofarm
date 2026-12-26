@@ -1,8 +1,9 @@
 // 地块与作物的数据注册表。地块配置按"每种地块一个文件"放在 tiles/ 目录
 // (继承 BaseTile, 见下); 作物配置按"每种作物一个文件"放在 crops/ 目录
 // (继承 BaseCrop, 见下), 这里只做汇总。
-import { CropState, CropType, GrownEffectContext, GrowthEffectContext, HarvestEffectContext, MaturityEffectContext, Tile, TileCropEventContext, TileType, WorldState } from './types';
+import { CropData, CropState, CropType, GrownEffectContext, GrowthEffectContext, HarvestEffectContext, MaturityEffectContext, Position, Tile, TileCropEventContext, TileType, WorldState } from './types';
 import { INITIAL_TILE_FERTILITY } from './config';
+import { pickThirstPoints, plantingSeed } from './rng';
 import { Soil } from './tiles/soil';
 import { Water } from './tiles/water';
 import { Sand } from './tiles/sand';
@@ -58,6 +59,12 @@ export interface TileTypeConfig {
  * 这里统一实例化; 通用默认值 (canCollectWater=false, growthFactor=1, thirstFactor=1)
  * 放在基类, 特殊地块重写 (水池取水 / 沙地 ×3 / 盐碱地 ×1.5 且浇水 ×2)。
  */
+export const CHANGEABLE_TILE_TYPES: readonly TileType[] = [TileType.Soil, TileType.Water, TileType.Sand];
+
+export function isChangeableTileType(v: unknown): v is TileType {
+  return typeof v === 'string' && (CHANGEABLE_TILE_TYPES as readonly string[]).includes(v);
+}
+
 export const TILES: Record<TileType, TileTypeConfig> = {
   [TileType.Soil]: new Soil(),
   [TileType.Water]: new Water(),
@@ -173,6 +180,25 @@ export function plantableTiles(cfg: CropTypeConfig): TileType[] {
       fertility: tt === TileType.Soil ? INITIAL_TILE_FERTILITY : undefined,
     })
   );
+}
+
+/** 按作物配置生成种植数据 (生长周期与缺水时机); 玩家种植与香菇扩散共用。 */
+export function createCropData(
+  world: WorldState,
+  tile: Tile,
+  crop: CropType,
+  seedPos: Position,
+  player: number
+): CropData {
+  const cfg = cropConfig(crop);
+  const cycles = cfg.growCycles(tile, world);
+  return {
+    type: crop,
+    state: CropState.Growing,
+    growthRemaining: cycles,
+    thirstAt: pickThirstPoints(plantingSeed(world, seedPos, crop, player), cycles, cfg.thirstCount(tile, world)),
+    thirstsDone: 0,
+  };
 }
 
 /** 作物在某一时刻对外暴露的计数 (Grown 为 0, Growing/Thirsty 为剩余回合数) */

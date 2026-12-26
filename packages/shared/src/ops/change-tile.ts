@@ -1,17 +1,17 @@
 // ChangeTile: 转换脚下地块 — 消耗能量, 上下左右必须有至少一个与目标类型相同的地块
 // (不允许凭空创造), 有作物的地块不可转换。
 import { InternalOperation, TileType } from '../types';
-import { TILES } from '../registry';
+import { TILES, isChangeableTileType } from '../registry';
 import { CHANGE_TILE_COST } from '../config';
 import { orthNeighbors, tileAt } from '../maps';
 import { DroneOperation, OpContext, OpField, OpResult, TurnSession } from './base';
 
 export class ChangeTile extends DroneOperation {
-  static readonly fields: OpField[] = [{ name: 'tileType', kind: 'string' }];
+  static readonly fields: OpField[] = [{ name: 'tileType', kind: 'tile' }];
   readonly type = 'changeTile';
   constructor(public tileType: TileType) {
     super();
-    if (!(tileType in TILES)) {
+    if (!isChangeableTileType(tileType)) {
       throw new Error(`ChangeTile 的目标类型必须是 soil / water / sand 之一, 收到: ${String(tileType)}`);
     }
   }

@@ -4,31 +4,8 @@
 // 操作类 (Move / Plant / ...) 已拆分到 ops/ 目录, 每个操作一个文件, 见 ./ops。
 import { CropInfo, DroneInfo, GameInfo, PlayerView, Position, TileInfo } from './types';
 import { MAX_LOGS_PER_TURN, MAX_LOG_LINES, DRONE_LIMIT } from './config';
-import {
-  DroneOperation,
-  Move,
-  Teleport,
-  Plant,
-  CollectWater,
-  Water,
-  Harvest,
-  Clear,
-  Intercept,
-  Charge,
-  HarvestRow,
-  HarvestCol,
-  WaterRow,
-  WaterCol,
-  InterceptRow,
-  InterceptCol,
-  PlantRow,
-  PlantCol,
-  NewDrone,
-  ChangeTile,
-  Fertilize,
-  FertilizeRow,
-  FertilizeCol,
-} from './ops';
+import { DroneOperation, OPS as OP_CLASS_MAP } from './ops';
+import type { OpClass } from './ops';
 
 export {
   DroneOperation,
@@ -56,32 +33,8 @@ export {
   FertilizeCol,
 } from './ops';
 
-/** 注入沙箱的全部操作类 (按类名供玩家代码直接引用) */
-export const OPS = {
-  DroneOperation,
-  Move,
-  Teleport,
-  Plant,
-  CollectWater,
-  Water,
-  Harvest,
-  Clear,
-  Intercept,
-  Charge,
-  HarvestRow,
-  HarvestCol,
-  WaterRow,
-  WaterCol,
-  InterceptRow,
-  InterceptCol,
-  PlantRow,
-  PlantCol,
-  NewDrone,
-  ChangeTile,
-  Fertilize,
-  FertilizeRow,
-  FertilizeCol,
-};
+/** 注入沙箱的全部操作类 (按类名供玩家代码直接引用; 由 ops 注册表派生) */
+export const OPS: Record<string, OpClass | typeof DroneOperation> = { DroneOperation, ...OP_CLASS_MAP };
 
 export interface PlayerApi {
   /** 获取当前由 run() 控制的无人机信息 */

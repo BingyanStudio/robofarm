@@ -2,8 +2,8 @@
 // 特殊效果 (growUpdate) 直接定义在本文件, 引擎直接调用。
 import { CropState, CropType, Tile, TileType } from '../types';
 import type { GrowthEffectContext } from '../types';
-import { TILES } from '../registry';
 import { BaseCrop } from './base';
+import { waterCropAt } from '../ops/helpers';
 
 export class Daffodil extends BaseCrop {
   readonly type = CropType.Daffodil;
@@ -32,12 +32,9 @@ export class Daffodil extends BaseCrop {
       const ny = pos[1] + dy;
       if (nx < 0 || nx >= world.map[0].length || ny < 0 || ny >= world.map.length) continue;
       const tile = world.map[ny][nx];
-      const nb = tile.crop;
-      if (!nb || nb.state !== CropState.Thirsty) continue;
-      nb.state = CropState.Growing;
-      // 自动浇水同样触发目标地块的"作物浇水"回调
-      TILES[tile.type].onCropWatered?.({ world, pos: [nx, ny], crop: nb, events });
-      events.push({ type: 'water', drone: -1, pos: [nx, ny] });
+      if (tile.crop?.state !== CropState.Thirsty) continue;
+      // 自动浇水与普通 Water 共用结算 (状态/地块回调/事件)
+      waterCropAt(world, [nx, ny], events, -1);
       return; // 每回合仅浇水一次
     }
   }

@@ -1,8 +1,7 @@
 // 行/列范围操作的抽象基类。
 // HarvestRow/HarvestCol/WaterRow/WaterCol/PlantRow/PlantCol/InterceptRow/InterceptCol
 // 共享同一套逻辑, 具体类只声明 type 与 axis, 通过继承 + 重写 apply() 复用。
-import { CropState, CropType, InternalOperation, TileType } from '../types';
-import { TILES, cropConfig } from '../registry';
+import { CropState, CropType, InternalOperation } from '../types';
 import {
   FERTILIZE_GAIN,
   FERTILIZE_ROW_COL_COST,
@@ -11,9 +10,8 @@ import {
   PLANT_ROW_COL_COST,
   WATER_ROW_COL_COST,
 } from '../config';
-import { isOwnHalfAt } from '../maps';
 import { DroneOperation, OpContext, OpResult, TurnSession } from './base';
-import { intercroppingValue, lineRangePositions, tryPlantAt } from './helpers';
+import { fertilizeAt, harvestCropAt, lineRangePositions, tryPlantAt, waterCropAt } from './helpers';
 
 /**
  * 行/列范围收获: 一次性收获以无人机为中心的行/列 3 格内全部成熟作物, 消耗能量。
@@ -30,28 +28,7 @@ export abstract class LineHarvestOp extends DroneOperation {
     drone.energy -= HARVEST_ROW_COL_COST;
     let count = 0;
     for (const pos of lineRangePositions(drone.position, axis, world)) {
-      const tile = world.map[pos[1]][pos[0]];
-      const crop = tile.crop;
-      if (!crop || crop.state !== CropState.Grown) continue;
-      if (world.mode === 'combat' && !isOwnHalfAt(world, drone.player, pos)) continue;
-      const cfg = cropConfig(crop.type);
-      // 间作: 四方向至少 2 个不同种类作物 → 收益 +20%
-      const value = intercroppingValue(world, pos, crop.type, cfg.value);
-      tile.crop = null;
-      // 地块的"作物收获"回调 (如土地: 周围有沙地则本格沙漠化)
-      TILES[tile.type].onCropHarvested?.({ world, pos, crop, events });
-      // 作物的"收获特效" (如仙人掌: 把脚下地块转为土地)
-      cfg.onHarvested?.({ world, pos, crop, events });
-      // 行/列收割只作用于自己半场, 收获直接入账 (不产生偷菜)
-      world.players[drone.player].money += value;
-      events.push({
-        type: 'harvest',
-        drone: drone.id,
-        pos: [pos[0], pos[1]],
-        value,
-        stole: false,
-        via: axis,
-      });
+      if (!harvestCropAt(world, drone, pos, { via: axis, requireOwnHalf: true, events })) continue;
       count++;
     }
     return { ok: true, message: count === 0 ? '范围内没有可收获的作物' : undefined };
@@ -74,14 +51,10 @@ export abstract class LineWaterOp extends DroneOperation {
     let count = 0;
     for (const pos of lineRangePositions(drone.position, axis, world)) {
       const tile = world.map[pos[1]][pos[0]];
-      const crop = tile.crop;
-      if (!crop || crop.state !== CropState.Thirsty) continue; // 跳过不需要浇水的作物
-      if (drone.water < 1) break; // 水耗尽即停止
+      if (tile.crop?.state !== CropState.Thirsty) continue;
+      if (drone.water < 1) break;
+      if (!waterCropAt(world, pos, events, drone.id)) continue;
       drone.water -= 1;
-      crop.state = CropState.Growing;
-      // 地块的"作物浇水"回调
-      TILES[tile.type].onCropWatered?.({ world, pos, crop, events });
-      events.push({ type: 'water', drone: drone.id, pos: [pos[0], pos[1]] });
       count++;
     }
     return { ok: true, message: count === 0 ? '没有浇到任何作物 (水耗尽或范围内无缺水作物)' : undefined };
@@ -149,10 +122,7 @@ export abstract class LineFertilizeOp extends DroneOperation {
     drone.energy -= FERTILIZE_ROW_COL_COST;
     let count = 0;
     for (const pos of lineRangePositions(drone.position, axis, world)) {
-      const tile = world.map[pos[1]][pos[0]];
-      if (tile.type !== TileType.Soil) continue; // 非土地跳过 (不返还能量)
-      tile.fertility = (tile.fertility ?? 0) + FERTILIZE_GAIN;
-      events.push({ type: 'fertilize', drone: drone.id, pos: [pos[0], pos[1]] });
+      if (!fertilizeAt(world, pos, events, drone.id, FERTILIZE_GAIN)) continue;
       count++;
     }
     return { ok: true, message: count === 0 ? '范围内没有土地' : undefined };
