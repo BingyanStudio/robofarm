@@ -87,13 +87,21 @@ const NAVIGATE: Record<string, ScreenLoader> = {
   },
 };
 
-/** GitHub OAuth 回调错误 → 用户可读提示 (后端跳转 /#/menu?login_error=<code>) */
+/** 登录回调错误 → 用户可读提示 (后端跳转 /#/menu?login_error=<code>) */
 const LOGIN_ERROR_MSG: Record<string, string> = {
   redirect_uri_mismatch:
     'GitHub 登录失败: 回调地址不匹配。请检查服务器 .env 的 GITHUB_REDIRECT_URI / BACKEND_ORIGIN 与 GitHub OAuth 应用的回调 URL 是否一致 (https)',
   access_denied: '已取消 GitHub 授权',
   state: '登录状态已失效, 请重新登录',
   exchange: 'GitHub 登录失败, 请重试',
+  github_unavailable: 'GitHub 暂时不可用，请稍后重试或使用 HUSTAPP 登录',
+  github_unconfigured: '服务器未配置 GitHub 登录',
+  hustapp_unavailable: 'HUSTAPP 登录服务暂时不可用，请稍后重试',
+  hustapp_unconfigured: '服务器未配置 HUSTAPP 登录',
+  hustapp_access_denied: '已取消 HUSTAPP 授权',
+  hustapp_state: 'HUSTAPP 登录状态已失效, 请重新登录',
+  hustapp_exchange: 'HUSTAPP 登录失败, 请重试',
+  hustapp_error: 'HUSTAPP 登录失败, 请重试',
 };
 
 let currentCleanup: ScreenCleanup | null = null;
@@ -119,7 +127,7 @@ async function route(): Promise<void> {
   }
   const loginError = params.get('login_error');
   if (loginError) {
-    toast(LOGIN_ERROR_MSG[loginError] ?? `GitHub 登录失败 (${loginError})`);
+    toast(LOGIN_ERROR_MSG[loginError] ?? `登录失败 (${loginError})`);
     // 清除错误标记, 避免刷新/返回时重复弹出
     history.replaceState(null, '', location.hash.replace(/[?&]login_error=[^&]*/, '') || '#/menu');
   }

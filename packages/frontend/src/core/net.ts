@@ -40,4 +40,34 @@ export function openRoomWs(roomId: string): WebSocket {
   return new WebSocket(`${proto}://${location.host}/ws/combat/room/${roomId}`);
 }
 
-export const loginUrl = '/auth/github';
+export interface AuthProviderState {
+  configured: boolean;
+  available: boolean;
+  checking: boolean;
+  lastCheckedAt: number | null;
+  error: string | null;
+}
+
+export interface AuthProvidersResponse {
+  devMode: boolean;
+  providers: {
+    github: AuthProviderState;
+    hustapp: AuthProviderState;
+  };
+}
+
+export async function fetchAuthProviders(): Promise<AuthProvidersResponse | null> {
+  try {
+    const { status, data } = await api.get('/auth/providers');
+    return status === 200 ? (data as AuthProvidersResponse) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const loginUrls = {
+  github: '/auth/github',
+  hustapp: '/auth/hustapp',
+} as const;
+
+export const loginUrl = loginUrls.github;

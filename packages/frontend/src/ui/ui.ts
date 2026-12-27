@@ -47,7 +47,7 @@ export function toast(message: string): void {
 export function modal(
   title: string,
   body: HTMLElement,
-  opts: { noClose?: boolean; modalClass?: string; titleRight?: Node[] } = {},
+  opts: { noClose?: boolean; modalClass?: string; titleRight?: Node[]; onClose?: () => void } = {},
 ): { close: () => void } {
   const overlay = el('div', { class: 'modal-overlay' });
   const head = el('div', { class: 'modal-head' }, [
@@ -72,7 +72,11 @@ export function modal(
     { opacity: 1, scale: 1, y: 0, duration: 0.26, ease: 'power3.out' },
   );
 
+  let closed = false;
   function closeModal(): void {
+    if (closed) return;
+    closed = true;
+    opts.onClose?.();
     gsap.to(overlay, {
       opacity: 0,
       duration: 0.15,

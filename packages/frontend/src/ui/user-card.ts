@@ -1,7 +1,8 @@
 // Reusable login user card: avatar + name (+ dev badge), click-to-login when signed out.
 // GitHub 登录时展示 GitHub 头像; 无头像 (开发模式/加载失败) 回退为首字母色块。
 import { el } from './ui';
-import { fetchUser, loginUrl } from '../core/net';
+import { fetchUser } from '../core/net';
+import { openLoginModal } from './login-modal';
 
 /** Deterministic hue from a username, so the same user always gets the same avatar color. */
 function hueOf(name: string): number {
@@ -31,14 +32,14 @@ function signedIn(name: string, dev: boolean, avatar: string | null | undefined)
   return el('span', { class: 'user-card user-on' }, [avatarNode, info]);
 }
 
-/** Build a signed-out card that navigates to GitHub OAuth on click. */
+/** Build a signed-out card that opens the login provider chooser. */
 function signedOut(): HTMLElement {
   const avatar = el('span', { class: 'user-avatar user-avatar-off', text: '?' });
   const label = el('span', { class: 'user-card-meta' }, [
     el('span', { class: 'user-name', text: '未登录' }),
   ]);
   const card = el('span', { class: 'user-card', title: '点击登录' }, [avatar, label]);
-  card.addEventListener('click', () => (location.href = loginUrl));
+  card.addEventListener('click', () => openLoginModal());
   return card;
 }
 
