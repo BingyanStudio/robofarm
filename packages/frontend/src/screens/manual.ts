@@ -20,7 +20,13 @@ import {
   pageHref,
   type ManualPage,
 } from '../docs/manual-catalog';
-import { codeBlock, renderInline, renderList } from '../docs/doc-format';
+import {
+  codeBlock,
+  renderInline,
+  renderList,
+  renderMarkdown,
+  renderMarkdownParagraphs,
+} from '../docs/doc-format';
 import { mcpGuide } from '../docs/mcp-guide';
 import { mountScenePlayer } from '../docs/scene-player';
 import { loadSprites } from '../core/sprites';
@@ -190,18 +196,14 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
           page.rules.map((rs) =>
             el('section', { class: 'manual-rule-section' }, [
               el('h2', { class: 'manual-h2', text: rs.title }),
-              ...rs.paragraphs.map((p) => el('p', { class: 'manual-rule-p' }, [renderInline(p)])),
+              renderMarkdownParagraphs(rs.paragraphs),
             ]),
           ),
         ),
       );
     } else if (page.kind === 'rule' && page.rule) {
       content.append(
-        el(
-          'div',
-          { class: 'rule-card-page manual-rule-page' },
-          page.rule.paragraphs.map((p) => el('p', { class: 'manual-rule-p' }, [renderInline(p)])),
-        ),
+        el('div', { class: 'manual-rule-page' }, [renderMarkdownParagraphs(page.rule.paragraphs)]),
       );
     } else if (page.kind === 'api-conventions') content.append(...renderApiConventions());
     else if (page.kind === 'endpoint' && page.endpoint)
@@ -247,11 +249,9 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
           if (stages && stages.length > 0) img.src = stages[stages.length - 1].src;
         });
       }
-      nodes.push(
-        el('div', { class: 'manual-crop-head' }, [img, el('div', {}, [renderInline(entry.desc)])]),
-      );
+      nodes.push(el('div', { class: 'manual-crop-head' }, [img, renderMarkdown(entry.desc)]));
     } else {
-      nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(entry.desc)]));
+      nodes.push(renderMarkdown(entry.desc));
     }
 
     nodes.push(
@@ -320,10 +320,7 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
 }
 
 function renderOverview(): HTMLElement[] {
-  const nodes: HTMLElement[] = [];
-  for (const p of DOC_OVERVIEW.paragraphs) {
-    nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(p)]));
-  }
+  const nodes: HTMLElement[] = [renderMarkdownParagraphs(DOC_OVERVIEW.paragraphs)];
   const cards = el('div', { class: 'manual-card-grid' });
   const sections = [
     {
@@ -362,11 +359,7 @@ function renderApiConventions(): HTMLElement[] {
   nodes.push(
     el('section', { class: 'manual-block' }, [
       el('h2', { class: 'manual-h2', text: '通用约定' }),
-      el(
-        'ul',
-        { class: 'manual-bullet-list' },
-        API_DOC_CONVENTIONS.map((c) => el('li', { text: c })),
-      ),
+      renderMarkdownParagraphs(API_DOC_CONVENTIONS.map((c) => `- ${c}`)),
     ]),
   );
 
@@ -404,7 +397,7 @@ function methodBadge(method: string): HTMLElement {
 function renderEndpoint(page: ManualPage, e: ApiDocEndpoint): HTMLElement[] {
   const nodes: HTMLElement[] = [];
   if (page.endpointGroup?.description) {
-    nodes.push(el('p', { class: 'manual-paragraph', text: page.endpointGroup.description }));
+    nodes.push(renderMarkdown(page.endpointGroup.description));
   }
   nodes.push(
     el('div', { class: 'manual-endpoint-head' }, [
@@ -417,7 +410,7 @@ function renderEndpoint(page: ManualPage, e: ApiDocEndpoint): HTMLElement[] {
         : el('span', { class: 'api-auth api-auth-public', text: '公开接口' }),
     ]),
   );
-  nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(e.description)]));
+  nodes.push(renderMarkdown(e.description));
 
   if (e.headers?.length) {
     nodes.push(
@@ -458,10 +451,9 @@ function renderEndpoint(page: ManualPage, e: ApiDocEndpoint): HTMLElement[] {
 
 function renderIntegration(): HTMLElement[] {
   return [
-    el('p', {
-      class: 'manual-paragraph',
-      text: 'RoboFarm 提供 llms.txt 与 MCP 两种方式，让 AI / Agent 读取完整文档、查询地图并直接提交代码。',
-    }),
+    renderMarkdown(
+      'RoboFarm 提供 llms.txt 与 MCP 两种方式，让 AI / Agent 读取完整文档、查询地图并直接提交代码。',
+    ),
     mcpGuide(),
     el('div', { class: 'manual-card-grid' }, [
       el(

@@ -143,6 +143,7 @@
 - **示例场景**: `shared/src/doc-scenes.ts` 定义每个操作的小地图与脚本操作, 用真实
   `GameController` 确定性模拟; 前端 `docs/scene-player.ts` 用 Renderer/GameView
   循环播放 (离屏暂停、prefers-reduced-motion 默认暂停、可手动播放/暂停)。
+- 文档正文由 `docs/doc-format.ts` 用 `marked` 渲染完整 GFM Markdown (列表/标题/表格/引用/代码块/行内强调/链接), 内部 `#ref` 链接改写为 `#/manual?doc=ref`。
 - 场景右侧代码框 (`docs/scene-code.ts`): 只读 CodeMirror 6 + TypeScript 语言高亮,
   支持局部选中复制、横向滚动与关键行 line decoration 高亮; 代码来自
   `docSceneCodeFor(scene, docId)` (共用场景可按 docId 覆盖高亮/代码)。
