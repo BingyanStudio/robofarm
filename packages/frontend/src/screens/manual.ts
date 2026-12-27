@@ -182,7 +182,20 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
 
     if (page.kind === 'overview') content.append(...renderOverview());
     else if (page.kind === 'entry' && page.entry) content.append(...renderEntry(page, page.entry));
-    else if (page.kind === 'rule' && page.rule) {
+    else if (page.kind === 'rules' && page.rules) {
+      content.append(
+        el(
+          'div',
+          { class: 'manual-rules' },
+          page.rules.map((rs) =>
+            el('section', { class: 'manual-rule-section' }, [
+              el('h2', { class: 'manual-h2', text: rs.title }),
+              ...rs.paragraphs.map((p) => el('p', { class: 'manual-rule-p' }, [renderInline(p)])),
+            ]),
+          ),
+        ),
+      );
+    } else if (page.kind === 'rule' && page.rule) {
       content.append(
         el(
           'div',

@@ -16,7 +16,7 @@ import {
 
 export type ManualSection = 'game' | 'service';
 export type ManualPageKind =
-  'overview' | 'entry' | 'rule' | 'api-conventions' | 'endpoint' | 'integration';
+  'overview' | 'entry' | 'rules' | 'rule' | 'api-conventions' | 'endpoint' | 'integration';
 
 export interface ManualPage {
   id: string;
@@ -29,6 +29,7 @@ export interface ManualPage {
   searchText: string;
   entry?: DocEntry;
   rule?: DocParagraphSection;
+  rules?: DocParagraphSection[];
   endpoint?: ApiDocEndpoint;
   endpointGroup?: { title: string; description?: string };
 }
@@ -97,6 +98,10 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
   };
 
   // ---- 游戏 ----
+  // "回合制" ~ "施肥机制" 合并为单个「规则」页面; 模式相关章节保留独立页面。
+  const mergedRuleEnd = DOC_RULES.findIndex((rs) => rs.title === '施肥机制');
+  const mergedRules = mergedRuleEnd >= 0 ? DOC_RULES.slice(0, mergedRuleEnd + 1) : DOC_RULES;
+  const remainingRules = DOC_RULES.slice(mergedRules.length);
   addGroup('overview', 'game', '概览', [
     {
       id: 'overview',
@@ -108,8 +113,21 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
       summary: DOC_OVERVIEW.paragraphs[0] ?? '',
       searchText: [DOC_OVERVIEW.title, ...DOC_OVERVIEW.paragraphs].join(' ').toLowerCase(),
     },
-    ...DOC_RULES.map((rs, i) => ({
-      id: `rule-${i}`,
+    {
+      id: 'rules',
+      section: 'game',
+      groupId: 'overview',
+      groupTitle: '概览',
+      kind: 'rules',
+      title: '规则',
+      summary: '回合制、无人机、作物、地块、灌溉、能量与施肥机制。',
+      searchText: ['规则', ...mergedRules.flatMap((rs) => [rs.title, ...rs.paragraphs])]
+        .join(' ')
+        .toLowerCase(),
+      rules: mergedRules,
+    },
+    ...remainingRules.map((rs, i) => ({
+      id: `rule-${mergedRules.length + i}`,
       section: 'game' as const,
       groupId: 'overview',
       groupTitle: '概览',

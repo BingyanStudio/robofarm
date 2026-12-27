@@ -390,6 +390,29 @@
   margin: 0;
 }
 
+.manual-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.manual-rule-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.manual-rule-section:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.manual-rule-section .manual-h2 {
+  margin: 0 0 4px;
+}
+
 .manual-rule-p {
   margin: 8px 0;
   font-size: 14px;
