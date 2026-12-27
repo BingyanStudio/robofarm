@@ -32,10 +32,12 @@
   "packageManager": "bun@1.5.0",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
   }
 }

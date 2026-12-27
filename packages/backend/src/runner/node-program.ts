@@ -119,10 +119,9 @@ export class NodeProgram implements PlayerProgram {
     }
   }
 
-  private onWorkerError(err: Error): void {
-    const message = /memory|heap/i.test(err.message)
-      ? `内存超限, 程序已终止`
-      : `程序崩溃: ${err.message}`;
+  private onWorkerError(err: unknown): void {
+    const detail = err instanceof Error ? err.message : String(err);
+    const message = /memory|heap/i.test(detail) ? `内存超限, 程序已终止` : `程序崩溃: ${detail}`;
     this.failAll(new Error(message));
     this.failLoad(new Error(message));
   }

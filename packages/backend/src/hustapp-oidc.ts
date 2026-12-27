@@ -1,5 +1,14 @@
 // HUSTAPP OIDC 客户端: Discovery、授权码 + PKCE、JWKS 验签与用户资料解析。
-import { createPublicKey, type JsonWebKey, verify } from 'node:crypto';
+import { createPublicKey, verify } from 'node:crypto';
+
+interface JsonWebKey {
+  kty?: string;
+  use?: string;
+  kid?: string;
+  n?: string;
+  e?: string;
+  [key: string]: unknown;
+}
 
 export const DEFAULT_HUSTAPP_ISSUER = 'https://hustapp-api.hust.online';
 
