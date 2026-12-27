@@ -332,6 +332,14 @@ export const DOC_FUNCTIONS: DocEntry[] = [
     example: 'const d = getDrone([2, 2]);\nif (d) return null; // 被占, 本回合不动',
   },
   {
+    id: 'doc-getWeather',
+    name: 'getWeather()',
+    def: 'getWeather(): WeatherInfo',
+    desc: '返回当前回合天气与完整的限时挑战预报。经典农场中恒为晴朗。',
+    returns: '`WeatherInfo` — `{ current, forecast }`, forecast 下标 0 对应第 1 回合',
+    example: "const w = getWeather();\nif (w.current === 'rain') return new Plant('wheat');",
+  },
+  {
     id: 'doc-console',
     name: 'console.log(...)',
     def: 'console.log(...args: unknown[]): void',
@@ -404,6 +412,16 @@ export const DOC_TYPES: DocEntry[] = [
       '`type`: `CropType` — 作物类型, 见 [CropType](#doc-CropType)',
       "`state`: `'growing' | 'thirsty' | 'grown'` — 作物状态, 见 [CropState](#doc-CropState)",
       '`cyclesToGrown`: `number` — 剩余成熟回合数 (grown 为 0)',
+    ],
+  },
+  {
+    id: 'doc-WeatherInfo',
+    name: 'WeatherInfo',
+    def: 'interface WeatherInfo',
+    desc: '当前天气与完整预报: 晴朗 clear / 下雨 rain / 烈日 heat / 沙尘 dust。',
+    params: [
+      "`current`: `'clear' | 'rain' | 'heat' | 'dust'` — 当前回合天气",
+      '`forecast`: `WeatherType[]` — 完整天气预报, 下标 0 对应第 1 回合',
     ],
   },
   {
@@ -544,6 +562,16 @@ export const DOC_RULES: DocParagraphSection[] = [
       '多数作物在收获时会**消耗**土地肥力，如西瓜、南瓜；紫云英、香菇等少数作物反而会**恢复**肥力。',
       '当土地肥力降到 **0 以下**时，会沙漠化为 **沙地**；当肥力**超过上限**时，会盐碱化为 **盐碱地**。可以用 `ChangeTile` 改造地块（需要相邻有同类型地块，且地块上没有作物）。',
       '沙地和盐碱地会拖慢作物生长、增加浇水次数，具体差异见「土地」章节。',
+    ],
+  },
+  {
+    title: '天气',
+    paragraphs: [
+      '限时挑战中天气会随回合变化：**晴朗**、**下雨**、**烈日**、**沙尘**；经典农场始终晴朗。',
+      '**下雨**：此时种下的作物生长周期缩短为 **75%（向上取整）**；下雨持续期间，所有缺水作物都会被立刻浇水。',
+      '**烈日**：此时种下的作物缺水次数 **+1**。',
+      '**沙尘**：在土地上收获作物时，土地会立即变成 **沙地**。',
+      '可以用 `getWeather()` 获取当前天气与完整预报，提前规划种植和收获。',
     ],
   },
 ];

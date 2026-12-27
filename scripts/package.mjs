@@ -30,6 +30,7 @@ console.log('==> 清理并创建 release/...');
 rmSync(release, { recursive: true, force: true });
 mkdirSync(join(release, 'runner'), { recursive: true });
 mkdirSync(join(release, 'public'), { recursive: true });
+mkdirSync(join(release, 'events'), { recursive: true });
 
 console.log('==> 打包后端为单文件 server.cjs...');
 await build({
@@ -73,6 +74,11 @@ DB_PATH=data.db
 # 前端静态目录 (发布版自动探测 public/, 源码开发时探测 frontend/dist/)
 # 仅当自动探测失败或需要覆盖时设置
 # FRONTEND_DIST=
+
+# ---------- 限时挑战 (每周挑战 / 特殊活动) ----------
+# 调度时区与特殊活动 JSON 目录 (相对启动目录; 默认 events)
+WEEKLY_TIMEZONE=Asia/Shanghai
+# EVENTS_DIR=events
 
 # ---------- GitHub / HUSTAPP 登录 (两者都未配置则进入开发模式, 自动登录 local-dev) ----------
 

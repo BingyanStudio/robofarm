@@ -156,6 +156,11 @@ cd packages/backend
 bun dist/index.js         # 自动托管 packages/frontend/dist
 ```
 
+### 限时挑战与特殊活动
+
+- 每周挑战在 `Asia/Shanghai` 周日 23:00 由设备熵源生成下一周地图与 500 回合天气，23:55 截止、结算并切换。
+- 特殊活动以 JSON 文件放入启动目录的 `events/`（或 `EVENTS_DIR`）自动导入并整周替换普通周挑战；支持 `weeks` 连续多周。示例字段：`id`、`title`、`description`、`startAt`（必须对齐周日 23:55）、`weeks`、7×7 `map`（`.` 土地 `~` 水池 `s` 沙地 `a` 盐碱地）、`weather`（`[{ weather: clear/rain/heat/dust, turns }]`，总和 500，不同恶劣天气间需经过 `clear`）。已开始的活动不可修改；校验失败会在后端日志 `[limited][events]` 输出原因。
+
 ### 登录配置
 
 #### GitHub OAuth
@@ -234,6 +239,10 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 | `GET /auth/hustapp/callback` | HUSTAPP OIDC 回调，建立会话并跳回前端 |
 | `GET /auth/me` | 当前登录用户 `{ user: { id, name, dev, avatar } }`；未登录返回 401 |
 | `GET /profile` | 个人信息页数据：用户资料、单人挑战当前最佳成绩/奖牌/历史赛期、多人胜负与胜率（需登录） |
+| `GET /limited/current` | 当前限时挑战（每周挑战 / 特殊活动）地图、天气计划与状态 |
+| `POST /limited/validate` | 提交限时挑战代码验证 |
+| `GET /limited/validate?season=<id>` | 查询限时挑战验证进度与得分 |
+| `GET /limited/leaderboard` | 当前或指定赛期的限时挑战排行榜 |
 
 **单人种植**（除排行榜与配置外均需登录）
 
@@ -295,6 +304,8 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 | `HUSTAPP_REDIRECT_URI` | `{BACKEND_ORIGIN}/auth/hustapp/callback` | HUSTAPP OIDC 回调地址 |
 | `HUSTAPP_ISSUER` | `https://hustapp-api.hust.online` | HUSTAPP OIDC issuer（Discovery 基地址） |
 | `HUSTAPP_CLIENT_ID` / `HUSTAPP_CLIENT_SECRET` | 空 | HUSTAPP OIDC 登录配置；与 GitHub 均未配置时进入开发模式 |
+| `WEEKLY_TIMEZONE` | `Asia/Shanghai` | 每周挑战生成/结算时区（周日 23:00 生成、23:55 切换） |
+| `EVENTS_DIR` | `events`（相对启动目录） | 特殊活动 JSON 自动导入目录；Docker 可挂载 `/data/events` |
 | `ESBUILD_WASM_URL` | 空 | esbuild.wasm 远程地址（分离部署时配置） |
 | `TURN_INTERVAL_MS` | 800 | 竞技对战回合间隔（毫秒） |
 | `SINGLE_MAX_CONCURRENT` | 按 CPU 核心数, 上限 32 | 单人验证全局并发上限 (每个验证一个 worker_thread)，超限返回 409 |

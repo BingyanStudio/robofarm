@@ -21,6 +21,7 @@
 #   FRONTEND_ORIGIN / GITHUB_REDIRECT_URI / HUSTAPP_REDIRECT_URI (部署在独立域名时)
 #   TURN_INTERVAL_MS / SINGLE_MAX_CONCURRENT / SINGLE_SUBMIT_LIMIT_PER_MIN
 #   ESBUILD_WASM_URL (esbuild.wasm 单独部署时指向其远程地址; 未配置用镜像内文件)
+#   WEEKLY_TIMEZONE / EVENTS_DIR (限时挑战调度时区与特殊活动 JSON 目录; Docker 可挂载 /data/events)
 
 # ---------- 阶段 1: 构建发布版 (release/, 完全自包含) ----------
 FROM oven/bun:1-slim AS build

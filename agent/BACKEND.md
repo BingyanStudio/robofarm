@@ -78,6 +78,7 @@ API 根据实际情况确定即可
 
 ## 后端 API 速览
 
+- `GET /limited/current`, `POST/GET /limited/validate`, `GET /limited/leaderboard` — 限时挑战 (每周挑战/特殊活动, 统一抽象; 调度/事件导入/结算见 services/limited-*.ts)
 - `GET /profile` (个人信息: 用户资料、单人挑战当前最佳/排名/奖牌/历史归档、多人胜负与胜率; 需登录)
 - `GET /auth/me`, `GET /auth/providers`, `GET /auth/github[/callback]`, `GET /auth/hustapp[/callback]`
   (GitHub OAuth + HUSTAPP OIDC; 两者均未配置时 dev 模式)。GitHub 后台定期探测可达性, `/auth/providers`

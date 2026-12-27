@@ -150,6 +150,65 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
     ],
   },
   {
+    id: 'limited',
+    title: '限时挑战 Limited',
+    description: '每周挑战与特殊活动共用的限时挑战接口 (地图/天气/验证/排行榜)。',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/limited/current',
+        title: '当前限时挑战',
+        description:
+          '返回当前活动/结算中/即将开始的限时挑战快照: challenge (id/kind/title/description/startAt/endAt/map/weather) 与 status (active/closing/waiting)、nextStartAt、serverNow。地图 7x7, weather 为 500 回合数组。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "challenge": { "id": "weekly-2026-12-27", "kind": "weekly", "title": "每周挑战", "startAt": 1798386900000, "endAt": 1798991700000, "maxTurns": 500, "map": ["......."], "weather": ["clear"] }, "status": "active", "nextStartAt": null, "serverNow": 1798400000000 }',
+          },
+        ],
+      },
+      {
+        method: 'POST',
+        path: '/limited/validate',
+        title: '提交限时挑战验证',
+        description:
+          '提交代码到当前开放的限时挑战; 23:55 关闭后返回 409。成功返回 seasonId, 用 GET /limited/validate?season=<id> 查询进度。',
+        headers: ['Content-Type: application/json'],
+        request: '{ "code": "function run(droneId) { ... }" }',
+        responses: [
+          { code: '200', body: '{ "ok": true, "seasonId": "weekly-2026-12-27" }' },
+          { code: '409', body: '{ "error": "本周挑战已关闭, 正在结算" }' },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/limited/validate',
+        title: '查询限时挑战验证状态',
+        description:
+          '查询当前用户指定 season 的验证进度与结果: busy/progress/score/error/runs/seasonId。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "busy": false, "progress": 1, "score": 1200, "error": null, "runs": [1200], "seasonId": "weekly-2026-12-27" }',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/limited/leaderboard',
+        title: '限时挑战排行榜',
+        description:
+          '返回当前或指定 ?season=<id> 周期的排行榜 (entries: name/score/rank/me) 与结束状态。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "seasonId": "weekly-2026-12-27", "title": "每周挑战", "ended": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "me": false } ] }',
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'single',
     title: '单人种植 Single',
     description: '代码提交、验证状态、历史、排行榜与回放下载。',
