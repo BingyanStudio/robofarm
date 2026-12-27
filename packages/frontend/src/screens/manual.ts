@@ -135,12 +135,25 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     }) as HTMLButtonElement;
     const list = el('div', { class: 'manual-nav-items' });
     for (const p of g.pages) {
-      const a = el('a', {
-        class: 'manual-nav-item' + (p.id === currentPage.id ? ' active' : ''),
-        href: pageHref(p.id),
-        text: p.title,
-        'data-page-id': p.id,
-      }) as HTMLAnchorElement;
+      const isOp = g.id === 'operations' && !!p.entry?.label;
+      const children: (Node | string)[] = isOp
+        ? [
+            el('span', { class: 'manual-nav-cn', text: p.entry!.label }),
+            el('code', { class: 'manual-nav-code', text: p.entry!.name }),
+          ]
+        : [p.title];
+      const a = el(
+        'a',
+        {
+          class:
+            'manual-nav-item' +
+            (isOp ? ' manual-nav-item--op' : '') +
+            (p.id === currentPage.id ? ' active' : ''),
+          href: pageHref(p.id),
+          'data-page-id': p.id,
+        },
+        children,
+      ) as HTMLAnchorElement;
       pageEls.set(p.id, a);
       list.append(a);
     }

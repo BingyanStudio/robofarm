@@ -158,6 +158,30 @@
   font-weight: 600;
 }
 
+.manual-nav-item--op {
+  display: grid;
+  grid-template-columns: 5.2em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+}
+
+.manual-nav-cn {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.manual-nav-code {
+  justify-self: start;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-border);
+  background: var(--bg-log);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1px 5px;
+  line-height: 1.4;
+}
+
 .manual-main {
   min-height: 0;
   overflow-y: auto;

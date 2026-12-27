@@ -21,6 +21,8 @@ export interface DocEntry {
   name: string;
   /** 定义/签名 */
   def: string;
+  /** 中文显示名 (操作类导航等使用, 如 Move → 移动) */
+  label?: string;
   /** 一句话摘要 (快速索引/目录使用) */
   summary?: string;
   /** 关联的示例场景 id (doc-scenes.ts) */
@@ -44,6 +46,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Move',
     name: 'Move',
+    label: '移动',
     summary: '向周围 8 格之一移动，参与移动冲突仲裁。',
     sceneId: 'move',
     def: 'class Move extends DroneOperation',
@@ -54,6 +57,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Teleport',
     name: 'Teleport',
+    label: '传送',
     summary: '消耗能量瞬移到任意位置，竞技模式仅限己方半场。',
     sceneId: 'teleport',
     def: 'class Teleport extends DroneOperation',
@@ -64,6 +68,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Plant',
     name: 'Plant',
+    label: '种植',
     summary: '在脚下种植作物，立即扣除种植成本。',
     sceneId: 'plant-harvest',
     def: 'class Plant extends DroneOperation',
@@ -74,6 +79,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-CollectWater',
     name: 'CollectWater',
+    label: '取水',
     summary: '在水池上取满 5 格水。',
     sceneId: 'water-cycle',
     def: 'class CollectWater extends DroneOperation',
@@ -83,6 +89,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Water',
     name: 'Water',
+    label: '浇水',
     summary: '为脚下缺水作物浇水，使其恢复生长。',
     sceneId: 'water-cycle',
     def: 'class Water extends DroneOperation',
@@ -92,6 +99,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-WaterRow',
     name: 'WaterRow',
+    label: '行浇水',
     summary: '消耗 3 能量，给所在行 3 格内缺水作物浇水。',
     sceneId: 'water-row',
     def: 'class WaterRow extends DroneOperation',
@@ -101,6 +109,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-PlantRow',
     name: 'PlantRow',
+    label: '行种植',
     summary: '消耗 3 能量，按顺序在所在行 3 格内种植。',
     sceneId: 'plant-row',
     def: 'class PlantRow extends DroneOperation',
@@ -111,6 +120,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-PlantCol',
     name: 'PlantCol',
+    label: '列种植',
     summary: '消耗 3 能量，按顺序在所在列 3 格内种植。',
     sceneId: 'plant-col',
     def: 'class PlantCol extends DroneOperation',
@@ -121,6 +131,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-WaterCol',
     name: 'WaterCol',
+    label: '列浇水',
     summary: '消耗 3 能量，给所在列 3 格内缺水作物浇水。',
     sceneId: 'water-col',
     def: 'class WaterCol extends DroneOperation',
@@ -130,6 +141,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Harvest',
     name: 'Harvest',
+    label: '收获',
     summary: '收获脚下成熟作物；竞技模式在对方半场可偷菜。',
     sceneId: 'plant-harvest',
     def: 'class Harvest extends DroneOperation',
@@ -139,6 +151,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-HarvestRow',
     name: 'HarvestRow',
+    label: '行收割',
     summary: '消耗 4 能量，收割所在行 3 格内成熟作物。',
     sceneId: 'harvest-row',
     def: 'class HarvestRow extends DroneOperation',
@@ -148,6 +161,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-HarvestCol',
     name: 'HarvestCol',
+    label: '列收割',
     summary: '消耗 4 能量，收割所在列 3 格内成熟作物。',
     sceneId: 'harvest-col',
     def: 'class HarvestCol extends DroneOperation',
@@ -157,6 +171,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Clear',
     name: 'Clear',
+    label: '铲除',
     summary: '铲除脚下作物，竞技模式仅限己方半场。',
     sceneId: 'clear',
     def: 'class Clear extends DroneOperation',
@@ -166,6 +181,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Intercept',
     name: 'Intercept',
+    label: '拦截',
     summary: '竞技模式：拦截指定格内携带赃款的对方无人机。',
     sceneId: 'intercept',
     def: 'class Intercept extends DroneOperation',
@@ -176,6 +192,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-InterceptRow',
     name: 'InterceptRow',
+    label: '行拦截',
     summary: '消耗 6 能量，范围拦截所在行 3 格内的偷菜者。',
     sceneId: 'intercept-row',
     def: 'class InterceptRow extends DroneOperation',
@@ -185,6 +202,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-InterceptCol',
     name: 'InterceptCol',
+    label: '列拦截',
     summary: '消耗 6 能量，范围拦截所在列 3 格内的偷菜者。',
     sceneId: 'intercept-col',
     def: 'class InterceptCol extends DroneOperation',
@@ -194,6 +212,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-NewDrone',
     name: 'NewDrone',
+    label: '新无人机',
     summary: '消耗 4000 金钱部署一架新无人机。',
     sceneId: 'new-drone',
     def: 'class NewDrone extends DroneOperation',
@@ -204,6 +223,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Charge',
     name: 'Charge',
+    label: '充能',
     summary: '原地充能，能量 +5（上限 10）。',
     sceneId: 'charge',
     def: 'class Charge extends DroneOperation',
@@ -213,6 +233,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-ChangeTile',
     name: 'ChangeTile',
+    label: '改造地块',
     summary: '消耗 3 能量改变脚下地块类型。',
     sceneId: 'change-tile',
     def: 'class ChangeTile extends DroneOperation',
@@ -225,6 +246,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-Fertilize',
     name: 'Fertilize',
+    label: '施肥',
     summary: '消耗 3 能量，给脚下土地 +3 肥力。',
     sceneId: 'fertilize',
     def: 'class Fertilize extends DroneOperation',
@@ -235,6 +257,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-FertilizeRow',
     name: 'FertilizeRow',
+    label: '行施肥',
     summary: '消耗 8 能量，给所在行 3 格内土地施肥。',
     sceneId: 'fertilize-row',
     def: 'class FertilizeRow extends DroneOperation',
@@ -245,6 +268,7 @@ export const DOC_OPERATIONS: DocEntry[] = [
   {
     id: 'doc-FertilizeCol',
     name: 'FertilizeCol',
+    label: '列施肥',
     summary: '消耗 8 能量，给所在列 3 格内土地施肥。',
     sceneId: 'fertilize-col',
     def: 'class FertilizeCol extends DroneOperation',

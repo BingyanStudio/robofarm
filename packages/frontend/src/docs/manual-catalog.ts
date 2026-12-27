@@ -50,6 +50,7 @@ export const MANUAL_SECTIONS: { id: ManualSection; title: string; entryPageId: s
 function entrySearchText(e: DocEntry): string {
   return [
     e.name,
+    e.label ?? '',
     e.summary ?? '',
     e.desc,
     e.def,
