@@ -119,7 +119,8 @@
   - v1/v2: 清空 `combat_codes` (所有人恢复"未上传代码"状态), 冻结当前排行榜为上一大版本快照
     (`leaderboard_snapshots` 表, 标签见 `PREV_LEADERBOARD_VERSION`), 再清空 `single_submissions`
     (旧成绩已冻结进快照, 新版本排行榜从空开始; 注意快照必须先于清空执行)
-  - v3.0.0: 仅清空 2.x 时代的 `combat_codes` (多人对战提交全部重置为未提交), 不删除经典单人成绩/快照
+  - v3.0.0: 将 2.x 时代经典单人排行榜冻结为 `v2.x` 快照, 清空 `single_submissions`
+    开启全新 `v3.x` 榜, 同时清空 2.x 时代的 `combat_codes` (多人对战提交重置为未提交)
 - 迁移步骤集中在 db.ts 的 `VERSION_MIGRATIONS` 表 (按条目标记 clearCombatCodes / snapshotLabel /
   clearSingleSubmissions), 由 `applyVersionMigrations()` 按顺序执行。
 - 当前大版本标签: `LEADERBOARD_VERSION` (db.ts), 改版本号时同步改相关常量。

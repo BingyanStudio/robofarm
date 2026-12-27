@@ -296,7 +296,7 @@ function migrate(d: DatabaseSync): void {
  * - clearCombatCodes: 清空多人代码匹配池 (所有玩家恢复"未上传代码"状态)
  * - snapshotLabel: 冻结旧版本排行榜为快照 Tab (必须先于清空单人提交)
  * - clearSingleSubmissions: 清空单人提交 (旧成绩已冻结进快照, 新版本榜单从空开始)
- * v1/v2 执行全部步骤; v3 仅清空 2.x 时代的多人对战提交。
+ * v1/v2 执行全部步骤; v3 冻结 v2.x 排行榜并清空单人提交/多人对战提交, 开启全新 v3.x 榜。
  */
 interface VersionMigration {
   version: string;
@@ -318,7 +318,12 @@ const VERSION_MIGRATIONS: VersionMigration[] = [
     snapshotLabel: PREV_LEADERBOARD_VERSION,
     clearSingleSubmissions: true,
   },
-  { version: 'v3.0.0', clearCombatCodes: true },
+  {
+    version: 'v3.0.0',
+    clearCombatCodes: true,
+    snapshotLabel: 'v2.x',
+    clearSingleSubmissions: true,
+  },
 ];
 
 function applyVersionMigrations(d: DatabaseSync): void {
