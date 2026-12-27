@@ -383,11 +383,19 @@ function cropTypeDocEntry(): DocEntry {
     name: 'CropType',
     def: 'enum CropType',
     desc: '作物类型枚举, 作为 `Plant` 的参数与 `CropInfo.type` 的值。完整属性见作物文档。',
-    params: Object.values(CROPS).map(
-      (c) =>
-        `\`${c.type}\`: ${c.name} — 成本 ${c.plantCost}, 收获 ${c.value}, ` +
-        `${c.growCyclesBase} 回合成熟, ${c.thirstCountBase === 0 ? '无需浇水' : `总缺水 ${c.thirstCountBase} 次`}`,
-    ),
+    params: Object.values(CROPS).map((c) => {
+      const stages = c.harvestStages();
+      const mult =
+        stages.length > 1 || c.repeatHarvest
+          ? `可收获 ${c.repeatHarvest ? '无限' : stages.length} 次 (${stages
+              .map((st, i) => `第${i + 1}次 ${st.cycles} 回合/收益 ${st.value}`)
+              .join('，')})`
+          : `收获 ${c.value}，${c.growCyclesBase} 回合成熟`;
+      return (
+        `\`${c.type}\`: ${c.name} — 成本 ${c.plantCost}, ${mult}, ` +
+        `${c.thirstCountBase === 0 ? '无需浇水' : `总缺水 ${c.thirstCountBase} 次`}`
+      );
+    }),
   };
 }
 
@@ -434,11 +442,13 @@ export const DOC_TYPES: DocEntry[] = [
     id: 'doc-CropInfo',
     name: 'CropInfo',
     def: 'interface CropInfo',
-    desc: '作物信息: `state` 为生长/缺水/成熟; `cyclesToGrown` 为剩余回合数 (成熟时为 0)。',
+    desc: '作物信息: `state` 为生长/缺水/成熟; `cyclesToGrown` 为剩余回合数 (成熟时为 0); 多阶段作物会给出已收获次数与剩余次数。',
     params: [
       '`type`: `CropType` — 作物类型, 见 [CropType](#doc-CropType)',
       "`state`: `'growing' | 'thirsty' | 'grown'` — 作物状态, 见 [CropState](#doc-CropState)",
       '`cyclesToGrown`: `number` — 剩余成熟回合数 (grown 为 0)',
+      '`harvestsDone`: `number` — 已完成的收获次数 (0 = 尚未收获)',
+      '`harvestsRemaining`: `number | null` — 剩余可收获次数 (包含当前阶段); null 表示无限收获',
     ],
   },
   {
@@ -492,6 +502,8 @@ function tileTone(type: TileType): DocFactTone {
 }
 
 function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
+  const stages = cfg.harvestStages();
+  const multiStage = stages.length > 1 || cfg.repeatHarvest;
   const facts: DocFact[] = [
     {
       key: 'cost',
@@ -501,35 +513,58 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
       icon: 'coin',
       tone: 'gold',
     },
-    {
-      key: 'value',
-      group: 'economy',
-      label: '收获收益',
-      value: String(cfg.value),
-      icon: 'coin',
-      tone: 'green',
-    },
-    {
-      key: 'grow',
-      group: 'growth',
-      label: '成熟周期',
-      value: `${cfg.growCyclesBase} 回合`,
-      icon: 'clock',
-      tone: 'blue',
-    },
-    {
-      key: 'thirst',
-      group: 'growth',
-      label: '需水',
-      value: cfg.thirstCountBase === 0 ? '无需浇水' : `${cfg.thirstCountBase} 次`,
-      icon: 'drop',
-      tone: cfg.thirstCountBase === 0 ? 'muted' : 'blue',
-    },
   ];
+  if (multiStage) {
+    facts.push({
+      key: 'harvestCount',
+      group: 'economy',
+      label: '可收获次数',
+      value: cfg.repeatHarvest ? '无限' : `${stages.length} 次`,
+      icon: 'trophy',
+      tone: 'green',
+    });
+    stages.forEach((stage, i) => {
+      facts.push({
+        key: `harvest-${i}`,
+        group: 'harvests',
+        label: `第 ${i + 1} 次收获`,
+        value: `${stage.cycles} 回合 · 收益 ${stage.value}`,
+        icon: 'clock',
+        tone: 'blue',
+      });
+    });
+  } else {
+    facts.push(
+      {
+        key: 'value',
+        group: 'economy',
+        label: '收获收益',
+        value: String(cfg.value),
+        icon: 'coin',
+        tone: 'green',
+      },
+      {
+        key: 'grow',
+        group: 'growth',
+        label: '成熟周期',
+        value: `${cfg.growCyclesBase} 回合`,
+        icon: 'clock',
+        tone: 'blue',
+      },
+    );
+  }
+  facts.push({
+    key: 'thirst',
+    group: multiStage ? 'harvests' : 'growth',
+    label: '需水',
+    value: cfg.thirstCountBase === 0 ? '无需浇水' : `${cfg.thirstCountBase} 次`,
+    icon: 'drop',
+    tone: cfg.thirstCountBase === 0 ? 'muted' : 'blue',
+  });
   if (cfg.fertilityCost !== 0) {
     facts.push({
       key: 'fertility',
-      group: 'growth',
+      group: multiStage ? 'harvests' : 'growth',
       label: '肥力',
       value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
       icon: 'leaf',

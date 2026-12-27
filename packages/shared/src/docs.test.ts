@@ -60,5 +60,9 @@ describe('docs: 文档与操作注册表/配置一致', () => {
       expect(c.facts?.some((f) => f.key === 'tiles' && (f.chips?.length ?? 0) > 0)).toBe(true);
       expect(c.params?.some((p) => p.startsWith('可种在:'))).toBe(true);
     }
+    const grape = crops.find((c) => c.code === 'grape')!;
+    expect(grape.facts?.find((f) => f.key === 'harvestCount')?.value).toBe('2 次');
+    expect(grape.facts?.find((f) => f.key === 'harvest-0')?.value).toContain('15 回合');
+    expect(grape.facts?.find((f) => f.key === 'harvest-1')?.value).toContain('10 回合');
   });
 });

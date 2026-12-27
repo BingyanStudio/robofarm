@@ -410,6 +410,8 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
                   plantCost: cfg.plantCost,
                   value: cfg.value,
                   growCyclesBase: cfg.growCyclesBase,
+                  harvestStages: cfg.harvestStages(),
+                  repeatHarvest: cfg.repeatHarvest,
                   thirstCountBase: cfg.thirstCountBase,
                   fertilityCost: cfg.fertilityCost,
                   habitats: plantableTiles(cfg),
