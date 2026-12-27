@@ -15,6 +15,29 @@ import {
   MAX_TILE_FERTILITY,
 } from './config';
 
+export type DocFactTone =
+  'neutral' | 'muted' | 'green' | 'blue' | 'gold' | 'orange' | 'red' | 'purple';
+
+export interface DocFactChip {
+  label: string;
+  /** crop / tile 代码, 用于加载对应贴图 */
+  code?: string;
+  kind?: 'crop' | 'tile';
+  tone?: DocFactTone;
+}
+
+/** 作物/地块图鉴的结构化属性 (前端渲染为图标胶囊; 文本 params 由其生成) */
+export interface DocFact {
+  key: string;
+  label: string;
+  value?: string;
+  icon?: string;
+  tone?: DocFactTone;
+  chips?: DocFactChip[];
+  note?: string;
+  wide?: boolean;
+}
+
 export interface DocEntry {
   /** 条目锚点 id (供前端文档内跳转) */
   id: string;
@@ -33,6 +56,8 @@ export interface DocEntry {
   desc: string;
   /** 参数列表 (每项支持反引号) */
   params?: string[];
+  /** 结构化属性 (作物/地块图鉴使用; 前端渲染为图标胶囊) */
+  facts?: DocFact[];
   /** 返回值说明 */
   returns?: string;
   example?: string;
@@ -447,10 +472,149 @@ const CROP_SCENES: Record<string, string> = {
   cactus: 'crop-cactus',
 };
 
+function factParams(facts: DocFact[]): string[] {
+  return facts.map((fact) => {
+    if (fact.chips) {
+      const labels = fact.chips.map((c) => c.label).join(' / ');
+      return `${fact.label}: ${labels || '无'}`;
+    }
+    return `${fact.label}: ${fact.value ?? ''}`;
+  });
+}
+
+function tileTone(type: TileType): DocFactTone {
+  if (type === TileType.Soil) return 'green';
+  if (type === TileType.Water) return 'blue';
+  if (type === TileType.Sand) return 'gold';
+  return 'purple';
+}
+
+function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
+  const facts: DocFact[] = [
+    { key: 'cost', label: '成本', value: String(cfg.plantCost), icon: 'coin', tone: 'gold' },
+    { key: 'value', label: '收获收益', value: String(cfg.value), icon: 'coin', tone: 'green' },
+    {
+      key: 'grow',
+      label: '成熟周期',
+      value: `${cfg.growCyclesBase} 回合`,
+      icon: 'clock',
+      tone: 'blue',
+    },
+    {
+      key: 'thirst',
+      label: '需水',
+      value: cfg.thirstCountBase === 0 ? '无需浇水' : `${cfg.thirstCountBase} 次`,
+      icon: 'drop',
+      tone: cfg.thirstCountBase === 0 ? 'muted' : 'blue',
+    },
+  ];
+  if (cfg.fertilityCost !== 0) {
+    facts.push({
+      key: 'fertility',
+      label: '肥力',
+      value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
+      icon: 'leaf',
+      tone: cfg.fertilityCost < 0 ? 'green' : 'orange',
+    });
+  }
+  facts.push({
+    key: 'tiles',
+    label: '可种在',
+    chips: plantableTiles(cfg).map((tt) => ({
+      label: TILES[tt].name,
+      code: tt,
+      kind: 'tile' as const,
+      tone: tileTone(tt),
+    })),
+  });
+  return facts;
+}
+
+function tileFacts(
+  cfg: (typeof TILES)[keyof typeof TILES],
+  crops: (typeof CROPS)[keyof typeof CROPS][],
+): DocFact[] {
+  const facts: DocFact[] = [
+    {
+      key: 'growth',
+      label: '生长周期倍率',
+      value: `×${cfg.growthFactor}`,
+      icon: 'sprout',
+      tone: cfg.growthFactor > 1 ? 'orange' : 'neutral',
+    },
+    {
+      key: 'thirstFactor',
+      label: '浇水次数倍率',
+      value: `×${cfg.thirstFactor}`,
+      icon: 'drop',
+      tone: cfg.thirstFactor > 1 ? 'orange' : 'neutral',
+    },
+    {
+      key: 'water',
+      label: '可取水',
+      value: cfg.canCollectWater ? '可以' : '不可以',
+      icon: 'drop',
+      tone: cfg.canCollectWater ? 'blue' : 'muted',
+    },
+  ];
+  if (cfg.type === TileType.Soil) {
+    facts.push(
+      {
+        key: 'fertility',
+        label: '肥力',
+        value: `${INITIAL_TILE_FERTILITY} / ${MAX_TILE_FERTILITY}`,
+        icon: 'leaf',
+        tone: 'green',
+      },
+      {
+        key: 'transform',
+        label: '转化',
+        value: '肥力 < 0 → 沙地；肥力 > 上限 → 盐碱地',
+        icon: 'layers',
+        tone: 'orange',
+        wide: true,
+      },
+    );
+  }
+  if (cfg.type === TileType.Sand) {
+    facts.push({
+      key: 'source',
+      label: '来源',
+      value: '土地肥力过低时沙漠化形成',
+      icon: 'arrow',
+      tone: 'gold',
+      wide: true,
+    });
+  }
+  if (cfg.type === TileType.Salt) {
+    facts.push({
+      key: 'source',
+      label: '来源',
+      value: '土地肥力过高时盐碱化形成',
+      icon: 'arrow',
+      tone: 'purple',
+      wide: true,
+    });
+  }
+  const plantable = crops.filter((c) => plantableTiles(c).includes(cfg.type));
+  facts.push({
+    key: 'crops',
+    label: '可种作物',
+    chips: plantable.map((c) => ({
+      label: c.name,
+      code: c.type,
+      kind: 'crop' as const,
+      tone: 'green' as const,
+    })),
+  });
+  return facts;
+}
+
 /** 作物图鉴条目 (数据来自注册表, 供前端手册与 MCP 共用) */
 export function cropDocEntries(): DocEntry[] {
   return Object.values(CROPS).map((cfg) => {
     const sceneId = CROP_SCENES[cfg.type];
+    const facts = cropFacts(cfg);
     return {
       id: `crop-${cfg.type}`,
       name: cfg.name,
@@ -459,19 +623,8 @@ export function cropDocEntries(): DocEntry[] {
       ...(sceneId ? { sceneId } : {}),
       def: cfg.type,
       desc: cfg.description,
-      params: [
-        `成本: ${cfg.plantCost}`,
-        `收获: ${cfg.value}`,
-        `成熟: ${cfg.growCyclesBase} 回合`,
-        cfg.thirstCountBase === 0 ? '需水: 无需浇水' : `需水: ${cfg.thirstCountBase} 次`,
-        `可种在: ${cfg.canPlantDesc}`,
-        // 肥力消耗: 0 不显示; 负数 = 恢复肥力
-        cfg.fertilityCost === 0
-          ? null
-          : cfg.fertilityCost < 0
-            ? `肥力: 恢复 ${-cfg.fertilityCost}`
-            : `肥力: 消耗 ${cfg.fertilityCost}`,
-      ].filter((p): p is string => p !== null),
+      facts,
+      params: factParams(facts),
     };
   });
 }
@@ -480,21 +633,7 @@ export function cropDocEntries(): DocEntry[] {
 export function tileDocEntries(): DocEntry[] {
   const crops = Object.values(CROPS);
   return Object.values(TILES).map((cfg) => {
-    const plantable = crops.filter((c) => plantableTiles(c).includes(cfg.type)).map((c) => c.name);
-    const params = [
-      `生长周期倍率: ×${cfg.growthFactor}`,
-      `浇水次数倍率: ×${cfg.thirstFactor}`,
-      cfg.canCollectWater ? '可取水: 可以' : '可取水: 不可以',
-      `可种作物: ${plantable.length > 0 ? plantable.join(' / ') : '无'}`,
-    ];
-    if (cfg.type === TileType.Soil) {
-      params.push(
-        `肥力: 初始 ${INITIAL_TILE_FERTILITY} / 上限 ${MAX_TILE_FERTILITY}`,
-        '转化: 肥力 < 0 → 沙地；肥力 > 上限 → 盐碱地',
-      );
-    }
-    if (cfg.type === TileType.Sand) params.push('来源: 土地肥力过低时沙漠化形成');
-    if (cfg.type === TileType.Salt) params.push('来源: 土地肥力过高时盐碱化形成');
+    const facts = tileFacts(cfg, crops);
     return {
       id: `tile-${cfg.type}`,
       name: cfg.name,
@@ -502,7 +641,8 @@ export function tileDocEntries(): DocEntry[] {
       summary: cfg.description,
       def: cfg.type,
       desc: cfg.description,
-      params,
+      facts,
+      params: factParams(facts),
     };
   });
 }

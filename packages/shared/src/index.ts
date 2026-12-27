@@ -194,4 +194,12 @@ export { DOC_SCENES, docSceneById, docSceneCodeFor, simulateDocScene } from './d
 export type { DocScene, DocSceneSnippet, SimulatedDocScene } from './doc-scenes';
 export { API_DOC_GROUPS, API_DOC_CONVENTIONS, apiDocsMarkdown, llmTxt } from './api-docs';
 export type { ApiDocGroup, ApiDocEndpoint, ApiDocResponse } from './api-docs';
-export type { DocEntry, DocSection, DocParagraphSection, DocSectionId } from './docs';
+export type {
+  DocEntry,
+  DocSection,
+  DocParagraphSection,
+  DocSectionId,
+  DocFact,
+  DocFactChip,
+  DocFactTone,
+} from './docs';

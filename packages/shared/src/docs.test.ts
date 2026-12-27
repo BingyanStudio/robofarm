@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { DOC_OPERATIONS, DOC_TYPES, DOC_RULES, tileDocEntries } from './docs';
+import { DOC_OPERATIONS, DOC_TYPES, DOC_RULES, cropDocEntries, tileDocEntries } from './docs';
 import { OP_CLASSES, OPS, opApiName } from './ops';
 import { CHANGE_TILE_COST, NEW_DRONE_COST } from './config';
 
@@ -47,6 +47,18 @@ describe('docs: 文档与操作注册表/配置一致', () => {
     for (const t of tiles) {
       expect(t.desc.length).toBeGreaterThan(0);
       expect(t.params?.some((p) => p.startsWith('可种作物:'))).toBe(true);
+      expect(t.facts?.length).toBeGreaterThanOrEqual(4);
+      expect(t.facts?.some((f) => f.key === 'crops' && f.chips)).toBe(true);
+    }
+  });
+  it('所有作物都有结构化属性与胶囊数据', () => {
+    const crops = cropDocEntries();
+    expect(crops.length).toBeGreaterThan(0);
+    for (const c of crops) {
+      expect(c.facts?.length).toBeGreaterThanOrEqual(5);
+      expect(c.facts?.some((f) => f.key === 'cost' && f.icon === 'coin')).toBe(true);
+      expect(c.facts?.some((f) => f.key === 'tiles' && (f.chips?.length ?? 0) > 0)).toBe(true);
+      expect(c.params?.some((p) => p.startsWith('可种在:'))).toBe(true);
     }
   });
 });

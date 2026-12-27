@@ -32,6 +32,7 @@ import {
 } from '../docs/doc-format';
 import { mcpGuide } from '../docs/mcp-guide';
 import { mountScenePlayer } from '../docs/scene-player';
+import { renderDocFacts } from '../docs/doc-facts';
 import { takePendingManualBack } from '../core/nav-origin';
 import { loadSprites } from '../core/sprites';
 import { methodColor } from '../core/theme';
@@ -360,7 +361,14 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
       ]),
     );
 
-    if (entry.params && entry.params.length > 0) {
+    if ((page.groupId === 'crops' || page.groupId === 'tiles') && entry.facts?.length) {
+      nodes.push(
+        el('section', { class: 'manual-block' }, [
+          el('h2', { class: 'manual-h2', text: '属性' }),
+          renderDocFacts(entry.facts),
+        ]),
+      );
+    } else if (entry.params && entry.params.length > 0) {
       nodes.push(
         el('section', { class: 'manual-block' }, [
           el('h2', { class: 'manual-h2', text: '参数' }),

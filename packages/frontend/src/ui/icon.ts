@@ -28,6 +28,15 @@ const ICONS: Record<string, string> = {
   check: '<path d="M3.5 8l3 3 4-6"/>',
   // X mark (error / fail).
   x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  // Sprout (growth).
+  sprout:
+    '<path d="M8 14V7M8 8C8 5 6.2 3.8 3.5 4c.1 2.8 1.8 4 4.5 4zM8 10c0-2.6 1.7-3.9 4.5-3.8-.1 2.6-1.8 3.8-4.5 3.8z"/>',
+  // Leaf (fertility).
+  leaf: '<path d="M3 12c4.8.2 8.2-2.6 10-8-4.8-.3-8.2 2.4-10 8zM3 12l6-5"/>',
+  // Layers / tile conversion.
+  layers: '<path d="M8 2 2.5 5 8 8l5.5-3z"/><path d="M2.5 8 8 11l5.5-3M2.5 11 8 14l5.5-3"/>',
+  // Arrow / source.
+  arrow: '<path d="M2.5 8h10M9 4.5 12.5 8 9 11.5"/>',
 };
 
 /** Build a themed inline-SVG icon element. */
