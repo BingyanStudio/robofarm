@@ -135,11 +135,20 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     }) as HTMLButtonElement;
     const list = el('div', { class: 'manual-nav-items' });
     for (const p of g.pages) {
-      const isOp = g.id === 'operations' && !!p.entry?.label;
-      const children: (Node | string)[] = isOp
+      let cnLabel: string | null = null;
+      let codeId: string | null = null;
+      if (g.id === 'operations' && p.entry) {
+        cnLabel = p.entry.label ?? p.entry.name;
+        codeId = p.entry.name;
+      } else if ((g.id === 'crops' || g.id === 'tiles') && p.entry?.code) {
+        cnLabel = p.entry.name;
+        codeId = p.entry.code;
+      }
+      const isCoded = cnLabel !== null && codeId !== null;
+      const children: (Node | string)[] = isCoded
         ? [
-            el('span', { class: 'manual-nav-cn', text: p.entry!.label }),
-            el('code', { class: 'manual-nav-code', text: p.entry!.name }),
+            el('span', { class: 'manual-nav-cn', text: cnLabel! }),
+            el('code', { class: 'manual-nav-code', text: codeId! }),
           ]
         : [p.title];
       const a = el(
@@ -147,7 +156,7 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
         {
           class:
             'manual-nav-item' +
-            (isOp ? ' manual-nav-item--op' : '') +
+            (isCoded ? ' manual-nav-item--coded' : '') +
             (p.id === currentPage.id ? ' active' : ''),
           href: pageHref(p.id),
           'data-page-id': p.id,

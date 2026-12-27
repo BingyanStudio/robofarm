@@ -51,6 +51,7 @@ function entrySearchText(e: DocEntry): string {
   return [
     e.name,
     e.label ?? '',
+    e.code ?? '',
     e.summary ?? '',
     e.desc,
     e.def,

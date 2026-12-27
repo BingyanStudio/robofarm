@@ -158,7 +158,7 @@
   font-weight: 600;
 }
 
-.manual-nav-item--op {
+.manual-nav-item--coded {
   display: grid;
   grid-template-columns: 5.2em minmax(0, 1fr);
   align-items: baseline;

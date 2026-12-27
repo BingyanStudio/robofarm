@@ -23,6 +23,8 @@ export interface DocEntry {
   def: string;
   /** 中文显示名 (操作类导航等使用, 如 Move → 移动) */
   label?: string;
+  /** 代码名/地块代码 (导航使用, 如 CropType / TileType 的字符串值) */
+  code?: string;
   /** 一句话摘要 (快速索引/目录使用) */
   summary?: string;
   /** 关联的示例场景 id (doc-scenes.ts) */
@@ -434,6 +436,7 @@ export function cropDocEntries(): DocEntry[] {
     return {
       id: `crop-${cfg.type}`,
       name: cfg.name,
+      code: cfg.type,
       summary: cfg.description,
       ...(sceneId ? { sceneId } : {}),
       def: `代码名: \`${cfg.type}\``,
@@ -477,6 +480,7 @@ export function tileDocEntries(): DocEntry[] {
     return {
       id: `tile-${cfg.type}`,
       name: cfg.name,
+      code: cfg.type,
       summary: cfg.description,
       def: `地块代码: \`${cfg.type}\``,
       desc: cfg.description,
