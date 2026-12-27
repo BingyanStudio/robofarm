@@ -142,7 +142,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         responses: [
           {
             code: '200',
-            body: '{ "user": { "id": 1, "name": "alice", "avatar": null, "dev": false }, "single": { "challenges": [ { "id": "classic", "title": "经典农场", "kind": "classic", "current": { "seasonId": "all-time", "bestScore": 1200, "rank": 2, "medal": "silver", "submissions": 4, "updatedAt": 1720000000000 }, "history": [] } ] }, "combat": { "wins": 5, "losses": 3, "total": 8, "winRate": 0.625 } }',
+            body: '{ "user": { "id": 1, "name": "alice", "avatar": null, "dev": false }, "single": { "challenges": [ { "id": "classic", "title": "经典农场", "kind": "classic", "current": { "seasonId": "all-time", "bestScore": 1200, "rank": 2, "medal": "silver", "submissions": 4, "updatedAt": 1720000000000 }, "history": [] }, { "id": "weekly", "title": "限时挑战", "kind": "weekly", "current": null, "history": [] } ] }, "combat": { "wins": 5, "losses": 3, "total": 8, "winRate": 0.625 } }',
           },
           { code: '401', body: '{ "error": "unauthorized" }' },
         ],

@@ -1,12 +1,12 @@
 /* Profile page: user header, single challenge cards with medals, combat stats. */
 
 .profile-page {
-  max-width: 920px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: 28px 24px 56px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 
 .profile-loading {
@@ -98,9 +98,10 @@
 }
 
 .profile-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
 }
 
 .profile-card {
@@ -124,15 +125,6 @@
   margin: 0;
   font-size: 16px;
   color: var(--text-primary);
-}
-
-.profile-card-kind {
-  font-size: 11px;
-  color: var(--text-faint);
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-panel);
 }
 
 .profile-score-row {
@@ -408,6 +400,12 @@
 
 .medal-small .medal-label {
   display: none;
+}
+
+@media (max-width: 760px) {
+  .profile-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 640px) {

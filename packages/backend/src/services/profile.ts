@@ -46,6 +46,14 @@ export function getProfile(user: AuthUser): ProfileResponse {
     current,
     history: [],
   });
+  // 限时挑战 (每周挑战等) 的占位入口; 未来由对应赛期提供 current 与归档 history
+  challenges.set('weekly', {
+    id: 'weekly',
+    title: '限时挑战',
+    kind: 'weekly',
+    current: null,
+    history: [],
+  });
 
   for (const row of listSingleChallengeRecords(user.id)) {
     let entry = challenges.get(row.challenge_id);

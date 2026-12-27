@@ -67,13 +67,7 @@ function historyRow(entry: ProfileChallengeHistoryEntry): HTMLElement {
 function renderChallenge(entry: ProfileChallengeEntry): HTMLElement {
   const children: HTMLElement[] = [
     el('div', { class: 'profile-card-head' }, [
-      el('div', {}, [
-        el('h2', { class: 'profile-card-title', text: entry.title }),
-        el('span', {
-          class: 'profile-card-kind',
-          text: entry.kind === 'classic' ? '常驻挑战' : '挑战',
-        }),
-      ]),
+      el('h2', { class: 'profile-card-title', text: entry.title }),
     ]),
   ];
 
@@ -82,14 +76,7 @@ function renderChallenge(entry: ProfileChallengeEntry): HTMLElement {
   } else {
     children.push(
       el('div', { class: 'profile-empty' }, [
-        el('p', { text: '尚未提交成绩，快去挑战排行榜吧！' }),
-        ...compact(
-          entry.id === 'classic'
-            ? button('前往经典农场', () => (location.hash = '#/single/challenge'), {
-                class: 'btn btn-small btn-gold',
-              })
-            : null,
-        ),
+        el('p', { text: entry.id === 'classic' ? '尚未提交成绩' : '暂无成绩' }),
       ]),
     );
   }
@@ -110,7 +97,7 @@ function renderSingle(profile: ProfileResponse): HTMLElement {
   return el('section', { class: 'profile-section' }, [
     el('div', { class: 'profile-section-head' }, [
       el('h1', { class: 'profile-section-title', text: '单人模式' }),
-      el('span', { class: 'profile-section-sub', text: '经典农场成绩与奖牌' }),
+      el('span', { class: 'profile-section-sub', text: '挑战成绩与奖牌' }),
     ]),
     el('div', { class: 'profile-cards' }, profile.single.challenges.map(renderChallenge)),
   ]);
@@ -154,9 +141,6 @@ function renderCombat(profile: ProfileResponse): HTMLElement {
         total === 0
           ? el('div', { class: 'profile-empty profile-empty-inline' }, [
               el('p', { text: '还没有多人对战记录。' }),
-              button('前往多人竞技', () => (location.hash = '#/match'), {
-                class: 'btn btn-small',
-              }),
             ])
           : null,
       ),

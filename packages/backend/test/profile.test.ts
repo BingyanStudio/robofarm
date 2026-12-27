@@ -144,7 +144,7 @@ describe('profile service', () => {
     const weekly = p.single.challenges.find((c) => c.id === 'weekly');
     expect(weekly).toMatchObject({
       id: 'weekly',
-      title: '每周挑战',
+      title: '限时挑战',
       kind: 'weekly',
       current: null,
       history: [
