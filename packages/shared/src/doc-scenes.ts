@@ -288,7 +288,7 @@ export const DOC_SCENES: DocScene[] = [
     id: 'water-cycle',
     title: 'CollectWater → Water: 取水与浇水',
     caption: '水池位于小麦左侧 (0,1)，小麦在中心 (1,1)。先取水，再移动到小麦上浇水。',
-    docIds: ['doc-CollectWater', 'doc-Water'],
+    docIds: ['doc-CollectWater', 'doc-Water', 'rule:灌溉'],
     code: `function run(droneId: number) {
   const self = getSelf();
   if (self.water === 0) {
@@ -469,7 +469,7 @@ export const DOC_SCENES: DocScene[] = [
     id: 'harvest-row',
     title: 'HarvestRow: 充能、就位并收割整行',
     caption: '先在 (0,0) 充能，再移动到中心 (1,1)，最后消耗 4 能量收割行内 3 格成熟作物。',
-    docIds: ['doc-HarvestRow'],
+    docIds: ['doc-HarvestRow', 'rule:能量'],
     code: `function run(droneId: number) {
   const self = getSelf();
   if (self.energy < 4) {
@@ -860,6 +860,30 @@ export const DOC_SCENES: DocScene[] = [
     scripts: {
       1: { 0: [{ type: 'move', to: [1, 1] }] },
       2: { 0: [{ type: 'harvest' }] },
+    },
+  },
+  {
+    id: 'fertility-cycle',
+    title: '肥力: 西瓜耗尽土地，紫云英使土地盐碱化',
+    caption:
+      '左侧西瓜所在的土地初始肥力 5，收获后肥力 -1 变为沙地；右侧紫云英所在的土地初始肥力 7，收获后 +4 超过上限变为盐碱地。',
+    docIds: ['rule:肥力'],
+    maxTurns: 1,
+    world: {
+      mode: 'single',
+      map: ['...', '...', '...'],
+      drones: [
+        { player: 0, pos: [0, 1] },
+        { player: 0, pos: [2, 1] },
+      ],
+      crops: [
+        { pos: [0, 1], type: CropType.Melon, state: CropState.Grown },
+        { pos: [2, 1], type: CropType.MilkVetch, state: CropState.Grown },
+      ],
+      fertility: { '0,1': 5, '2,1': 7 },
+    },
+    scripts: {
+      1: { 0: [{ type: 'harvest' }, { type: 'harvest' }] },
     },
   },
 ];

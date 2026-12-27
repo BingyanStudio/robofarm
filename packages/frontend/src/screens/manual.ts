@@ -11,6 +11,7 @@ import {
   TILES,
   TileType,
   type ApiDocEndpoint,
+  type DocParagraphSection,
 } from '@robofarm/shared';
 import {
   MANUAL_NAV_GROUPS,
@@ -197,6 +198,18 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     applyNavFilter();
   }
 
+  function ruleSectionContent(rs: DocParagraphSection, withTitle = true): HTMLElement[] {
+    const nodes: HTMLElement[] = [];
+    if (withTitle) nodes.push(el('h2', { class: 'manual-h2', text: rs.title }));
+    nodes.push(renderMarkdownParagraphs(rs.paragraphs));
+    if (rs.sceneId) {
+      const player = mountScenePlayer(rs.sceneId, undefined, { showCode: false });
+      pageCleanups.push(player.dispose);
+      nodes.push(player.el);
+    }
+    return nodes;
+  }
+
   function renderPage(page: ManualPage): void {
     cleanupPage();
     content.replaceChildren();
@@ -226,16 +239,13 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
           'div',
           { class: 'manual-rules' },
           page.rules.map((rs) =>
-            el('section', { class: 'manual-rule-section' }, [
-              el('h2', { class: 'manual-h2', text: rs.title }),
-              renderMarkdownParagraphs(rs.paragraphs),
-            ]),
+            el('section', { class: 'manual-rule-section' }, ruleSectionContent(rs)),
           ),
         ),
       );
     } else if (page.kind === 'rule' && page.rule) {
       content.append(
-        el('div', { class: 'manual-rule-page' }, [renderMarkdownParagraphs(page.rule.paragraphs)]),
+        el('div', { class: 'manual-rule-page' }, ruleSectionContent(page.rule, false)),
       );
     } else if (page.kind === 'api-conventions') content.append(...renderApiConventions());
     else if (page.kind === 'endpoint' && page.endpoint)

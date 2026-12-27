@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { DOC_SCENES, docSceneById, docSceneCodeFor, simulateDocScene } from './doc-scenes';
-import { DOC_OPERATIONS, cropDocEntries } from './docs';
+import { DOC_OPERATIONS, DOC_RULES, cropDocEntries } from './docs';
 
 describe('doc-scenes: 手册示例场景', () => {
   it('场景 id 唯一, 且与文档条目双向引用一致', () => {
@@ -11,6 +11,12 @@ describe('doc-scenes: 手册示例场景', () => {
     for (const scene of DOC_SCENES) {
       expect(scene.docIds.length).toBeGreaterThan(0);
       for (const id of scene.docIds) {
+        if (id.startsWith('rule:')) {
+          const rule = DOC_RULES.find((r) => r.title === id.slice(5));
+          expect(rule).toBeDefined();
+          expect(rule?.sceneId).toBe(scene.id);
+          continue;
+        }
         const entry = ops.get(id);
         expect(entry).toBeDefined();
         expect(entry?.sceneId).toBe(scene.id);
@@ -21,6 +27,12 @@ describe('doc-scenes: 手册示例场景', () => {
       const scene = docSceneById(entry.sceneId);
       expect(scene).not.toBeNull();
       expect(scene?.docIds).toContain(entry.id);
+    }
+    for (const rule of DOC_RULES) {
+      if (!rule.sceneId) continue;
+      const scene = docSceneById(rule.sceneId);
+      expect(scene).not.toBeNull();
+      expect(scene?.docIds).toContain(`rule:${rule.title}`);
     }
     expect(DOC_SCENES.length).toBeGreaterThanOrEqual(8);
   });
@@ -58,12 +70,11 @@ describe('doc-scenes: 手册示例场景', () => {
   it('操作场景有示例代码且高亮行号合法, 作物场景不展示代码框', () => {
     for (const scene of DOC_SCENES) {
       const snippet = docSceneCodeFor(scene, scene.docIds[0]);
-      if (scene.id.startsWith('crop-')) {
-        expect(snippet).toBeNull();
+      if (!snippet) {
+        // 作物演示与规则内嵌场景不展示右侧代码框
+        expect(scene.id.startsWith('crop-') || scene.id === 'fertility-cycle').toBe(true);
         continue;
       }
-      expect(snippet).not.toBeNull();
-      if (!snippet) continue;
       const lineCount = snippet.code.split('\n').length;
       expect(snippet.code.length).toBeGreaterThan(0);
       expect(snippet.highlightLines.length).toBeGreaterThan(0);
@@ -205,5 +216,15 @@ describe('doc-scenes: 手册示例场景', () => {
     const tile = cactusLast?.type === 'snapshot' ? cactusLast.state.map[1][1] : null;
     expect(tile?.type).toBe('soil');
     expect(tile?.fertility).toBe(2);
+  });
+  it('肥力规则场景: 西瓜收获后变沙地, 紫云英收获后变盐碱地', async () => {
+    const sim = await simulateDocScene(docSceneById('fertility-cycle')!);
+    const last = sim.turns
+      .flat()
+      .filter((e) => e.type === 'snapshot')
+      .pop();
+    const state = last?.type === 'snapshot' ? last.state : null;
+    expect(state?.map[1][0].type).toBe('sand');
+    expect(state?.map[1][2].type).toBe('salt');
   });
 });

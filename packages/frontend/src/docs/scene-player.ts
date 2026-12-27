@@ -28,7 +28,11 @@ export interface ScenePlayerHandle {
   dispose(): void;
 }
 
-export function mountScenePlayer(sceneId: string, docId?: string): ScenePlayerHandle {
+export function mountScenePlayer(
+  sceneId: string,
+  docId?: string,
+  opts: { showCode?: boolean } = {},
+): ScenePlayerHandle {
   const scene = docSceneById(sceneId);
   if (!scene) {
     const empty = el('div', { class: 'doc-scene doc-scene-missing', text: '示例场景加载失败' });
@@ -49,7 +53,7 @@ export function mountScenePlayer(sceneId: string, docId?: string): ScenePlayerHa
     class: 'btn btn-small doc-scene-toggle',
   });
   const head = el('div', { class: 'doc-scene-head' }, [title, playBtn]);
-  const snippet = docSceneCodeFor(scene, docId);
+  const snippet = opts.showCode === false ? null : docSceneCodeFor(scene, docId);
   let code: ReturnType<typeof mountSceneCode> | null = null;
   const sceneSide = el('div', { class: 'doc-scene-side' }, [canvasWrap, caption]);
   const bodyChildren: HTMLElement[] = [sceneSide];

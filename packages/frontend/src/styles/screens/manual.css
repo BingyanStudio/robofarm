@@ -442,6 +442,10 @@
   margin: 0 0 4px;
 }
 
+.manual-rule-section .doc-scene {
+  margin-top: 8px;
+}
+
 .manual-rule-p {
   margin: 8px 0;
   font-size: 14px;
