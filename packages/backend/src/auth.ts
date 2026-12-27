@@ -1,14 +1,18 @@
-// GitHub OAuth2 登录。
-// 未配置 GITHUB_CLIENT_ID 时进入开发模式: 自动创建并登录一个本地演示账号。
+// 登录认证: GitHub OAuth2 + HUSTAPP OIDC。
+// GitHub 与 HUSTAPP 均未配置时进入开发模式: 自动创建并登录一个本地演示账号。
 import { Router, Request, Response, NextFunction } from 'express';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   createSession,
   getUserBySession,
+  upsertHustappUser,
   upsertUserByLogin,
+  userDisplayName,
   setLoginToken,
   takeLoginToken,
 } from './db';
+import { githubConfigured, githubHealthStatus } from './github-health';
+import { getHustappMetadata, hustappConfigured, resolveHustappProfile } from './hustapp-oidc';
 
 const SESSION_COOKIE = 'robofarm_session';
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -59,6 +63,53 @@ function signedStateValid(stateStr: string): boolean {
   return stateValid(stateStr, stateStr.split(':')[0] ?? '');
 }
 
+interface HustappTransaction {
+  state: string;
+  nonce: string;
+  verifier: string;
+  exp: number;
+}
+
+const HUSTAPP_TX_COOKIE = 'robofarm_hustapp_tx';
+
+function hustappStateKey(): Buffer {
+  const secret = process.env.HUSTAPP_CLIENT_SECRET?.trim() || 'robofarm-oauth-state-dev';
+  return createHmac('sha256', 'robofarm-hustapp-oidc-state').update(secret).digest();
+}
+
+function makeHustappTransaction(): { tx: HustappTransaction; cookieValue: string } {
+  const tx: HustappTransaction = {
+    state: randomBytes(16).toString('hex'),
+    nonce: randomBytes(16).toString('hex'),
+    verifier: randomBytes(32).toString('base64url'),
+    exp: Date.now() + STATE_TTL_MS,
+  };
+  const payload = Buffer.from(JSON.stringify(tx), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', hustappStateKey()).update(payload).digest('base64url');
+  return { tx, cookieValue: `${payload}.${sig}` };
+}
+
+function parseHustappTransaction(
+  cookieValue: string | undefined,
+  queryState: string,
+): HustappTransaction | null {
+  if (!cookieValue || !queryState) return null;
+  const [payload, sig] = cookieValue.split('.');
+  if (!payload || !sig) return null;
+  const expected = createHmac('sha256', hustappStateKey()).update(payload).digest('base64url');
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const tx = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as HustappTransaction;
+    if (!tx.state || tx.state !== queryState) return null;
+    if (!tx.nonce || !tx.verifier || typeof tx.exp !== 'number' || tx.exp < Date.now()) return null;
+    return tx;
+  } catch {
+    return null;
+  }
+}
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -75,6 +126,18 @@ function githubAvatarUrl(githubId: number | null, login: string): string | null 
 
 const clientId = () => process.env.GITHUB_CLIENT_ID ?? '';
 const clientSecret = () => process.env.GITHUB_CLIENT_SECRET ?? '';
+
+/** 用户头像: 优先 Provider 保存的 URL, GitHub 用户按 github_id/登录名推导 */
+function rowAvatar(row: {
+  provider: string;
+  avatar_url: string | null;
+  github_id: number | null;
+  github_login: string;
+}): string | null {
+  if (row.avatar_url) return row.avatar_url;
+  if (row.provider === 'github') return githubAvatarUrl(row.github_id, row.github_login);
+  return null;
+}
 
 /** 请求来源协议: 优先 X-Forwarded-Proto (反向代理), 否则按连接 TLS 判断 (需 app 开启 trust proxy) */
 export function requestProto(req: Request): string {
@@ -113,13 +176,34 @@ function redirectUri(req: Request): string {
   return resolveCallbackUrl(backendOrigin(req));
 }
 
+/** HUSTAPP 回调地址: 优先 HUSTAPP_REDIRECT_URI, 否则按 BACKEND_ORIGIN / 请求推导 */
+function resolveHustappCallbackUrl(fallbackBase: string): string {
+  const explicit = process.env.HUSTAPP_REDIRECT_URI?.trim();
+  if (explicit) return explicit;
+  const origin = process.env.BACKEND_ORIGIN?.trim();
+  if (origin) return `${origin}/auth/hustapp/callback`;
+  const base = fallbackBase || 'http://127.0.0.1:3001';
+  return `${base}/auth/hustapp/callback`;
+}
+
+function hustappRedirectUri(req: Request): string {
+  return resolveHustappCallbackUrl(backendOrigin(req));
+}
+
+function redirectLoginError(req: Request, res: Response, code: string): void {
+  res.redirect(`${frontendOrigin(req)}/#/menu?login_error=${encodeURIComponent(code)}`);
+}
+
 /** MCP 登录第一步: 返回 GitHub 授权地址 (含 state); 开发模式直接返回 dev 标记 */
 export function mcpLoginStart(baseUrl: string): {
   authorizeUrl?: string;
   state?: string;
   dev: boolean;
+  error?: string;
 } {
   if (devMode()) return { dev: true };
+  if (!githubConfigured()) return { error: 'GitHub 登录未配置', dev: false };
+  if (!githubHealthStatus().available) return { error: 'GitHub 暂时不可用', dev: false };
   // 自包含签名 state (state:exp:sig): 回调直接校验签名, 不依赖进程内存,
   // 浏览器完成授权 (可能跨进程/重启) 后仍可通过 stateOk 校验
   const { cookieValue } = makeSignedState();
@@ -143,7 +227,7 @@ export function mcpLoginFinish(state: string): { token: string } | { error: stri
 }
 
 export function devMode(): boolean {
-  return !process.env.GITHUB_CLIENT_ID;
+  return !githubConfigured() && !hustappConfigured();
 }
 
 export function parseCookies(req: Request): Record<string, string> {
@@ -182,9 +266,9 @@ export function currentUser(req: Request): AuthUser | null {
   if (!row) return null;
   return {
     id: row.id,
-    name: row.github_login,
+    name: userDisplayName(row),
     dev: false,
-    avatar: githubAvatarUrl(row.github_id, row.github_login),
+    avatar: rowAvatar(row),
   };
 }
 
@@ -199,18 +283,51 @@ export function userFromToken(token: string | null): AuthUser | null {
   if (!row) return null;
   return {
     id: row.id,
-    name: row.github_login,
+    name: userDisplayName(row),
     dev: false,
-    avatar: githubAvatarUrl(row.github_id, row.github_login),
+    avatar: rowAvatar(row),
   };
 }
 
 export function createAuthRouter(): Router {
   const router = Router();
 
+  router.get('/providers', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const gh = githubHealthStatus();
+    const ghReady = githubConfigured();
+    res.json({
+      devMode: devMode(),
+      providers: {
+        github: {
+          configured: ghReady,
+          available: ghReady && gh.available,
+          checking: ghReady && gh.lastCheckedAt === null,
+          lastCheckedAt: gh.lastCheckedAt,
+          error: ghReady ? gh.lastError : null,
+        },
+        hustapp: {
+          configured: hustappConfigured(),
+          available: hustappConfigured(),
+          checking: false,
+          lastCheckedAt: null,
+          error: null,
+        },
+      },
+    });
+  });
+
   router.get('/github', (req, res) => {
     if (devMode()) {
       res.redirect('/#/menu');
+      return;
+    }
+    if (!githubConfigured()) {
+      redirectLoginError(req, res, 'github_unconfigured');
+      return;
+    }
+    if (!githubHealthStatus().available) {
+      redirectLoginError(req, res, 'github_unavailable');
       return;
     }
     const { state, cookieValue } = makeSignedState();
@@ -278,6 +395,82 @@ export function createAuthRouter(): Router {
       // 登录失败 (如 code 已过期/重复使用): 跳转前端, 由前端提示重试
       console.warn(`[auth] GitHub 登录失败: ${err instanceof Error ? err.message : String(err)}`);
       res.redirect(`${frontendOrigin(req)}/#/menu?login_error=${encodeURIComponent('exchange')}`);
+    }
+  });
+
+  router.get('/hustapp', async (req, res) => {
+    if (devMode()) {
+      res.redirect('/#/menu');
+      return;
+    }
+    if (!hustappConfigured()) {
+      redirectLoginError(req, res, 'hustapp_unconfigured');
+      return;
+    }
+    try {
+      const meta = await getHustappMetadata();
+      const { tx, cookieValue } = makeHustappTransaction();
+      const challenge = createHash('sha256').update(tx.verifier).digest('base64url');
+      res.setHeader('Set-Cookie', cookie(HUSTAPP_TX_COOKIE, cookieValue, STATE_TTL_MS / 1000));
+      const url = new URL(meta.authorization_endpoint);
+      url.searchParams.set('client_id', process.env.HUSTAPP_CLIENT_ID?.trim() ?? '');
+      url.searchParams.set('redirect_uri', hustappRedirectUri(req));
+      url.searchParams.set('response_type', 'code');
+      url.searchParams.set('scope', 'openid profile');
+      url.searchParams.set('state', tx.state);
+      url.searchParams.set('nonce', tx.nonce);
+      url.searchParams.set('code_challenge', challenge);
+      url.searchParams.set('code_challenge_method', 'S256');
+      res.redirect(url.toString());
+    } catch (err) {
+      console.warn(
+        `[auth] HUSTAPP 登录初始化失败: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      redirectLoginError(req, res, 'hustapp_unavailable');
+    }
+  });
+
+  router.get('/hustapp/callback', async (req, res) => {
+    if (typeof req.query.error === 'string') {
+      const reason = req.query.error;
+      const desc =
+        typeof req.query.error_description === 'string' ? req.query.error_description : '';
+      console.warn(`[auth] HUSTAPP OIDC 回调携带错误: ${reason} ${desc}`);
+      redirectLoginError(
+        req,
+        res,
+        reason === 'access_denied' ? 'hustapp_access_denied' : 'hustapp_error',
+      );
+      return;
+    }
+    const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const code = typeof req.query.code === 'string' ? req.query.code : '';
+    const tx = parseHustappTransaction(parseCookies(req)[HUSTAPP_TX_COOKIE], state);
+    if (!tx || !code) {
+      console.warn(
+        `[auth] HUSTAPP 回调校验失败 (code=${code ? '有' : '缺失'}, tx=${tx ? '有效' : '无效'})`,
+      );
+      redirectLoginError(req, res, 'hustapp_state');
+      return;
+    }
+    try {
+      const profile = await resolveHustappProfile(
+        code,
+        hustappRedirectUri(req),
+        tx.verifier,
+        tx.nonce,
+      );
+      const user = upsertHustappUser(profile.subject, profile.name, profile.avatarUrl);
+      const token = createSession(user.id);
+      res.setHeader('Set-Cookie', [
+        cookie(SESSION_COOKIE, token),
+        cookie(HUSTAPP_TX_COOKIE, '', 0),
+      ]);
+      setLoginToken(tx.state, token);
+      res.redirect(`${frontendOrigin(req)}/#/menu`);
+    } catch (err) {
+      console.warn(`[auth] HUSTAPP 登录失败: ${err instanceof Error ? err.message : String(err)}`);
+      redirectLoginError(req, res, 'hustapp_exchange');
     }
   });
 

@@ -12,6 +12,7 @@ import {
   getUserById,
   listCombatCodesExcluding,
   ensureCwd,
+  userDisplayName,
 } from '../db';
 import { randomBytes } from 'node:crypto';
 
@@ -61,8 +62,8 @@ export function startMatch(
   const room: Room = {
     id,
     players: [
-      { userId: challengerId, name: me.github_login, frame: 'normal' },
-      { userId: opponentId, name: opponent.github_login, frame: 'mirror' },
+      { userId: challengerId, name: userDisplayName(me), frame: 'normal' },
+      { userId: opponentId, name: userDisplayName(opponent), frame: 'mirror' },
     ],
     status: 'compiling',
     subscribers: new Set(),

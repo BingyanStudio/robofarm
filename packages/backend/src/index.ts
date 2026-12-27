@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createApp, attachWebSocket } from './app';
 import { workDir } from './db';
+import { githubConfigured, startGithubHealthMonitor } from './github-health';
+import { hustappConfigured } from './hustapp-oidc';
+import { devMode } from './auth';
 
 // 加载 .env (若存在): 简单键值解析, 支持 KEY=VALUE 与引号
 tryLoadDotEnv();
@@ -84,12 +87,17 @@ async function main(): Promise<void> {
   const host = process.env.HOST; // 绑定地址, 默认监听所有网卡
   const onListen = (): void => {
     console.log(`[robofarm-backend] listening on ${host ?? '0.0.0.0'}:${port}`);
-    if (!process.env.GITHUB_CLIENT_ID) {
+    if (devMode()) {
       console.log(
-        '[robofarm-backend] 未配置 GITHUB_CLIENT_ID, 已启用开发模式 (自动登录 local-dev)',
+        '[robofarm-backend] 未配置 GitHub / HUSTAPP 登录, 已启用开发模式 (自动登录 local-dev)',
+      );
+    } else {
+      console.log(
+        `[robofarm-backend] 登录方式: GitHub=${githubConfigured() ? '已配置' : '未配置'}, HUSTAPP=${hustappConfigured() ? '已配置' : '未配置'}`,
       );
     }
   };
+  startGithubHealthMonitor();
   const server = host
     ? createApp().listen(port, host, onListen)
     : createApp().listen(port, onListen);

@@ -6,9 +6,19 @@ import { dirname, join, resolve } from 'node:path';
 
 export interface UserRow {
   id: number;
+  /** 内部唯一登录名; GitHub 用户为 GitHub login, HUSTAPP 用户为 hustapp:<sub> */
   github_login: string;
   github_id: number | null;
+  provider: string;
+  hustapp_sub: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
   created_at: number;
+}
+
+/** 对外展示的用户名: 优先 Provider 提供的显示名, 否则回退内部登录名 */
+export function userDisplayName(row: Pick<UserRow, 'display_name' | 'github_login'>): string {
+  return row.display_name || row.github_login;
 }
 
 export interface SessionRow {
@@ -159,16 +169,20 @@ function migrate(d: DatabaseSync): void {
   } catch {
     // 列已存在
   }
-  // 老库迁移: users 增加 github_id 列 (GitHub 头像用, 已存在则忽略)
-  // 先用 PRAGMA 检查列是否存在, 避免 try/catch 吞掉其他错误
+  // 老库迁移: users 增加 GitHub/HUSTAPP 身份与资料列 (先检查列是否存在)
   const cols = d.prepare("PRAGMA table_info('users')").all() as unknown as { name: string }[];
-  if (!cols.some((c) => c.name === 'github_id')) {
-    console.log('[db][debug] users 表缺少 github_id 列, 执行 ALTER TABLE 添加');
-    d.exec('ALTER TABLE users ADD COLUMN github_id INTEGER');
-    console.log('[db][debug] github_id 列已添加');
-  } else {
-    console.log('[db][debug] users 表已有 github_id 列, 跳过迁移');
-  }
+  const addUserColumn = (name: string, sql: string): void => {
+    if (cols.some((c) => c.name === name)) return;
+    d.exec(`ALTER TABLE users ADD COLUMN ${sql}`);
+  };
+  addUserColumn('github_id', 'github_id INTEGER');
+  addUserColumn('provider', "provider TEXT NOT NULL DEFAULT 'github'");
+  addUserColumn('hustapp_sub', 'hustapp_sub TEXT');
+  addUserColumn('display_name', 'display_name TEXT');
+  addUserColumn('avatar_url', 'avatar_url TEXT');
+  d.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_hustapp_sub ON users(hustapp_sub) WHERE hustapp_sub IS NOT NULL',
+  );
   applyVersionMigrations(d);
 }
 
@@ -214,7 +228,7 @@ function applyVersionMigrations(d: DatabaseSync): void {
 export function takeLeaderboardSnapshot(d: DatabaseSync, version: string): void {
   const rows = d
     .prepare(
-      `SELECT u.github_login AS name, MAX(s.score) AS score
+      `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL
        GROUP BY s.user_id
@@ -237,9 +251,9 @@ export function userRank(login: string): { name: string; score: number; rank: nu
   const d = getDb();
   const row = d
     .prepare(
-      `SELECT u.github_login AS name, MAX(s.score) AS score
+      `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
-       WHERE u.github_login = ? AND s.score IS NOT NULL${NEW_VALIDATION_FILTER}
+       WHERE COALESCE(u.display_name, u.github_login) = ? AND s.score IS NOT NULL${NEW_VALIDATION_FILTER}
        GROUP BY s.user_id`,
     )
     .get(login) as unknown as { name: string; score: number } | undefined;
@@ -266,14 +280,57 @@ export function upsertUserByLogin(login: string, githubId: number | null = null)
     }
     return existing;
   }
+  const now = Date.now();
   const info = d
     .prepare('INSERT INTO users (github_login, github_id, created_at) VALUES (?, ?, ?)')
-    .run(login, githubId, Date.now());
+    .run(login, githubId, now);
   return {
     id: Number(info.lastInsertRowid),
     github_login: login,
     github_id: githubId,
-    created_at: Date.now(),
+    provider: 'github',
+    hustapp_sub: null,
+    display_name: null,
+    avatar_url: null,
+    created_at: now,
+  };
+}
+
+/** 按 HUSTAPP subject 创建/更新独立账号 (不与 GitHub 账号合并) */
+export function upsertHustappUser(
+  subject: string,
+  displayName: string,
+  avatarUrl: string | null,
+): UserRow {
+  const d = getDb();
+  const existing = d
+    .prepare('SELECT * FROM users WHERE hustapp_sub = ?')
+    .get(subject) as unknown as UserRow | undefined;
+  if (existing) {
+    d.prepare('UPDATE users SET display_name = ?, avatar_url = ?, provider = ? WHERE id = ?').run(
+      displayName,
+      avatarUrl,
+      'hustapp',
+      existing.id,
+    );
+    return { ...existing, display_name: displayName, avatar_url: avatarUrl, provider: 'hustapp' };
+  }
+  const now = Date.now();
+  const login = `hustapp:${subject}`;
+  const info = d
+    .prepare(
+      'INSERT INTO users (github_login, provider, hustapp_sub, display_name, avatar_url, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(login, 'hustapp', subject, displayName, avatarUrl, now);
+  return {
+    id: Number(info.lastInsertRowid),
+    github_login: login,
+    github_id: null,
+    provider: 'hustapp',
+    hustapp_sub: subject,
+    display_name: displayName,
+    avatar_url: avatarUrl,
+    created_at: now,
   };
 }
 
@@ -367,7 +424,7 @@ export function listSingleHistory(userId: number, limit = 50): SingleSubmissionR
 export function leaderboard(limit = 50): { user_id: number; name: string; score: number }[] {
   return getDb()
     .prepare(
-      `SELECT u.id AS user_id, u.github_login AS name, MAX(s.score) AS score
+      `SELECT u.id AS user_id, COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER}
        GROUP BY s.user_id
@@ -408,7 +465,7 @@ export function listCombatCodesExcluding(
 ): { id: number; name: string; wins: number; losses: number }[] {
   return getDb()
     .prepare(
-      `SELECT u.id, u.github_login AS name, c.wins, c.losses
+      `SELECT u.id, COALESCE(u.display_name, u.github_login) AS name, c.wins, c.losses
        FROM combat_codes c JOIN users u ON u.id = c.user_id
        WHERE c.user_id != ? ORDER BY (c.wins * 1.0 / MAX(c.wins + c.losses, 1)) DESC, c.wins DESC`,
     )
@@ -451,7 +508,7 @@ export function listMatchesForUser(
   return getDb()
     .prepare(
       `SELECT m.id,
-              CASE WHEN m.player1_id = ? THEN u2.github_login ELSE u1.github_login END AS opponent,
+              CASE WHEN m.player1_id = ? THEN COALESCE(u2.display_name, u2.github_login) ELSE COALESCE(u1.display_name, u1.github_login) END AS opponent,
               CASE WHEN m.player1_id = ? THEN m.player2_id ELSE m.player1_id END AS opponentId,
               CASE
                 WHEN m.winner_id = ? THEN 'win'
