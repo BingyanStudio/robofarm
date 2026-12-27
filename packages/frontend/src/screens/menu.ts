@@ -28,7 +28,7 @@ export function menuScreen(root: HTMLElement): () => void {
   const grid = el('div', { class: 'menu-grid' }, [
     button('观战', () => (location.hash = '#/spectate'), { class: 'btn' }),
     button('回放', () => (location.hash = '#/replay'), { class: 'btn' }),
-    button('API 文档', () => (location.hash = '#/api-docs'), { class: 'btn' }),
+    button('文档', () => (location.hash = '#/manual'), { class: 'btn' }),
     button('更新日志', () => showUpdateLog(), { class: 'btn' }),
   ]);
 

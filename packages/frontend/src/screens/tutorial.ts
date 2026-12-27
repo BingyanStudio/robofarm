@@ -7,7 +7,7 @@ import { createEditor } from '../ui/editor';
 import { el, button, modal, toast, setTopbarBack } from '../ui/ui';
 import { icon } from '../ui/icon';
 import { setTopActions } from '../ui/topbar-state';
-import { openApiDoc } from '../docs/api-manual';
+import { openApiDoc } from '../docs/quick-index';
 import {
   loadTutorialCode,
   loadTutorialProgress,
@@ -217,7 +217,7 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() 
 const OP_NAMES = new Set(DOC_OPERATIONS.map((e) => e.name));
 const FN_NAMES = new Set(DOC_FUNCTIONS.map((e) => e.name.split('(')[0]));
 
-/** 从“本关新 API”文本推导右侧手册锚点 (只链接能对应到文档条目的名称)。 */
+/** 从“本关新 API”文本推导文档锚点 (只链接能对应到文档条目的名称)。 */
 function tutorialApiRef(text: string): string | null {
   const op = /\bnew\s+([A-Z][A-Za-z]+)/.exec(text);
   if (op && OP_NAMES.has(op[1])) return `doc-${op[1]}`;
@@ -225,7 +225,7 @@ function tutorialApiRef(text: string): string | null {
   return fn && FN_NAMES.has(fn[1]) ? `doc-${fn[1]}` : null;
 }
 
-/** 把提示文本中的 API 名称渲染为可点击链接 (打开右侧手册并跳转)。 */
+/** 把提示文本中的 API 名称渲染为可点击链接 (操作/作物打开快速索引, 其它打开完整手册)。 */
 function hintContent(text: string): DocumentFragment {
   const frag = document.createDocumentFragment();
   const re = /(new\s+[A-Z][A-Za-z]+|getSelf|getGame|getMap|getTile|getCrop|getDrone)/g;

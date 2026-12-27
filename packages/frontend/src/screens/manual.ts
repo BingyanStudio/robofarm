@@ -1,0 +1,402 @@
+// 完整文档前端 (#/manual): 左侧目录 + 搜索, 右侧渲染游戏内 API / 后端 API / 接入文档,
+// 操作文档页内嵌可循环播放的小场景。
+// 同一路由下切换文档时通过句柄 update() 只刷新右侧内容, 侧边栏 DOM 与滚动位置保持不变。
+import { el, button, setTopbarBack } from '../ui/ui';
+import { icon } from '../ui/icon';
+import {
+  API_DOC_CONVENTIONS,
+  API_DOC_GROUPS,
+  CROPS,
+  DOC_OVERVIEW,
+  type ApiDocEndpoint,
+} from '@robofarm/shared';
+import {
+  MANUAL_NAV_GROUPS,
+  MANUAL_SECTIONS,
+  MANUAL_PAGES,
+  adjacentPages,
+  defaultManualPageId,
+  manualPageById,
+  pageHref,
+  type ManualPage,
+} from '../docs/manual-catalog';
+import { codeBlock, renderInline, renderList } from '../docs/doc-format';
+import { mcpGuide } from '../docs/mcp-guide';
+import { mountScenePlayer } from '../docs/scene-player';
+import { loadSprites } from '../core/sprites';
+import { methodColor } from '../core/theme';
+import gsap from 'gsap';
+
+export interface ManualScreenHandle {
+  update(params: URLSearchParams): boolean;
+  dispose(): void;
+}
+
+function resolvePage(params: URLSearchParams): ManualPage {
+  return (
+    manualPageById(params.get('doc')) ??
+    manualPageById(defaultManualPageId(params.get('section'))) ??
+    manualPageById('overview')!
+  );
+}
+
+export function manualScreen(root: HTMLElement, params: URLSearchParams): ManualScreenHandle {
+  root.replaceChildren();
+  setTopbarBack('#/menu', '返回菜单');
+
+  let currentPage = resolvePage(params);
+  let pageCleanups: (() => void)[] = [];
+
+  function cleanupPage(): void {
+    for (const fn of pageCleanups) {
+      try {
+        fn();
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+    pageCleanups = [];
+  }
+
+  const sidebar = el('aside', { class: 'manual-sidebar' });
+  const main = el('main', { class: 'manual-main' });
+  const content = el('article', { class: 'manual-content' });
+  const layout = el('div', { class: 'manual-page' }, [sidebar, main]);
+  root.append(layout);
+
+  // ---- Sidebar (built once; never rebuilt on internal navigation) ----
+  const searchInput = el('input', {
+    class: 'manual-search',
+    type: 'search',
+    placeholder: '搜索文档…',
+    'aria-label': '搜索文档',
+  }) as HTMLInputElement;
+
+  const sectionTabEls = new Map<string, HTMLAnchorElement>();
+  const sectionTabs = el('div', { class: 'manual-section-tabs' }, MANUAL_SECTIONS.map((s) => {
+    const a = el('a', {
+      class: 'manual-section-tab' + (currentPage.section === s.id ? ' active' : ''),
+      href: pageHref(s.entryPageId),
+      text: s.title,
+    }) as HTMLAnchorElement;
+    sectionTabEls.set(s.id, a);
+    return a;
+  }));
+
+  const navEl = el('nav', { class: 'manual-nav', 'aria-label': '文档目录' });
+  const pageEls = new Map<string, HTMLAnchorElement>();
+  const groupEls: { group: HTMLElement; pageIds: string[] }[] = [];
+  for (const g of MANUAL_NAV_GROUPS) {
+    const group = el('section', { class: 'manual-nav-group' });
+    group.append(el('h4', { class: 'manual-nav-title', text: g.title }));
+    const list = el('div', { class: 'manual-nav-items' });
+    for (const p of g.pages) {
+      const a = el('a', {
+        class: 'manual-nav-item' + (p.id === currentPage.id ? ' active' : ''),
+        href: pageHref(p.id),
+        text: p.title,
+        'data-page-id': p.id,
+      }) as HTMLAnchorElement;
+      pageEls.set(p.id, a);
+      list.append(a);
+    }
+    group.append(list);
+    navEl.append(group);
+    groupEls.push({ group, pageIds: g.pages.map((p) => p.id) });
+  }
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    for (const { group, pageIds } of groupEls) {
+      let visibleCount = 0;
+      for (const id of pageIds) {
+        const p = MANUAL_PAGES.find((x) => x.id === id);
+        const show = !q || (p?.searchText.includes(q) ?? false);
+        const a = pageEls.get(id);
+        if (a) a.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
+      }
+      group.style.display = visibleCount > 0 ? '' : 'none';
+    }
+  });
+
+  sidebar.append(
+    el('div', { class: 'manual-sidebar-head' }, [
+      el('div', {}, [
+        el('h2', { class: 'manual-brand', text: 'RoboFarm 手册' }),
+        el('p', { class: 'manual-brand-sub', text: '玩法、API 与服务器接口文档' }),
+      ]),
+    ]),
+    sectionTabs,
+    el('div', { class: 'manual-search-wrap' }, [searchInput]),
+    navEl
+  );
+
+  // ---- Main content (rebuilt per page) ----
+  const mobileToggle = button('目录', () => sidebar.classList.toggle('open'), {
+    class: 'btn btn-small manual-mobile-toggle',
+  });
+  main.append(el('div', { class: 'manual-main-top' }, [mobileToggle]), content);
+
+  function updateActiveNav(page: ManualPage): void {
+    for (const [id, a] of pageEls) a.classList.toggle('active', id === page.id);
+    for (const [sid, a] of sectionTabEls) a.classList.toggle('active', sid === page.section);
+  }
+
+  function renderPage(page: ManualPage): void {
+    cleanupPage();
+    content.replaceChildren();
+
+    const pageHeader = el('header', { class: 'manual-page-header' });
+    const sectionTitle = MANUAL_SECTIONS.find((s) => s.id === page.section)?.title ?? '';
+    pageHeader.append(
+      el('div', { class: 'manual-breadcrumb', text: `${sectionTitle} / ${page.groupTitle}` }),
+      el('div', { class: 'manual-title-row' }, [
+        el('h1', { class: 'manual-h1', text: page.title }),
+        page.kind === 'endpoint' && page.endpoint
+          ? el('span', {
+              class: 'api-method',
+              text: page.endpoint.method,
+              style: `background: ${methodColor(page.endpoint.method)}`,
+            })
+          : el('span'),
+      ]),
+      page.summary ? el('p', { class: 'manual-lead', text: page.summary }) : el('span')
+    );
+    content.append(pageHeader);
+
+    if (page.kind === 'overview') content.append(...renderOverview());
+    else if (page.kind === 'entry' && page.entry) content.append(...renderEntry(page, page.entry));
+    else if (page.kind === 'rule' && page.rule) {
+      content.append(
+        el('div', { class: 'rule-card-page manual-rule-page' },
+          page.rule.paragraphs.map((p) => el('p', { class: 'manual-rule-p' }, [renderInline(p)]))
+        )
+      );
+    } else if (page.kind === 'api-conventions') content.append(...renderApiConventions());
+    else if (page.kind === 'endpoint' && page.endpoint) content.append(...renderEndpoint(page, page.endpoint));
+    else if (page.kind === 'integration') content.append(...renderIntegration());
+
+    const { prev, next } = adjacentPages(page.id);
+    if (prev || next) {
+      content.append(
+        el('nav', { class: 'manual-pager', 'aria-label': '上一篇/下一篇' }, [
+          prev
+            ? el('a', { class: 'manual-pager-link prev', href: pageHref(prev.id) }, [
+                el('span', { class: 'manual-pager-dir', text: '← 上一篇' }),
+                el('span', { class: 'manual-pager-title', text: prev.title }),
+              ])
+            : el('span'),
+          next
+            ? el('a', { class: 'manual-pager-link next', href: pageHref(next.id) }, [
+                el('span', { class: 'manual-pager-dir', text: '下一篇 →' }),
+                el('span', { class: 'manual-pager-title', text: next.title }),
+              ])
+            : el('span'),
+        ])
+      );
+    }
+    updateActiveNav(page);
+    main.scrollTop = 0;
+    gsap.fromTo(content, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out' });
+  }
+
+  function renderEntry(page: ManualPage, entry: NonNullable<ManualPage['entry']>): HTMLElement[] {
+    const nodes: HTMLElement[] = [];
+    if (page.groupId === 'crops') {
+      const cfg = Object.values(CROPS).find((c) => c.name === entry.name);
+      const img = el('img', { class: 'manual-crop-icon', alt: '' });
+      if (cfg) {
+        void loadSprites().then((s) => {
+          const stages = s.crops[cfg.type];
+          if (stages && stages.length > 0) img.src = stages[stages.length - 1].src;
+        });
+      }
+      nodes.push(el('div', { class: 'manual-crop-head' }, [img, el('div', {}, [renderInline(entry.desc)])]));
+    } else {
+      nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(entry.desc)]));
+    }
+
+    nodes.push(
+      el('div', { class: 'manual-def' }, [
+        el('span', { class: 'manual-label', text: '签名' }),
+        el('code', { text: entry.def }),
+      ])
+    );
+
+    if (entry.params && entry.params.length > 0) {
+      nodes.push(el('section', { class: 'manual-block' }, [
+        el('h2', { class: 'manual-h2', text: '参数' }),
+        renderList(entry.params),
+      ]));
+    }
+    if (entry.returns) {
+      nodes.push(el('section', { class: 'manual-block' }, [
+        el('h2', { class: 'manual-h2', text: '返回值' }),
+        el('p', {}, [renderInline(entry.returns)]),
+      ]));
+    }
+    // 示例统一为一个区块: 有场景时以场景 (含右侧代码) 为示例, 不再重复展示 entry.example
+    if (entry.sceneId) {
+      const player = mountScenePlayer(entry.sceneId, entry.id);
+      pageCleanups.push(player.dispose);
+      nodes.push(
+        el('section', { class: 'manual-block' }, [
+          el('h2', { class: 'manual-h2', text: '示例' }),
+          player.el,
+        ])
+      );
+    } else if (entry.example) {
+      nodes.push(el('section', { class: 'manual-block' }, [
+        el('h2', { class: 'manual-h2', text: '示例' }),
+        codeBlock(entry.example, { copy: true }),
+      ]));
+    }
+    return nodes;
+  }
+
+  // Initial page render + scroll the active nav item into view once.
+  renderPage(currentPage);
+  requestAnimationFrame(() => {
+    const active = sidebar.querySelector<HTMLElement>('.manual-nav-item.active');
+    active?.scrollIntoView({ block: 'nearest' });
+  });
+
+  return {
+    update(nextParams: URLSearchParams): boolean {
+      const next = resolvePage(nextParams);
+      if (next.id === currentPage.id) return true;
+      currentPage = next;
+      renderPage(next);
+      return true;
+    },
+    dispose(): void {
+      cleanupPage();
+    },
+  };
+}
+
+function renderOverview(): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
+  for (const p of DOC_OVERVIEW.paragraphs) {
+    nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(p)]));
+  }
+  const cards = el('div', { class: 'manual-card-grid' });
+  const sections = [
+    { id: 'doc-Move', title: '无人机操作', desc: 'Move / Teleport / Plant / Harvest 等全部操作与示例场景' },
+    { id: 'doc-getSelf', title: 'API 函数', desc: 'getSelf / getTile / getCrop / getDrone 等读取接口' },
+    { id: 'crop-strawberry', title: '作物图鉴', desc: '成本、收益、生长周期、需水与可种地块' },
+    { id: 'api-conventions', title: '后端 API', desc: 'HTTP / WebSocket / MCP 接口与认证约定' },
+  ];
+  for (const s of sections) {
+    cards.append(
+      el('a', { class: 'manual-entry-card', href: pageHref(s.id) }, [
+        el('span', { class: 'manual-entry-card-title', text: s.title }),
+        el('span', { class: 'manual-entry-card-desc', text: s.desc }),
+      ])
+    );
+  }
+  nodes.push(cards);
+  return nodes;
+}
+
+function renderApiConventions(): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
+  nodes.push(
+    el('div', { class: 'manual-def' }, [
+      el('span', { class: 'manual-label', text: 'Base URL' }),
+      el('code', { text: location.origin }),
+    ])
+  );
+  nodes.push(el('section', { class: 'manual-block' }, [
+    el('h2', { class: 'manual-h2', text: '通用约定' }),
+    el('ul', { class: 'manual-bullet-list' }, API_DOC_CONVENTIONS.map((c) => el('li', { text: c }))),
+  ]));
+
+  const cards = el('div', { class: 'manual-card-grid' });
+  for (const g of API_DOC_GROUPS) {
+    const first = MANUAL_PAGES.find((p) => p.groupId === `api-${g.id}`);
+    if (!first) continue;
+    cards.append(
+      el('a', { class: 'manual-entry-card', href: pageHref(first.id) }, [
+        el('span', { class: 'manual-entry-card-title', text: g.title }),
+        el('span', { class: 'manual-entry-card-desc', text: g.description ?? `${g.endpoints.length} 个接口` }),
+      ])
+    );
+  }
+  nodes.push(el('section', { class: 'manual-block' }, [
+    el('h2', { class: 'manual-h2', text: '接口分组' }),
+    cards,
+  ]));
+  return nodes;
+}
+
+function methodBadge(method: string): HTMLElement {
+  return el('span', {
+    class: 'api-method',
+    text: method,
+    style: `background: ${methodColor(method)}`,
+  });
+}
+
+function renderEndpoint(page: ManualPage, e: ApiDocEndpoint): HTMLElement[] {
+  const nodes: HTMLElement[] = [];
+  if (page.endpointGroup?.description) {
+    nodes.push(el('p', { class: 'manual-paragraph', text: page.endpointGroup.description }));
+  }
+  nodes.push(
+    el('div', { class: 'manual-endpoint-head' }, [
+      el('div', { class: 'manual-endpoint-path' }, [
+        methodBadge(e.method),
+        el('code', { class: 'api-path', text: e.path }),
+      ]),
+      e.auth
+        ? el('span', { class: 'api-auth' }, [icon('lock', 12), document.createTextNode(' 需登录')])
+        : el('span', { class: 'api-auth api-auth-public', text: '公开接口' }),
+    ])
+  );
+  nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(e.description)]));
+
+  if (e.headers?.length) {
+    nodes.push(el('section', { class: 'manual-block' }, [
+      el('h2', { class: 'manual-h2', text: 'Headers' }),
+      renderList(e.headers),
+    ]));
+  }
+  if (e.request) {
+    nodes.push(el('section', { class: 'manual-block' }, [
+      el('h2', { class: 'manual-h2', text: 'Request Schema' }),
+      codeBlock(e.request, { copy: true }),
+    ]));
+  }
+  nodes.push(el('section', { class: 'manual-block' }, [
+    el('h2', { class: 'manual-h2', text: 'Responses' }),
+    el('div', { class: 'manual-responses' }, e.responses.map((r) =>
+      el('div', { class: 'manual-response' }, [
+        el('div', { class: 'manual-response-head' }, [
+          el('code', { class: 'manual-response-code', text: r.code }),
+          r.note ? el('span', { class: 'hint', text: r.note }) : el('span'),
+        ]),
+        codeBlock(r.body),
+      ])
+    )),
+  ]));
+  return nodes;
+}
+
+function renderIntegration(): HTMLElement[] {
+  return [
+    el('p', { class: 'manual-paragraph', text: 'RoboFarm 提供 llms.txt 与 MCP 两种方式，让 AI / Agent 读取完整文档、查询地图并直接提交代码。' }),
+    mcpGuide(),
+    el('div', { class: 'manual-card-grid' }, [
+      el('a', { class: 'manual-entry-card', href: '/llms.txt', target: '_blank', rel: 'noopener noreferrer' }, [
+        el('span', { class: 'manual-entry-card-title', text: '/llms.txt' }),
+        el('span', { class: 'manual-entry-card-desc', text: '全部游戏文档与后端 API 文档的 Markdown 汇总' }),
+      ]),
+      el('a', { class: 'manual-entry-card', href: '/api-docs', target: '_blank', rel: 'noopener noreferrer' }, [
+        el('span', { class: 'manual-entry-card-title', text: '/api-docs' }),
+        el('span', { class: 'manual-entry-card-desc', text: '后端 HTTP / WebSocket API 的纯 Markdown 文档' }),
+      ]),
+    ]),
+  ];
+}

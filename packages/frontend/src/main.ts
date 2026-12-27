@@ -10,7 +10,7 @@ import { el, topBar, toast, setTopbarBack } from './ui/ui';
 import { userCard } from './ui/user-card';
 import { topActionsEl, setTopActions } from './ui/topbar-state';
 import { menuScreen } from './screens/menu';
-import { mountApiManual } from './docs/api-manual';
+import { mountQuickIndex } from './docs/quick-index';
 import { checkVersionOnLoad } from './docs/version';
 
 const app = document.getElementById('app')!;
@@ -24,8 +24,8 @@ app.append(bar);
 const content = el('div', { class: 'content' });
 app.append(content);
 
-// Global right-hand API manual sidebar (available on all screens, collapsed by default)
-const openManual = mountApiManual();
+// Global right-hand quick index sidebar (operations & crops overview; collapsed by default)
+const openQuickIndex = mountQuickIndex();
 
 // Runtime config: esbuild.wasm may be deployed elsewhere (ESBUILD_WASM_URL from backend .env).
 // When set, browser compilation loads from that URL; otherwise keep same-origin /esbuild.wasm.
@@ -43,9 +43,16 @@ void (async () => {
 
 /** Lazy screen loaders — keyed by route name. `menu` is eager (landing screen).
  *  Loader 先异步加载模块并返回 mount 函数; 路由在确认没有切换后才调用 mount,
- *  避免慢 chunk 返回时覆盖已切换的新页面。screen 可返回 cleanup, 离开路由前调用。 */
+ *  避免慢 chunk 返回时覆盖已切换的新页面。
+ *  screen 可返回 cleanup 函数, 或 { update, dispose } 句柄:
+ *  同一路由仅 query 变化时优先调用 update (不销毁/重建页面), dispose 在离开路由时调用。 */
 type ScreenCleanup = () => void;
-type ScreenMount = (root: HTMLElement) => void | ScreenCleanup | Promise<void | ScreenCleanup>;
+export interface ScreenHandle {
+  update?: (params: URLSearchParams) => boolean;
+  dispose: () => void;
+}
+type ScreenResult = void | ScreenCleanup | ScreenHandle;
+type ScreenMount = (root: HTMLElement) => ScreenResult | Promise<ScreenResult>;
 type ScreenLoader = (params: URLSearchParams) => ScreenMount | Promise<ScreenMount>;
 const NAVIGATE: Record<string, ScreenLoader> = {
   menu: () => (root) => menuScreen(root),
@@ -70,7 +77,14 @@ const NAVIGATE: Record<string, ScreenLoader> = {
     return (root) => replayScreen(root, p);
   },
   spectate: async () => (await import('./screens/spectate')).spectateScreen,
-  'api-docs': async () => (await import('./screens/api-docs')).apiDocsScreen,
+  manual: async (p) => {
+    const { manualScreen } = await import('./screens/manual');
+    return (root) => manualScreen(root, p);
+  },
+  // 旧 #/api-docs 链接重定向到新手册的后端 API 分区
+  'api-docs': async () => () => {
+    location.replace('#/manual?doc=api-conventions');
+  },
 };
 
 /** GitHub OAuth 回调错误 → 用户可读提示 (后端跳转 /#/menu?login_error=<code>) */
@@ -83,6 +97,8 @@ const LOGIN_ERROR_MSG: Record<string, string> = {
 };
 
 let currentCleanup: ScreenCleanup | null = null;
+let currentHandle: ScreenHandle | null = null;
+let currentRouteKey: string | null = null;
 let routeSeq = 0;
 
 async function route(): Promise<void> {
@@ -90,13 +106,25 @@ async function route(): Promise<void> {
   const hash = location.hash.replace(/^#\/?/, '');
   const [path, queryStr] = hash.split('?');
   const params = new URLSearchParams(queryStr ?? '');
+  const rawKey = path === '' ? 'menu' : path;
+  const key = NAVIGATE[rawKey] ? rawKey : 'menu';
+  // 路由内部的 query 变化 (如手册切换章节): 交给当前 screen.update 就地更新,
+  // 不销毁/重建页面 (保留侧边栏 DOM、滚动位置、搜索框等状态)。
+  if (key === currentRouteKey && currentHandle?.update) {
+    let handled = false;
+    try {
+      handled = currentHandle.update(params);
+    } catch {
+      handled = false;
+    }
+    if (handled) return;
+  }
   const loginError = params.get('login_error');
   if (loginError) {
     toast(LOGIN_ERROR_MSG[loginError] ?? `GitHub 登录失败 (${loginError})`);
     // 清除错误标记, 避免刷新/返回时重复弹出
     history.replaceState(null, '', location.hash.replace(/[?&]login_error=[^&]*/, '') || '#/menu');
   }
-  const key = path === '' ? 'menu' : path;
   // Keep the persistent navigation shell mounted and animate its menu state.
   bar.classList.toggle('menu-route', key === 'menu');
   // Release previous screen resources (workers / timers / websocket) before swapping content.
@@ -108,7 +136,9 @@ async function route(): Promise<void> {
     }
     currentCleanup = null;
   }
-  const loader = NAVIGATE[key] ?? NAVIGATE.menu;
+  currentHandle = null;
+  currentRouteKey = null;
+  const loader = NAVIGATE[key];
   let mount: ScreenMount;
   try {
     mount = await loader(params);
@@ -127,18 +157,27 @@ async function route(): Promise<void> {
   // 移除上一屏幕遗留的弹窗 (例如在弹窗内点击跳转, route 不会自动关闭它)
   document.querySelectorAll('.modal-overlay').forEach((node) => node.remove());
   content.replaceChildren();
-  const cleanup = await mount(content);
+  const result = await mount(content);
   if (seq !== routeSeq) {
-    if (typeof cleanup === 'function') cleanup();
+    if (typeof result === 'function') result();
+    else if (result) result.dispose?.();
     return;
   }
-  currentCleanup = typeof cleanup === 'function' ? cleanup : null;
+  if (typeof result === 'function') {
+    currentCleanup = result;
+  } else if (result) {
+    currentHandle = result;
+    currentCleanup = result.dispose;
+  } else {
+    currentCleanup = null;
+  }
+  currentRouteKey = key;
 }
 
 window.addEventListener('hashchange', () => void route());
 void route();
 
-// Version check: auto-expand API manual on first visit, show update log on upgrade/unrecognized version.
+// Version check: auto-expand quick index on first visit, show update log on upgrade/unrecognized version.
 // MUST run after the initial route(): route() sweeps leftover .modal-overlay nodes, which would
 // otherwise delete the update-log modal the moment it is appended.
-checkVersionOnLoad(openManual);
+checkVersionOnLoad(openQuickIndex);
