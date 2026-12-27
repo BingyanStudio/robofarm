@@ -144,7 +144,9 @@
   `GameController` 确定性模拟; 前端 `docs/scene-player.ts` 用 Renderer/GameView
   循环播放 (离屏暂停、prefers-reduced-motion 默认暂停、可手动播放/暂停)。
 - 文档正文由 `docs/doc-format.ts` 用 `marked` 渲染完整 GFM Markdown (列表/标题/表格/引用/代码块/行内强调/链接), 内部 `#ref` 链接改写为 `#/manual?doc=ref`。
-- 场景右侧代码框 (`docs/scene-code.ts`): 只读 CodeMirror 6 + TypeScript 语言高亮,
+- 场景允许悬停查看地块/作物/无人机信息 (禁用缩放/拖拽, tooltip 位于画布容器右上角);
+  作物演示不展示右侧代码框 (DocScene 无 code 字段)。
+- 操作场景右侧代码框 (`docs/scene-code.ts`): 只读 CodeMirror 6 + TypeScript 语言高亮,
   支持局部选中复制、横向滚动与关键行 line decoration 高亮; 代码来自
   `docSceneCodeFor(scene, docId)` (共用场景可按 docId 覆盖高亮/代码)。
 - MCP 接入卡片在 `docs/mcp-guide.ts`, 展示在手册「接入与工具」页。

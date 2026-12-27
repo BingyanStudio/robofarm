@@ -61,9 +61,9 @@ export interface DocScene {
   title: string;
   /** 场景说明 (展示在画布下方) */
   caption: string;
-  /** 默认示例代码与高亮行号 */
-  code: string;
-  highlightLines: number[];
+  /** 默认示例代码与高亮行号 (缺省表示该场景不展示右侧代码框, 如作物演示) */
+  code?: string;
+  highlightLines?: number[];
   /** 同一场景被多个文档条目共用时, 可按文档条目覆盖代码/高亮 */
   docSnippets?: Record<string, Partial<DocSceneSnippet>>;
   /** 关联的文档条目 id (用于测试/反查) */
@@ -805,11 +805,6 @@ export const DOC_SCENES: DocScene[] = [
     title: '香菇: 成熟后自动扩散',
     caption: '成熟的香菇每回合按 上→右→下→左 顺序向邻格扩散 1 株，共扩散 4 回合。',
     docIds: ['crop-shiitake'],
-    code: `function run(droneId: number) {
-  // 成熟香菇会自动向四周扩散
-  return null;
-}`,
-    highlightLines: [3],
     maxTurns: 4,
     world: {
       mode: 'single',
@@ -823,11 +818,6 @@ export const DOC_SCENES: DocScene[] = [
     title: '紫云英: 加速邻格作物生长',
     caption: '紫云英生长时每回合加速 1 株邻格作物（不缺水且距成熟至少 2 周期）；小麦因此提前成熟。',
     docIds: ['crop-milk_vetch'],
-    code: `function run(droneId: number) {
-  // 紫云英会为相邻作物加速生长
-  return null;
-}`,
-    highlightLines: [3],
     maxTurns: 2,
     world: {
       mode: 'single',
@@ -844,11 +834,6 @@ export const DOC_SCENES: DocScene[] = [
     title: '水仙: 自动为邻格作物浇水',
     caption: '水仙生长时会按 上→右→下→左 检查周围，若邻格作物缺水则自动浇水一次。',
     docIds: ['crop-daffodil'],
-    code: `function run(droneId: number) {
-  // 水仙会自动给缺水的邻格作物浇水
-  return null;
-}`,
-    highlightLines: [3],
     maxTurns: 2,
     world: {
       mode: 'single',
@@ -862,22 +847,19 @@ export const DOC_SCENES: DocScene[] = [
   },
   {
     id: 'crop-cactus',
-    title: '仙人掌: 收获后改良土地',
-    caption: '仙人掌可以种在沙地或盐碱地上；收获后会把脚下地块变成土地（肥力 2）。',
+    title: '仙人掌: 移动到仙人掌上收割并改良土地',
+    caption: '第 1 回合移动到仙人掌上，第 2 回合收割；收获后脚下的沙地变为土地（肥力 2）。',
     docIds: ['crop-cactus'],
-    code: `function run(droneId: number) {
-  return new Harvest();
-}`,
-    highlightLines: [2],
-    maxTurns: 1,
+    maxTurns: 2,
     world: {
       mode: 'single',
       map: ['...', '.s.', '...'],
-      drones: [{ player: 0, pos: [1, 1] }],
+      drones: [{ player: 0, pos: [0, 0] }],
       crops: [{ pos: [1, 1], type: CropType.Cactus, state: CropState.Grown }],
     },
     scripts: {
-      1: { 0: [{ type: 'harvest' }] },
+      1: { 0: [{ type: 'move', to: [1, 1] }] },
+      2: { 0: [{ type: 'harvest' }] },
     },
   },
 ];
@@ -889,10 +871,12 @@ export function docSceneById(id: string | undefined): DocScene | null {
 }
 
 /** 某文档条目应展示的示例代码与高亮行 (default 或按 docId 覆盖) */
-export function docSceneCodeFor(scene: DocScene, docId?: string): DocSceneSnippet {
-  const override = docId ? scene.docSnippets?.[docId] : undefined;
+export function docSceneCodeFor(scene: DocScene, docId?: string): DocSceneSnippet | null {
+  const base = docId ? scene.docSnippets?.[docId] : undefined;
+  const code = base?.code ?? scene.code;
+  if (!code) return null;
   return {
-    code: override?.code ?? scene.code,
-    highlightLines: override?.highlightLines ?? scene.highlightLines,
+    code,
+    highlightLines: base?.highlightLines ?? scene.highlightLines ?? [],
   };
 }

@@ -50,23 +50,33 @@ export function mountScenePlayer(sceneId: string, docId?: string): ScenePlayerHa
   });
   const head = el('div', { class: 'doc-scene-head' }, [title, playBtn]);
   const snippet = docSceneCodeFor(scene, docId);
-  const copyBtn = button('复制', () => copyToClipboard(snippet.code, copyBtn), {
-    class: 'btn btn-small doc-scene-copy',
-    type: 'button',
-  });
-  const code = mountSceneCode(snippet.code, snippet.highlightLines);
-  const codePane = el('div', { class: 'doc-scene-code' }, [
-    el('div', { class: 'doc-scene-code-head' }, [
-      el('span', { class: 'doc-scene-code-title', text: '示例代码 · TypeScript' }),
-      copyBtn,
-    ]),
-    code.el,
-  ]);
+  let code: ReturnType<typeof mountSceneCode> | null = null;
   const sceneSide = el('div', { class: 'doc-scene-side' }, [canvasWrap, caption]);
-  const body = el('div', { class: 'doc-scene-body' }, [sceneSide, codePane]);
-  const root = el('figure', { class: 'doc-scene' }, [head, body]);
+  const bodyChildren: HTMLElement[] = [sceneSide];
+  if (snippet) {
+    const copyBtn = button('复制', () => copyToClipboard(snippet.code, copyBtn), {
+      class: 'btn btn-small doc-scene-copy',
+      type: 'button',
+    });
+    code = mountSceneCode(snippet.code, snippet.highlightLines);
+    bodyChildren.push(
+      el('div', { class: 'doc-scene-code' }, [
+        el('div', { class: 'doc-scene-code-head' }, [
+          el('span', { class: 'doc-scene-code-title', text: '示例代码 · TypeScript' }),
+          copyBtn,
+        ]),
+        code.el,
+      ]),
+    );
+  }
+  const body = el('div', { class: 'doc-scene-body' + (snippet ? '' : ' no-code') }, bodyChildren);
+  const root = el('figure', { class: 'doc-scene' + (snippet ? '' : ' doc-scene--no-code') }, [
+    head,
+    body,
+  ]);
 
-  const renderer = new Renderer(canvas, { interactive: false, fitFactor: 1 });
+  // 允许悬停查看地块/作物/无人机信息 (禁用缩放/Pan, 保持小窗口固定构图)
+  const renderer = new Renderer(canvas, { allowZoom: false, fitFactor: 1 });
   const view = new GameView({
     renderer,
     onStatus: () => undefined,
@@ -160,7 +170,7 @@ export function mountScenePlayer(sceneId: string, docId?: string): ScenePlayerHa
       disposed = true;
       wakeAll();
       io?.disconnect();
-      code.destroy();
+      code?.destroy();
       renderer.dispose();
     },
   };

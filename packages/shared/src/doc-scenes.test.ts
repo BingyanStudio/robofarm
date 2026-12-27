@@ -55,9 +55,15 @@ describe('doc-scenes: 手册示例场景', () => {
     expect(hit).toBeDefined();
     expect(events.some((e) => e.type === 'stash')).toBe(false);
   });
-  it('每个场景都有示例代码, 高亮行号在代码范围内', () => {
+  it('操作场景有示例代码且高亮行号合法, 作物场景不展示代码框', () => {
     for (const scene of DOC_SCENES) {
       const snippet = docSceneCodeFor(scene, scene.docIds[0]);
+      if (scene.id.startsWith('crop-')) {
+        expect(snippet).toBeNull();
+        continue;
+      }
+      expect(snippet).not.toBeNull();
+      if (!snippet) continue;
       const lineCount = snippet.code.split('\n').length;
       expect(snippet.code.length).toBeGreaterThan(0);
       expect(snippet.highlightLines.length).toBeGreaterThan(0);
@@ -67,6 +73,8 @@ describe('doc-scenes: 手册示例场景', () => {
       }
       for (const docId of scene.docIds) {
         const perDoc = docSceneCodeFor(scene, docId);
+        expect(perDoc).not.toBeNull();
+        if (!perDoc) continue;
         for (const n of perDoc.highlightLines)
           expect(n).toBeLessThanOrEqual(perDoc.code.split('\n').length);
       }
@@ -86,6 +94,7 @@ describe('doc-scenes: 手册示例场景', () => {
     for (const scene of DOC_SCENES) {
       for (const docId of [undefined, ...scene.docIds]) {
         const snippet = docSceneCodeFor(scene, docId);
+        if (!snippet) continue;
         for (const line of snippet.code.split('\n')) {
           expect(line.length).toBeLessThanOrEqual(64);
           expect(line).not.toMatch(/^\s*if\s*\(.*\)\s*return\b/);
@@ -185,6 +194,10 @@ describe('doc-scenes: 手册示例场景', () => {
     expect(milkCrop?.state).toBe('grown');
 
     const cactus = await simulateDocScene(docSceneById('crop-cactus')!);
+    const cactusEvents = cactus.turns.flat();
+    expect(cactusEvents.some((e) => e.type === 'move' && e.drone === 0 && e.to[0] === 1)).toBe(
+      true,
+    );
     const cactusLast = cactus.turns
       .flat()
       .filter((e) => e.type === 'snapshot')

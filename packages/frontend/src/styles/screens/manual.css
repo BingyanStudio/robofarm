@@ -543,6 +543,18 @@
   min-width: 0;
 }
 
+.doc-scene--no-code {
+  max-width: 420px;
+}
+
+.doc-scene-body.no-code {
+  grid-template-columns: 1fr;
+}
+
+.doc-scene-body.no-code .doc-scene-side {
+  width: min(100%, 360px);
+}
+
 .doc-scene-canvas-wrap {
   width: 100%;
   max-width: 100%;
@@ -870,4 +882,13 @@
 .manual-crop-head .markdown-body {
   flex: 1;
   min-width: 0;
+}
+
+/* 示例场景内悬停信息: 紧跟 canvas 容器右上角, 不参与布局 */
+.doc-scene-canvas-wrap .render-tooltip {
+  top: 8px;
+  right: 8px;
+  min-width: 160px;
+  max-width: calc(100% - 16px);
+  font-size: 12px;
 }
