@@ -16,8 +16,9 @@
 #   (bind mount 时确保宿主目录对容器内 UID 1000 可写)
 #
 # 配置通过环境变量或挂载的 /data/.env 提供 (容器环境变量优先):
-#   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET (不配置则开发模式, 自动登录 local-dev)
-#   FRONTEND_ORIGIN / GITHUB_REDIRECT_URI (部署在独立域名时)
+#   GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET, HUSTAPP_CLIENT_ID / HUSTAPP_CLIENT_SECRET
+#   (两者都未配置则开发模式, 自动登录 local-dev)
+#   FRONTEND_ORIGIN / GITHUB_REDIRECT_URI / HUSTAPP_REDIRECT_URI (部署在独立域名时)
 #   TURN_INTERVAL_MS / SINGLE_MAX_CONCURRENT / SINGLE_SUBMIT_LIMIT_PER_MIN
 #   ESBUILD_WASM_URL (esbuild.wasm 单独部署时指向其远程地址; 未配置用镜像内文件)
 

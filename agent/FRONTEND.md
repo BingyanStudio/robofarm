@@ -5,8 +5,9 @@
 
 ## 全局
 
-1. 右上角显示 Github 登录状态
-2. 在需要的时候，能跳转到 Github 登录界面，并获取相应鉴权 Token
+1. 右上角显示登录状态（GitHub / HUSTAPP）
+2. 未登录时点击头像弹出登录方式选择弹窗（GitHub / HUSTAPP）；弹窗打开期间轮询 `/auth/providers` 与窗口聚焦时刷新状态，GitHub 不可达或未配置时禁用对应按钮
+3. 后端的 GitHub 可用性监控结果通过 `/auth/providers` 提供给前端，恢复后按钮自动重新启用
 
 
 ## 1. 开始界面

@@ -78,7 +78,9 @@ API 根据实际情况确定即可
 
 ## 后端 API 速览
 
-- `GET /auth/me`, `GET /auth/github[/callback]` (OAuth, 未配置时 dev 模式)
+- `GET /auth/me`, `GET /auth/providers`, `GET /auth/github[/callback]`, `GET /auth/hustapp[/callback]`
+  (GitHub OAuth + HUSTAPP OIDC; 两者均未配置时 dev 模式)。GitHub 后台定期探测可达性, `/auth/providers`
+  暴露状态; 不可达时前端禁用 GitHub 登录。登录身份按 provider + subject 独立建号, GitHub/HUSTAPP 不合并。
 - 单人: `GET/POST /single/validate` (busy/progress/score/error/runs; 规则完全确定,
   服务器只完整执行一局, score 即该局得分, runs 只有 1 项, 回放一份入库; 沿用
   scores/replays 数组载荷兼容排行榜筛选与历史多局记录; 全局并发上限

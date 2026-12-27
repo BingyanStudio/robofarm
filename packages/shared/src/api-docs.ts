@@ -39,7 +39,7 @@ export interface ApiDocGroup {
 /** 通用约定 (页面顶部展示; Base URL 由接入方动态补充) */
 export const API_DOC_CONVENTIONS: string[] = [
   '请求与响应均为 application/json (除特殊说明外)',
-  '认证: Cookie 会话 (robofarm_session); 未配置 GITHUB_CLIENT_ID 时为开发模式, 自动登录本地账号',
+  '认证: Cookie 会话 (robofarm_session); GitHub 与 HUSTAPP 均未配置时为开发模式, 自动登录本地账号',
   '需要登录的接口在未登录时返回 401 {"error":"unauthorized"}',
   '非 2xx 响应体统一为 {"error": string}',
 ];
@@ -48,7 +48,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
   {
     id: 'auth',
     title: '认证 Auth',
-    description: 'GitHub OAuth 登录与会话。',
+    description: 'GitHub OAuth / HUSTAPP OIDC 登录与会话。',
     endpoints: [
       {
         method: 'GET',
@@ -67,9 +67,23 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       },
       {
         method: 'GET',
+        path: '/auth/providers',
+        title: '登录方式状态',
+        description:
+          '返回各登录方式的配置与可用性: devMode、providers.github (configured/available/checking/lastCheckedAt/error)、providers.hustapp。GitHub 不可达时 available=false, 前端据此禁用 GitHub 登录。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "devMode": false, "providers": { "github": { "configured": true, "available": true, "checking": false, "lastCheckedAt": 1720000000000, "error": null }, "hustapp": { "configured": true, "available": true, "checking": false, "lastCheckedAt": null, "error": null } } }',
+          },
+        ],
+      },
+      {
+        method: 'GET',
         path: '/auth/github',
         title: 'GitHub 登录入口',
-        description: '302 重定向到 GitHub 授权页 (生产); 开发模式直接重定向回前端菜单。',
+        description:
+          '302 重定向到 GitHub 授权页 (生产); 开发模式直接重定向回前端菜单。未配置或 GitHub 暂时不可达时重定向回 /#/menu?login_error=github_unconfigured|github_unavailable。',
         headers: ['Cookie: robofarm_oauth_state=<签名 state> (下发, 回调时校验)'],
         responses: [{ code: '302', body: '重定向 (Location 头)' }],
       },
@@ -84,6 +98,30 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
           {
             code: '302',
             body: '失败 (state 无效/已过期/用户取消/GitHub 错误) 时重定向到 /#/menu?login_error=<原因>, 前端提示后再经 /auth/me 判定登录态',
+          },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/auth/hustapp',
+        title: 'HUSTAPP 登录入口',
+        description:
+          '302 重定向到 HUSTAPP OIDC 授权页 (授权码 + PKCE, scope openid profile); 未配置时重定向回 /#/menu?login_error=hustapp_unconfigured。',
+        headers: ['Cookie: robofarm_hustapp_tx=<签名 state/nonce/PKCE 事务> (下发, 回调时校验)'],
+        responses: [{ code: '302', body: '重定向 (Location 头)' }],
+      },
+      {
+        method: 'GET',
+        path: '/auth/hustapp/callback',
+        title: 'HUSTAPP OIDC 回调',
+        description:
+          '校验 state/nonce/PKCE, 换取令牌并通过 JWKS 校验 id_token; 成功后写入会话 Cookie 并重定向回前端。HUSTAPP 账号与 GitHub 账号相互独立。',
+        headers: ['Query: code, state'],
+        responses: [
+          { code: '302', body: '成功时写入会话 Cookie 并重定向到 /#/menu' },
+          {
+            code: '302',
+            body: '失败时重定向到 /#/menu?login_error=hustapp_access_denied|hustapp_state|hustapp_unavailable|hustapp_exchange|hustapp_error',
           },
         ],
       },

@@ -64,7 +64,7 @@
 packages/
   shared/    游戏核心 (纯 TypeScript, 零平台依赖): 地图与作物注册表、回合引擎、
              玩家 API、坐标镜像、esbuild-wasm 编译、GameController 回合编排
-  backend/   Express + node:sqlite + ws: GitHub OAuth、单人验证与排行榜、
+  backend/   Express + node:sqlite + ws: GitHub / HUSTAPP 登录、单人验证与排行榜、
              竞技房间与 WebSocket 直播、回放存储、MCP 服务器
   frontend/  Vite + CodeMirror 6 + Canvas: 各模式界面、本地执行 (Web Worker 沙箱)
 ```
@@ -89,7 +89,7 @@ bun dev
 
 需要单独调试时，仍可分别运行 `bun run dev:shared`、`bun run dev:backend`、`bun run dev:frontend`。
 
-未配置 GitHub OAuth 时，后端进入**开发模式**，所有请求自动以 `local-dev` 身份登录。如需启用真实登录，将 `packages/backend/.env.example` 复制为 `.env` 并填写 `GITHUB_CLIENT_ID` 与 `GITHUB_CLIENT_SECRET`。
+GitHub 与 HUSTAPP 登录均未配置时，后端进入**开发模式**，所有请求自动以 `local-dev` 身份登录。如需启用真实登录，将 `packages/backend/.env.example` 复制为 `.env` 并填写 `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` 和/或 `HUSTAPP_CLIENT_ID` / `HUSTAPP_CLIENT_SECRET`；点击右上角未登录头像可在弹窗中选择登录方式。
 
 ## 常用命令
 
@@ -130,7 +130,7 @@ release/
 ./release/start.sh                # 默认监听 http://localhost:3001
 PORT=8080 ./release/start.sh      # 指定端口
 
-# GitHub OAuth 配置: 在启动目录创建 .env (参考 release/.env.example), 或直接设置环境变量;
+# 登录配置: 在启动目录创建 .env (参考 release/.env.example), 或直接设置环境变量;
 # .env 与 data.db 均基于启动时的工作目录 (pwd) 解析
 ```
 
@@ -156,13 +156,23 @@ cd packages/backend
 bun dist/index.js         # 自动托管 packages/frontend/dist
 ```
 
-### GitHub OAuth 配置
+### 登录配置
+
+#### GitHub OAuth
 
 1. 在 GitHub → Settings → Developer settings → OAuth Apps 中创建应用。
 2. Homepage URL 填写 `http://<域名>`。
 3. Authorization callback URL 填写 `http://<域名>/auth/github/callback`。
 4. 设置环境变量 `GITHUB_CLIENT_ID` 与 `GITHUB_CLIENT_SECRET`；部署于独立域名时另行设置 `GITHUB_REDIRECT_URI`（默认按请求 Host 自动推导）。
-5. 未配置时进入开发模式，所有请求自动以 `local-dev` 登录，仅适用于本机调试。
+5. 后端会定期探测 GitHub（`github.com` 与 `api.github.com`）可达性；不可达时前端登录弹窗暂时禁用 GitHub 登录，恢复后自动重新启用。
+
+#### HUSTAPP OIDC
+
+1. 在 HUSTAPP 注册 OIDC 应用，回调地址填写 `http://<域名>/auth/hustapp/callback`。
+2. 设置环境变量 `HUSTAPP_CLIENT_ID` 与 `HUSTAPP_CLIENT_SECRET`。
+3. 默认从 `https://hustapp-api.hust.online/.well-known/openid-configuration` 获取 OIDC 配置；测试或私有部署可通过 `HUSTAPP_ISSUER` 覆盖；独立域名部署时可设置 `HUSTAPP_REDIRECT_URI`。
+4. GitHub 与 HUSTAPP 账号相互独立（按 provider + subject 识别），同一用户分别用两种方式登录会得到两个账号。
+5. GitHub 与 HUSTAPP 均未配置时进入开发模式，所有请求自动以 `local-dev` 登录，仅适用于本机调试。
 
 ### esbuild.wasm 分离部署
 
@@ -217,9 +227,12 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 
 | 方法 / 路径 | 说明 |
 | --- | --- |
-| `GET /auth/github` | 跳转 GitHub OAuth 授权页（未配置 client id 时进入开发模式） |
-| `GET /auth/github/callback` | OAuth 回调，建立会话并跳回前端 |
-| `GET /auth/me` | 当前登录用户 `{ user: { id, name, dev } }`；未登录返回 401 |
+| `GET /auth/providers` | 各登录方式的配置与可用性状态（`devMode`、`github`、`hustapp`） |
+| `GET /auth/github` | 跳转 GitHub OAuth 授权页（不可达/未配置时回退错误） |
+| `GET /auth/github/callback` | GitHub OAuth 回调，建立会话并跳回前端 |
+| `GET /auth/hustapp` | 跳转 HUSTAPP OIDC 授权页（授权码 + PKCE） |
+| `GET /auth/hustapp/callback` | HUSTAPP OIDC 回调，建立会话并跳回前端 |
+| `GET /auth/me` | 当前登录用户 `{ user: { id, name, dev, avatar } }`；未登录返回 401 |
 
 **单人种植**（除排行榜与配置外均需登录）
 
@@ -247,6 +260,7 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 
 | 方法 / 路径 | 说明 |
 | --- | --- |
+| `GET /auth/providers` | 登录方式配置与可用性状态（也位于认证表） |
 | `GET /config` | 运行时配置 `{ esbuildWasmUrl }`（前端启动时拉取） |
 | `GET /llm.txt` | 全部游戏文档拼接（LLM 可直接抓取） |
 | `GET /api-docs` | 后端 API 文档（Markdown） |
@@ -275,8 +289,11 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 | `FRONTEND_DIST` | 自动探测 | 前端静态目录（发布版为 `release/public/`，源码为 `frontend/dist/`） |
 | `FRONTEND_ORIGIN` | 请求 Host 推导 | OAuth 登录后的跳转地址 |
 | `BACKEND_ORIGIN` | 请求 Host 推导 | OAuth redirect_uri 前缀 |
-| `GITHUB_REDIRECT_URI` | `{BACKEND_ORIGIN}/auth/github/callback` | OAuth 回调地址 |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 空 | 未配置时进入开发模式 |
+| `GITHUB_REDIRECT_URI` | `{BACKEND_ORIGIN}/auth/github/callback` | GitHub OAuth 回调地址 |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | 空 | GitHub 登录配置 |
+| `HUSTAPP_REDIRECT_URI` | `{BACKEND_ORIGIN}/auth/hustapp/callback` | HUSTAPP OIDC 回调地址 |
+| `HUSTAPP_ISSUER` | `https://hustapp-api.hust.online` | HUSTAPP OIDC issuer（Discovery 基地址） |
+| `HUSTAPP_CLIENT_ID` / `HUSTAPP_CLIENT_SECRET` | 空 | HUSTAPP OIDC 登录配置；与 GitHub 均未配置时进入开发模式 |
 | `ESBUILD_WASM_URL` | 空 | esbuild.wasm 远程地址（分离部署时配置） |
 | `TURN_INTERVAL_MS` | 800 | 竞技对战回合间隔（毫秒） |
 | `SINGLE_MAX_CONCURRENT` | 按 CPU 核心数, 上限 32 | 单人验证全局并发上限 (每个验证一个 worker_thread)，超限返回 409 |

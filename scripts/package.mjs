@@ -74,14 +74,18 @@ DB_PATH=data.db
 # 仅当自动探测失败或需要覆盖时设置
 # FRONTEND_DIST=
 
-# ---------- GitHub OAuth (不配置则进入开发模式, 自动登录 local-dev) ----------
+# ---------- GitHub / HUSTAPP 登录 (两者都未配置则进入开发模式, 自动登录 local-dev) ----------
 
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
+HUSTAPP_CLIENT_ID=
+HUSTAPP_CLIENT_SECRET=
 # 部署在独立域名时设置以下三项 (默认按请求 Host 自动推导):
 # FRONTEND_ORIGIN=https://farm.example.com
 # BACKEND_ORIGIN=https://farm.example.com
 # GITHUB_REDIRECT_URI=https://farm.example.com/auth/github/callback
+# HUSTAPP_REDIRECT_URI=https://farm.example.com/auth/hustapp/callback
+# HUSTAPP_ISSUER=https://hustapp-api.hust.online
 
 # ---------- 竞技对战 ----------
 
