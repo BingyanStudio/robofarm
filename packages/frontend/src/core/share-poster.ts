@@ -3,7 +3,7 @@ import { el, button, toast } from '../ui/ui';
 import gsap from 'gsap';
 import { loadSprites, cropStageIndex, growCyclesOf } from './sprites';
 import type { Sprites } from './sprites';
-import { TILES, CropState } from '@robofarm/shared';
+import { TILES, CropState, cropConfig } from '@robofarm/shared';
 import type { SnapshotState, CropInfo } from '@robofarm/shared';
 
 function cssVar(name: string, fallback: string): string {
@@ -120,11 +120,16 @@ function drawCrop(
 ): void {
   const stages = sprites.crops[crop.type];
   if (stages && stages.length > 0) {
+    const cfg = cropConfig(crop.type);
+    const stageList = cfg.harvestStages();
+    const stageIdx = Math.min(Math.max(0, crop.harvestsDone ?? 0), stageList.length - 1);
     const idx = cropStageIndex(
       crop.state,
       crop.cyclesToGrown,
       growCyclesOf(crop.type),
       stages.length,
+      crop.harvestsDone ?? 0,
+      stageList[stageIdx]?.growSprite,
     );
     const img = stages[Math.min(idx, stages.length - 1)];
     if (img) {

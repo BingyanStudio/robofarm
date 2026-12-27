@@ -81,9 +81,16 @@ export function cropStageIndex(
   cyclesToGrown: number,
   growCycles: number,
   stages: number,
+  harvestsDone = 0,
+  growSprite?: number,
 ): number {
   const n = Math.max(1, stages);
   if (state === CropState.Grown) return n - 1;
+  // 后续收获阶段: 按阶段配置固定显示退回后的贴图 (如葡萄第二茬显示 grape_3), 成熟后才用最终贴图
+  if (harvestsDone > 0) {
+    const target = growSprite ?? n - 1;
+    return Math.max(0, Math.min(n - 2, target - 1));
+  }
   // In old replay data the Thirsty cyclesToGrown is 0, degrading to a mid-stage placeholder.
   if (state === CropState.Thirsty && cyclesToGrown <= 0) {
     return Math.min(n - 1, Math.max(0, Math.floor(n / 2)));
