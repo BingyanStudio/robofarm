@@ -49,8 +49,39 @@ export function renderDocFacts(facts: DocFact[]): HTMLElement {
     groups.set(key, list);
   }
   for (const groupFacts of groups.values()) {
-    const row = el('div', { class: 'manual-fact-row' });
+    const metricsGroup = groupFacts.length > 0 && groupFacts.every((f) => f.metrics?.length);
+    const row = el('div', {
+      class: 'manual-fact-row' + (metricsGroup ? ' manual-fact-row--metrics' : ''),
+    });
     for (const fact of groupFacts) {
+      if (fact.metrics?.length) {
+        const metricRow = el('div', { class: 'manual-fact manual-fact-metrics' }, [
+          el('div', { class: 'manual-harvest-name', text: fact.label }),
+          el(
+            'div',
+            { class: 'manual-harvest-metrics' },
+            fact.metrics.map((metric) =>
+              el(
+                'span',
+                {
+                  class: `manual-harvest-metric tone-${metric.tone ?? 'neutral'}`,
+                  title: `${metric.label}: ${metric.value}`,
+                },
+                [
+                  ...(metric.icon
+                    ? [el('span', { class: 'manual-harvest-icon' }, [icon(metric.icon, 12)])]
+                    : []),
+                  el('span', { class: 'manual-harvest-label', text: metric.label }),
+                  el('span', { class: 'manual-harvest-value', text: metric.value }),
+                ],
+              ),
+            ),
+          ),
+        ]);
+        row.append(metricRow);
+        continue;
+      }
+
       const card = el(
         'div',
         {

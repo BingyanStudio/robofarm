@@ -201,5 +201,6 @@ export type {
   DocSectionId,
   DocFact,
   DocFactChip,
+  DocFactMetric,
   DocFactTone,
 } from './docs';

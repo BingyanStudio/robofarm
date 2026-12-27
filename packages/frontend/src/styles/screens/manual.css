@@ -926,7 +926,7 @@
 .manual-facts {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 18px;
 }
 
 .manual-fact-row {
@@ -934,6 +934,92 @@
   flex-wrap: wrap;
   align-items: stretch;
   gap: 10px;
+  padding: 2px 0;
+}
+
+/* 多阶段收获: 第一次收获与后续收获紧密排列 */
+.manual-fact-row--metrics {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  padding: 0;
+}
+
+.manual-fact.manual-fact-metrics {
+  flex: none;
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--border-strong);
+}
+
+.manual-harvest-name {
+  min-width: 62px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.manual-harvest-metrics {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.manual-harvest-metric {
+  --metric-color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--metric-color) 38%, var(--border));
+  background: color-mix(in srgb, var(--metric-color) 11%, var(--bg-log));
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.manual-harvest-metric.tone-green {
+  --metric-color: var(--accent-border);
+}
+.manual-harvest-metric.tone-blue {
+  --metric-color: #7fc7ff;
+}
+.manual-harvest-metric.tone-gold {
+  --metric-color: var(--money);
+}
+.manual-harvest-metric.tone-orange {
+  --metric-color: #f0a35e;
+}
+.manual-harvest-metric.tone-red {
+  --metric-color: var(--danger-text);
+}
+.manual-harvest-metric.tone-purple {
+  --metric-color: #c7a4ff;
+}
+.manual-harvest-metric.tone-muted {
+  --metric-color: var(--text-faint);
+}
+
+.manual-harvest-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--metric-color);
+}
+
+.manual-harvest-label {
+  color: var(--text-faint);
+}
+
+.manual-harvest-value {
+  color: var(--metric-color);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .manual-fact {

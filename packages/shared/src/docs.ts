@@ -27,6 +27,13 @@ export interface DocFactChip {
 }
 
 /** 作物/地块图鉴的结构化属性 (前端渲染为图标胶囊; 文本 params 由其生成) */
+export interface DocFactMetric {
+  label: string;
+  value: string;
+  icon?: string;
+  tone?: DocFactTone;
+}
+
 export interface DocFact {
   key: string;
   /** 所属分类行 (同一 group 渲染在同一行) */
@@ -36,6 +43,8 @@ export interface DocFact {
   icon?: string;
   tone?: DocFactTone;
   chips?: DocFactChip[];
+  /** 紧凑指标行 (多阶段收获: 回合/收益/需水/肥力) */
+  metrics?: DocFactMetric[];
   note?: string;
   wide?: boolean;
 }
@@ -490,6 +499,9 @@ function factParams(facts: DocFact[]): string[] {
       const labels = fact.chips.map((c) => c.label).join(' / ');
       return `${fact.label}: ${labels || '无'}`;
     }
+    if (fact.metrics) {
+      return `${fact.label}: ${fact.metrics.map((m) => `${m.label} ${m.value}`).join(' / ')}`;
+    }
     return `${fact.label}: ${fact.value ?? ''}`;
   });
 }
@@ -499,6 +511,32 @@ function tileTone(type: TileType): DocFactTone {
   if (type === TileType.Water) return 'blue';
   if (type === TileType.Sand) return 'gold';
   return 'purple';
+}
+
+function stageMetrics(
+  cfg: (typeof CROPS)[keyof typeof CROPS],
+  stage: ReturnType<(typeof CROPS)[keyof typeof CROPS]['harvestStages']>[number],
+): DocFactMetric[] {
+  const thirst = stage.thirstCount ?? cfg.thirstCountBase;
+  const metrics: DocFactMetric[] = [
+    { label: '回合', value: String(stage.cycles), icon: 'clock', tone: 'blue' },
+    { label: '收益', value: String(stage.value), icon: 'coin', tone: 'green' },
+    {
+      label: '需水',
+      value: thirst === 0 ? '无需浇水' : `${thirst} 次`,
+      icon: 'drop',
+      tone: thirst === 0 ? 'muted' : 'blue',
+    },
+  ];
+  if (cfg.fertilityCost !== 0) {
+    metrics.push({
+      label: '肥力',
+      value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
+      icon: 'leaf',
+      tone: cfg.fertilityCost < 0 ? 'green' : 'orange',
+    });
+  }
+  return metrics;
 }
 
 function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
@@ -523,16 +561,24 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
       icon: 'trophy',
       tone: 'green',
     });
-    stages.forEach((stage, i) => {
-      facts.push({
-        key: `harvest-${i}`,
-        group: 'harvests',
-        label: `第 ${i + 1} 次收获`,
-        value: `${stage.cycles} 回合 · 收益 ${stage.value}`,
-        icon: 'clock',
-        tone: 'blue',
-      });
-    });
+    const first = stages[0]!;
+    const later = stages[stages.length - 1]!;
+    facts.push(
+      {
+        key: 'firstHarvest',
+        group: 'stages',
+        label: '第一次收获',
+        metrics: stageMetrics(cfg, first),
+        wide: true,
+      },
+      {
+        key: 'laterHarvest',
+        group: 'stages',
+        label: '后续收获',
+        metrics: stageMetrics(cfg, later),
+        wide: true,
+      },
+    );
   } else {
     facts.push(
       {
@@ -553,23 +599,25 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
       },
     );
   }
-  facts.push({
-    key: 'thirst',
-    group: multiStage ? 'harvests' : 'growth',
-    label: '需水',
-    value: cfg.thirstCountBase === 0 ? '无需浇水' : `${cfg.thirstCountBase} 次`,
-    icon: 'drop',
-    tone: cfg.thirstCountBase === 0 ? 'muted' : 'blue',
-  });
-  if (cfg.fertilityCost !== 0) {
+  if (!multiStage) {
     facts.push({
-      key: 'fertility',
-      group: multiStage ? 'harvests' : 'growth',
-      label: '肥力',
-      value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
-      icon: 'leaf',
-      tone: cfg.fertilityCost < 0 ? 'green' : 'orange',
+      key: 'thirst',
+      group: 'growth',
+      label: '需水',
+      value: cfg.thirstCountBase === 0 ? '无需浇水' : `${cfg.thirstCountBase} 次`,
+      icon: 'drop',
+      tone: cfg.thirstCountBase === 0 ? 'muted' : 'blue',
     });
+    if (cfg.fertilityCost !== 0) {
+      facts.push({
+        key: 'fertility',
+        group: 'growth',
+        label: '肥力',
+        value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
+        icon: 'leaf',
+        tone: cfg.fertilityCost < 0 ? 'green' : 'orange',
+      });
+    }
   }
   facts.push({
     key: 'tiles',

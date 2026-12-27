@@ -62,7 +62,14 @@ describe('docs: 文档与操作注册表/配置一致', () => {
     }
     const grape = crops.find((c) => c.code === 'grape')!;
     expect(grape.facts?.find((f) => f.key === 'harvestCount')?.value).toBe('2 次');
-    expect(grape.facts?.find((f) => f.key === 'harvest-0')?.value).toContain('15 回合');
-    expect(grape.facts?.find((f) => f.key === 'harvest-1')?.value).toContain('10 回合');
+    const first = grape.facts?.find((f) => f.key === 'firstHarvest');
+    const later = grape.facts?.find((f) => f.key === 'laterHarvest');
+    expect(first?.label).toBe('第一次收获');
+    expect(later?.label).toBe('后续收获');
+    expect(first?.metrics?.find((m) => m.label === '回合')?.value).toContain('15');
+    expect(first?.metrics?.find((m) => m.label === '收益')?.value).toBe('20');
+    expect(later?.metrics?.find((m) => m.label === '回合')?.value).toContain('10');
+    expect(later?.metrics?.find((m) => m.label === '收益')?.value).toBe('40');
+    expect(first?.metrics?.some((m) => m.label === '需水')).toBe(true);
   });
 });
