@@ -33,7 +33,7 @@ export abstract class BaseCrop implements CropTypeConfig {
   abstract readonly value: number;
   /** 基准生长周期 (土地上的回合数; 前端贴图进度也用它) */
   abstract readonly growCyclesBase: number;
-  /** 基准总缺水次数 (土地上的次数, 0 = 无需浇水); 缺水时机种植时随机选取 */
+  /** 基准总缺水次数 (土地上的次数, 0 = 无需浇水); 缺水时机种植时确定性排布 */
   abstract readonly thirstCountBase: number;
   /** 统计图表语义色 (饼图 / 图例 / 进度条共用) */
   abstract readonly color: string;

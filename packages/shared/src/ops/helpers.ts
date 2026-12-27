@@ -9,7 +9,7 @@ import {
   WorldState,
 } from '../types';
 import { TILES, cropConfig, createCropData } from '../registry';
-import { inBounds, isOwnHalfAt, orthNeighbors } from '../maps';
+import { inBounds, isOwnHalfAt } from '../maps';
 
 /** 以无人机为中心的行/列 3 格范围 (越界跳过) */
 export function lineRangePositions(
@@ -24,23 +24,6 @@ export function lineRangePositions(
     if (inBounds(world, pos)) out.push(pos);
   }
   return out;
-}
-
-/**
- * 间作: 若作物的四方向邻格至少有 2 个不同于自己种类的作物, 收获收益 +20% (向下取整)。
- */
-export function intercroppingValue(
-  world: WorldState,
-  pos: Position,
-  cropType: CropType,
-  base: number,
-): number {
-  let diff = 0;
-  for (const [nx, ny] of orthNeighbors(pos, world)) {
-    const nb = world.map[ny][nx].crop;
-    if (nb && nb.type !== cropType) diff++;
-  }
-  return diff >= 2 ? Math.floor(base * 1.2) : base;
 }
 
 /**
@@ -65,9 +48,9 @@ export function tryPlantAt(
   if (player.money < cfg.plantCost) return false;
   player.money -= cfg.plantCost;
   // 实际周期 = 作物 growCycles(tile, world) (基类默认按地块倍率 (沙地 ×3) 向下取整);
-  // 缺水次数 = 作物 thirstCount(tile, world) (基类默认按周期/间隔 × 地块浇水倍率);
-  // 缺水时机 = 种植时确定性随机选取 (thirstAt, 保证回放一致)
-  tile.crop = createCropData(world, tile, crop, pos, drone.player);
+  // 缺水次数 = 作物 thirstCount(tile, world) (基类默认按地块浇水倍率);
+  // 缺水时机 = 种植时按周期与次数确定性结算 (thirstAt)
+  tile.crop = createCropData(world, tile, crop);
   // 地块的"作物种下"回调
   TILES[tile.type].onCropPlanted?.({ world, pos, crop: tile.crop, events });
   return true;
@@ -86,7 +69,7 @@ export function harvestCropAt(
   const ownHalf = isOwnHalfAt(world, drone.player, pos);
   if (opts.requireOwnHalf && world.mode === 'combat' && !ownHalf) return null;
   const cfg = cropConfig(crop.type);
-  const value = intercroppingValue(world, pos, crop.type, cfg.value);
+  const value = cfg.value;
   tile.crop = null;
   const stole = !opts.via && world.mode === 'combat' && !ownHalf;
   if (stole) drone.bounty += value;

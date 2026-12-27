@@ -755,16 +755,14 @@ describe('engine: 缺水次数动态计算', () => {
     expect(crop.state).toBe(CropState.Grown);
   });
 
-  it('小麦: 缺水 2 次, 时机在种植时确定性随机选取 (回放可复现)', () => {
-    const w = createSingleWorld(300, 0x5eed1234);
+  it('小麦: 缺水 2 次, 时机在种植时确定性结算 (第 15、29 生长回合)', () => {
+    const w = createSingleWorld(300);
     w.players[0].money = 100;
     stepTurn(w, actions([0, { type: 'plant', crop: CropType.Wheat }]));
     const crop = w.map[3][3].crop!;
-    expect(crop.thirstAt).toHaveLength(2); // floor(30 / 15)
+    expect(crop.thirstAt).toEqual([15, 1]);
     const points = [...(crop.thirstAt ?? [])];
-    // 触发点降序且在生长范围内
-    expect(points[0]).toBeGreaterThan(points[1]);
-    // 实际缺水时的剩余回合数应与种植时选取的触发点逐一吻合
+    // 实际缺水时的剩余回合数应与种植时结算的触发点逐一吻合
     const thirstyAt: number[] = [];
     let guard = 0;
     while (guard++ < 100) {
@@ -779,18 +777,11 @@ describe('engine: 缺水次数动态计算', () => {
       if (w.map[3][3].crop!.state === CropState.Grown) break;
     }
     expect(thirstyAt).toEqual(points);
-    // 确定性: 相同随机种子重跑一遍, 缺水时机完全一致 (回放用文件里的种子重推演)
+    // 确定性: 同样条件下重复种植, 缺水时机完全一致
     const w2 = single();
-    w2.rngSeed = w.rngSeed;
     w2.players[0].money = 100;
     stepTurn(w2, actions([0, { type: 'plant', crop: CropType.Wheat }]));
     expect(w2.map[3][3].crop!.thirstAt).toEqual(points);
-    // 不同种子 → 时机不同 (种子对玩家不可预测, 防止硬编码浇水时机)
-    const w3 = single();
-    w3.rngSeed = w.rngSeed ^ 0x1234;
-    w3.players[0].money = 100;
-    stepTurn(w3, actions([0, { type: 'plant', crop: CropType.Wheat }]));
-    expect(w3.map[3][3].crop!.thirstAt).not.toEqual(points);
   });
 });
 
@@ -1007,7 +998,7 @@ describe('engine: 水仙 (autoWater) 与 ChangeTile', () => {
   });
 });
 
-describe('engine: 沙漠化 / 盐碱化 / 间作 / NewDrone', () => {
+describe('engine: 沙漠化 / 盐碱化 / 收获收益 / NewDrone', () => {
   it('沙漠化: 收获后土地肥力被扣到 < 0 时转化为沙地', () => {
     const w = single();
     placeCrop(w, [3, 3], { type: CropType.Melon, state: CropState.Grown, growthRemaining: 0 });
@@ -1043,28 +1034,16 @@ describe('engine: 沙漠化 / 盐碱化 / 间作 / NewDrone', () => {
     expect(w.map[3][3].crop).toBeNull();
   });
 
-  it('间作: 四方向至少 2 个不同作物 → 收获收益 +20%', () => {
+  it('间作已取消: 四方向不同作物不再提高收获收益', () => {
     const w = single();
     w.players[0].money = 0;
-    // 中心 (4,4) 葡萄; 四周: 上 (4,3) 草莓, 下 (4,5) 小麦, 左 (3,4) 草莓 → 3 个不同 → +20%
     placeCrop(w, [4, 4], { type: CropType.Grape, state: CropState.Grown, growthRemaining: 0 });
     placeCrop(w, [4, 3], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
     placeCrop(w, [4, 5], { type: CropType.Wheat, state: CropState.Grown, growthRemaining: 0 });
     placeCrop(w, [3, 4], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
     w.drones[0].position = [4, 4];
     stepTurn(w, actions([0, { type: 'harvest' }]));
-    // 葡萄 40 × 1.2 = 48
-    expect(w.players[0].money).toBe(48);
-  });
-
-  it('间作: 同类相邻不计入, 少于 2 个不同作物不加成', () => {
-    const w = single();
-    w.players[0].money = 0;
-    placeCrop(w, [4, 4], { type: CropType.Grape, state: CropState.Grown, growthRemaining: 0 });
-    placeCrop(w, [4, 3], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 }); // 1 个不同
-    w.drones[0].position = [4, 4];
-    stepTurn(w, actions([0, { type: 'harvest' }]));
-    expect(w.players[0].money).toBe(40); // 无加成
+    expect(w.players[0].money).toBe(40);
   });
 
   it('NewDrone: 花费 4000 金钱创建新无人机, 下一回合开始执行代码', () => {

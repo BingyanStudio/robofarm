@@ -22,19 +22,13 @@ export interface ValidationStatus {
   progress: number;
   score: number | null;
   error: string | null;
-  /** 各局 (固定种子) 的单独得分, 与 VALIDATION_SEEDS 对齐 */
+  /** 各局单独得分 (新提交仅 1 局; 历史数据可能包含多局) */
   runs: number[];
 }
 
 const states = new Map<number, ValidationStatus>();
 
 const IDLE: ValidationStatus = { busy: false, progress: 1, score: null, error: null, runs: [] };
-
-/**
- * 单人验证的固定随机种子: 服务器对每个种子各完整执行一局, 取平均分 (向上取整)
- * 作为最终成绩。种子固定 → 服务器验证结果确定可复现 (与本地随机种子试玩的结果可能不同)。
- */
-const VALIDATION_SEEDS: number[] = [0x11d4a1f2, 0x22b8e3c7, 0x339c0b4d, 0x447f5a9e, 0x5563d8c1];
 
 /**
  * 全局并发验证上限 (env: SINGLE_MAX_CONCURRENT)。
@@ -92,34 +86,29 @@ async function runValidation(userId: number, code: string): Promise<void> {
       console.log(`[${stamp()}] [single] user=${userId} 编译失败: ${error}`);
       return;
     }
-    // 固定 5 个随机种子各完整执行一局, 平均分 (向上取整) 作为最终成绩
-    const total = VALIDATION_SEEDS.length;
-    for (let i = 0; i < total; i++) {
-      const seed = VALIDATION_SEEDS[i];
-      // 每局独立 worker: 玩家代码的模块级状态不跨局残留
-      program = new NodeProgram(compiled.js);
-      await program.load();
-      console.log(
-        `[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${SINGLE_CHALLENGE.maxTurns} 回合)`,
-      );
-      const { controller, recorder, endResult } = await runMatch({
-        mode: 'single',
-        players: [{ name: '玩家', frame: 'normal', program }],
-        maxTurns: SINGLE_CHALLENGE.maxTurns,
-        seed,
-        worldFactory: () => SINGLE_CHALLENGE.createWorld(seed),
-        onStep: (_events, ctrl) => {
-          const st = states.get(userId);
-          if (st) st.progress = Math.min(1, (i + ctrl.world.turn / ctrl.world.maxTurns) / total);
-        },
-      });
-      program.dispose();
-      program = null;
-      if (endResult?.type === 'error') {
-        error = endResult.message ?? '程序执行失败';
-        break;
-      }
+    // 规则完全确定, 只执行一局; 仍以 scores/replays 数组格式入库以兼容排行榜筛选与历史多局记录
+    program = new NodeProgram(compiled.js);
+    await program.load();
+    console.log(
+      `[${stamp()}] [single] user=${userId} 开始验证 (${SINGLE_CHALLENGE.maxTurns} 回合)`,
+    );
+    const { controller, recorder, endResult } = await runMatch({
+      mode: 'single',
+      players: [{ name: '玩家', frame: 'normal', program }],
+      maxTurns: SINGLE_CHALLENGE.maxTurns,
+      worldFactory: () => SINGLE_CHALLENGE.createWorld(),
+      onStep: (_events, ctrl) => {
+        const st = states.get(userId);
+        if (st) st.progress = Math.min(1, ctrl.world.turn / ctrl.world.maxTurns);
+      },
+    });
+    program.dispose();
+    program = null;
+    if (endResult?.type === 'error') {
+      error = endResult.message ?? '程序执行失败';
+    } else {
       const runScore = controller.world.players[0].money;
+      score = runScore;
       runScores.push(runScore);
       try {
         const file = recorder.buildFile({
@@ -131,12 +120,8 @@ async function runValidation(userId: number, code: string): Promise<void> {
         });
         runReplays.push(file);
       } catch {
-        runReplays.push(null); // 该局录制失败不阻塞其他局
+        runReplays.push(null); // 录制失败不阻塞入库
       }
-    }
-    if (!error) {
-      // 平均分向上取整作为最终成绩
-      score = Math.ceil(runScores.reduce((a, b) => a + b, 0) / runScores.length);
     }
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
@@ -150,7 +135,7 @@ async function runValidation(userId: number, code: string): Promise<void> {
       st.error = error;
       st.runs = runScores;
     }
-    // 多局回放 (含各局得分) 一起入库; 旧记录为单个 ReplayFile, 读取时兼容
+    // 复用多局载荷数组格式 (新提交长度为 1); 旧记录为单个 ReplayFile, 读取时兼容
     let replayJson: string | null;
     try {
       replayJson = JSON.stringify({ scores: runScores, replays: runReplays });

@@ -46,8 +46,6 @@ export interface GameControllerOptions {
   mode: GameMode;
   players: GamePlayer[];
   maxTurns: number;
-  /** 本局随机种子 (缺省随机取得; 回放时从回放文件传入以保证一致) */
-  seed?: number;
   /**
    * 自定义世界工厂 (教程关卡 / 未来轮换地图使用)。
    * 提供时直接使用其返回值, 忽略 mode 对应的默认地图。
@@ -96,8 +94,8 @@ export class GameController {
     this.world = opts.worldFactory
       ? opts.worldFactory()
       : opts.mode === 'single'
-        ? createSingleWorld(opts.maxTurns, opts.seed)
-        : createCombatWorld(opts.maxTurns, opts.seed);
+        ? createSingleWorld(opts.maxTurns)
+        : createCombatWorld(opts.maxTurns);
     this.mode = this.world.mode;
     const byPlayer: number[][] = this.players.map(() => []);
     for (const d of this.world.drones) byPlayer[d.player].push(d.id);

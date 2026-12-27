@@ -1,5 +1,5 @@
 // Harvest: 收获当前地块的成熟作物。
-// 语义 (收益/偷菜/间作/地块与作物收获回调) 统一实现在 helpers.harvestCropAt。
+// 语义 (收益/偷菜/地块与作物收获回调) 统一实现在 helpers.harvestCropAt。
 import { InternalOperation, Position } from '../types';
 import { DroneOperation, OpContext, OpResult, TurnSession } from './base';
 import { harvestCropAt } from './helpers';

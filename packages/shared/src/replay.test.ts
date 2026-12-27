@@ -251,7 +251,6 @@ describe('replay: 录制与重放', () => {
       mode: 'combat' as const,
       maxTurns: 4,
       players: ['A', 'B'],
-      seed: 1,
       result: null,
       rounds: [
         round(1, move([4, 2]), null),

@@ -145,9 +145,9 @@ export interface CropData {
   /** 距离成熟的剩余生长回合数 (Growing 时递减; Thirsty 时不推进) */
   growthRemaining: number;
   /**
-   * 缺水触发点 (剩余回合数, 降序): 种植时按 thirstCount 次数确定性随机选取
-   * (见 rng.ts), 生长到该剩余回合数时进入 Thirsty; 空数组 = 无需浇水。
-   * 随机只改变时机、不改变次数; 对玩家隐藏 (API 不暴露)。
+   * 缺水触发点 (剩余回合数, 降序): 种植时按生长周期与缺水次数确定性结算
+   * (见 thirst.ts), 生长到该剩余回合数时进入 Thirsty; 空数组 = 无需浇水。
+   * 对玩家隐藏 (API 不暴露)。
    */
   thirstAt?: number[];
   /** 已触发的缺水次数 (即 thirstAt 的进度下标) */
@@ -193,12 +193,6 @@ export interface WorldState {
   players: PlayerState[];
   turn: number;
   maxTurns: number;
-  /**
-   * 本局游戏的随机种子: 游戏开始时随机取得 (对玩家不可预测), 用于种植时
-   * 选取作物缺水时机等随机机制; 计入回放文件, 回放时用同一种子重推演,
-   * 保证回放与游玩过程、结果完全一致。
-   */
-  rngSeed: number;
 }
 
 // ---------------------------------------------------------------------------

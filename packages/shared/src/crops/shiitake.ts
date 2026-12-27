@@ -75,8 +75,8 @@ export class Shiitake extends BaseCrop {
     const tile = world.map[ny][nx];
     if (tile.crop || tile.type !== TileType.Soil) return;
     // 扩散出的香菇同样按场上香菇总数动态计算生长周期 (本类重写的 growCycles),
-    // 缺水时机同样确定性随机 (种子含位置/回合)
-    tile.crop = createCropData(world, tile, CropType.Shiitake, [nx, ny], -1);
+    // 缺水时机由种植时的周期与次数确定性结算
+    tile.crop = createCropData(world, tile, CropType.Shiitake);
     // 扩散种下同样触发地块的"作物种下"回调
     TILES[tile.type].onCropPlanted?.({ world, pos: [nx, ny], crop: tile.crop, events });
     events.push({ type: 'plant', drone: -1, pos: [nx, ny], crop: CropType.Shiitake });

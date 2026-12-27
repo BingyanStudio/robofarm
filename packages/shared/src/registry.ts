@@ -9,14 +9,13 @@ import {
   GrowthEffectContext,
   HarvestEffectContext,
   MaturityEffectContext,
-  Position,
   Tile,
   TileCropEventContext,
   TileType,
   WorldState,
 } from './types';
 import { INITIAL_TILE_FERTILITY } from './config';
-import { pickThirstPoints, plantingSeed } from './rng';
+import { thirstSchedule } from './thirst';
 import { Soil } from './tiles/soil';
 import { Water } from './tiles/water';
 import { Sand } from './tiles/sand';
@@ -130,7 +129,7 @@ export interface CropTypeConfig {
   thirstCount(tile: Tile, world: WorldState): number;
   /**
    * 基准总缺水次数 (土地上的次数): 整个生长周期内总共需要浇水的次数,
-   * 0 表示无需浇水。缺水时机在种植时随机选取 (见 rng.ts), 与次数无关。
+   * 0 表示无需浇水。缺水时机在种植时按周期与次数确定性排布 (见 thirst.ts)。
    */
   thirstCountBase: number;
   /**
@@ -202,24 +201,14 @@ export function plantableTiles(cfg: CropTypeConfig): TileType[] {
 }
 
 /** 按作物配置生成种植数据 (生长周期与缺水时机); 玩家种植与香菇扩散共用。 */
-export function createCropData(
-  world: WorldState,
-  tile: Tile,
-  crop: CropType,
-  seedPos: Position,
-  player: number,
-): CropData {
+export function createCropData(world: WorldState, tile: Tile, crop: CropType): CropData {
   const cfg = cropConfig(crop);
   const cycles = cfg.growCycles(tile, world);
   return {
     type: crop,
     state: CropState.Growing,
     growthRemaining: cycles,
-    thirstAt: pickThirstPoints(
-      plantingSeed(world, seedPos, crop, player),
-      cycles,
-      cfg.thirstCount(tile, world),
-    ),
+    thirstAt: thirstSchedule(cycles, cfg.thirstCount(tile, world)),
     thirstsDone: 0,
   };
 }

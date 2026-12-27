@@ -47,8 +47,6 @@ export interface TutorialLevel {
   prerequisites: string[];
   optional?: boolean;
   maxTurns: number;
-  /** 固定随机种子: 教程重试结果稳定, 便于调试与教学 */
-  seed: number;
   /** 7x7 ASCII 地图: . 土地 ~ 水池 s 沙地 a 盐碱地 */
   map: string[];
   initial?: {
@@ -131,7 +129,6 @@ export function createTutorialWorld(level: TutorialLevel): WorldState {
     players: [{ id: 0, money: level.initial?.money ?? START_MONEY, alive: true }],
     turn: 0,
     maxTurns: level.maxTurns,
-    rngSeed: level.seed,
   };
 }
 
@@ -146,7 +143,6 @@ export const TUTORIAL_LEVELS: TutorialLevel[] = [
     row: 1,
     prerequisites: [],
     maxTurns: 2,
-    seed: 1001,
     map: ['.......', '...s...', '.......', '.......', '.......', '.......', '.......'],
     objective: '把无人机从 (3,3) 移动到 (3,1) 的沙地上。',
     newApis: ['getSelf()', 'return new Move([x, y])'],
@@ -178,7 +174,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['move'],
     maxTurns: 1,
-    seed: 1002,
     map: openMap,
     objective: '在无人机脚下的土地上种下一颗草莓。',
     newApis: ['return new Plant(crop)'],
@@ -203,7 +198,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['plant'],
     maxTurns: 6,
-    seed: 1003,
     map: openMap,
     // 初始生长进度为 0 (草莓需要 5 个生长回合成熟), 用于教学"成熟后才能收获"。
     plants: [
@@ -236,7 +230,6 @@ function run(droneId: number): DroneOperation | null {
     row: 0,
     prerequisites: ['harvest'],
     maxTurns: 2,
-    seed: 1004,
     map: ['.......', '.......', '..~....', '.......', '.......', '.......', '.......'],
     objective: '移动到 (2,2) 的水池并取水。',
     newApis: ['return new CollectWater()', 'getTile(pos).type'],
@@ -263,7 +256,6 @@ function run(droneId: number): DroneOperation | null {
     row: 0,
     prerequisites: ['water-collect'],
     maxTurns: 6,
-    seed: 1005,
     map: ['.......', '.......', '..~....', '.......', '.......', '.......', '.......'],
     plants: [
       {
@@ -300,7 +292,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['harvest'],
     maxTurns: 5,
-    seed: 1006,
     map: openMap,
     fertility: { '3,3': 2 },
     plants: [{ pos: [3, 3], crop: CropType.Pumpkin, state: CropState.Grown }],
@@ -327,7 +318,6 @@ function run(droneId: number): DroneOperation | null {
     row: 2,
     prerequisites: ['harvest'],
     maxTurns: 1,
-    seed: 1007,
     map: openMap,
     objective: '把无人机的能量从 0 补充到至少 5。',
     newApis: ['getSelf().energy', 'return new Charge()'],
@@ -352,7 +342,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['fertility-sand', 'energy-charge'],
     maxTurns: 3,
-    seed: 1008,
     map: openMap,
     fertility: { '3,3': 2 },
     plants: [{ pos: [3, 3], crop: CropType.Pumpkin, state: CropState.Grown }],
@@ -387,7 +376,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['fertility-fertilize'],
     maxTurns: 5,
-    seed: 1012,
     map: openMap,
     fertility: { '3,3': 10 },
     plants: [{ pos: [3, 3], crop: CropType.MilkVetch, state: CropState.Grown }],
@@ -414,7 +402,6 @@ function run(droneId: number): DroneOperation | null {
     row: 2,
     prerequisites: ['energy-charge'],
     maxTurns: 8,
-    seed: 1009,
     map: openMap,
     objective: '用行或列操作种植 3 株草莓, 成熟后再用行或列操作全部收获。',
     newApis: [
@@ -452,7 +439,6 @@ function run(droneId: number): DroneOperation | null {
     row: 3,
     prerequisites: ['energy-charge'],
     maxTurns: 2,
-    seed: 1014,
     map: ['.......', '.......', '.......', '..~....', '.......', '.......', '.......'],
     objective: '先充能, 再把脚下的土地改造为水池。',
     newApis: ['return new Charge()', 'return new ChangeTile("water")', 'getTile(pos).type'],
@@ -483,7 +469,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['saline'],
     maxTurns: 24,
-    seed: 1015,
     map: ['.......', '.......', '...s...', '.......', '...a...', '.......', '.......'],
     initial: { money: 200 },
     objective: '在沙地和盐碱地上各种一株仙人掌, 成熟后收获, 让两块地都恢复为土地。',
@@ -518,7 +503,6 @@ function run(droneId: number): DroneOperation | null {
     row: 1,
     prerequisites: ['water-crop', 'windbreak', 'intensive'],
     maxTurns: 50,
-    seed: 1013,
     map: ['.......', '.......', '.......', '..~.~..', '.......', '.......', '.......'],
     initial: { money: 0, water: 0, energy: 0 },
     objective: '在 50 回合内赚取 100 金币。',
@@ -548,7 +532,6 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['final'],
     optional: true,
     maxTurns: 15,
-    seed: 1016,
     map: openMap,
     initial: { energy: 0, money: 0 },
     plants: [
@@ -583,7 +566,6 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['final'],
     optional: true,
     maxTurns: 5,
-    seed: 1017,
     map: openMap,
     initial: { position: [3, 3], money: 4000, energy: 0 },
     plants: [

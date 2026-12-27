@@ -20,7 +20,6 @@ export interface RunMatchOptions {
   mode: GameMode;
   maxTurns: number;
   players: MatchPlayer[];
-  seed?: number;
   worldFactory?: () => WorldState;
   /** 每个回合 step 完成后调用 (广播 / 进度更新 / 休眠等) */
   onStep?: (events: GameEvent[], controller: GameController) => void | Promise<void>;
@@ -43,10 +42,8 @@ export async function runMatch(opts: RunMatchOptions): Promise<RunMatchResult> {
       program: recorder.wrap(p.program, i),
     })),
     maxTurns: opts.maxTurns,
-    seed: opts.seed,
     worldFactory: opts.worldFactory,
   });
-  recorder.seed = controller.world.rngSeed;
 
   const all: GameEvent[] = [];
   let endResult: GameResult | null = null;

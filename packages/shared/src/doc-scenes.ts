@@ -46,7 +46,6 @@ export interface DocSceneWorldSpec {
   crops?: DocSceneCrop[];
   /** 指定坐标初始肥力 (仅土地): "x,y": fertility */
   fertility?: Record<string, number>;
-  seed?: number;
 }
 
 export interface DocSceneSnippet {
@@ -139,7 +138,6 @@ function buildWorld(scene: DocScene): WorldState {
     players,
     turn: 0,
     maxTurns: scene.maxTurns,
-    rngSeed: spec.seed ?? 1,
   };
 }
 
@@ -166,7 +164,6 @@ export async function simulateDocScene(scene: DocScene): Promise<SimulatedDocSce
       },
     })),
     maxTurns: scene.maxTurns,
-    seed: scene.world.seed ?? 1,
     worldFactory: () => buildWorld(scene),
   });
   const initial = snapshotOf(controller.world);

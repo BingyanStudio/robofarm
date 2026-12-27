@@ -10,7 +10,7 @@ export interface SingleChallenge {
   name: string;
   description: string;
   maxTurns: number;
-  createWorld: (seed?: number) => WorldState;
+  createWorld: () => WorldState;
 }
 
 export const CLASSIC_SINGLE_CHALLENGE: SingleChallenge = {
@@ -18,7 +18,7 @@ export const CLASSIC_SINGLE_CHALLENGE: SingleChallenge = {
   name: '经典农场',
   description: '固定地图, 在限定回合内赚取最多金钱; 最终得分参与排行榜。',
   maxTurns: DEFAULT_MAX_TURNS,
-  createWorld: (seed) => createSingleWorld(DEFAULT_MAX_TURNS, seed),
+  createWorld: () => createSingleWorld(DEFAULT_MAX_TURNS),
 };
 
 /** 已注册的挑战 (未来新增地图时在此登记) */

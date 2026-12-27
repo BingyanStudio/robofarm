@@ -217,8 +217,8 @@ function tickCrop(world: WorldState, crop: CropData, pos: Position, events: Game
       // 生长特效 (growUpdate): 每个生长回合都会执行 (多数作物未声明, 无操作)。
       cfg.growUpdate?.({ world, crop, pos, events });
 
-      // 缺水触发: 种植时随机选取的触发点 (thirstAt, 降序), 生长到该剩余回合数时缺水。
-      // 随机只改变时机、不改变次数, 且对玩家隐藏 (API 不暴露); 回放因种子确定而一致。
+      // 缺水触发: 种植时确定性结算的触发点 (thirstAt, 降序), 生长到该剩余回合数时缺水。
+      // 时机由生长周期与缺水次数决定, 且对玩家隐藏 (API 不暴露)。
       const thirstAt = crop.thirstAt ?? [];
       const done = crop.thirstsDone ?? 0;
       if (done < thirstAt.length && crop.growthRemaining === thirstAt[done]) {

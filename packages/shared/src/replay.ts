@@ -2,7 +2,7 @@
 // 以及该回合移动仲裁的抢先顺序 (round.arbitration, 越靠前越优先)。
 // - 录制: ReplayRecorder 按玩家包装程序, 捕获操作; 输出来自控制器的 log 事件;
 //   抢先顺序来自 GameController.lastArbitration。
-// - 播放: replayEvents 用记录的操作为脚本, 配合录制的 seed 与每回合抢先顺序重跑引擎。
+// - 播放: replayEvents 用记录的操作为脚本, 配合每回合抢先顺序重跑引擎。
 // 旧回放文件兼容: 当前旧格式的 round.priority (玩家级代码字节数) 仍按旧规则重演;
 // 更旧回放 (聚合 drones/output 且无 priority) 尽力播放 (按 droneId 查找, 全局 id 兜底)。
 import {
@@ -71,11 +71,6 @@ export interface ReplayFile {
    * 旧回放文件可能缺失。
    */
   version?: string;
-  /**
-   * 本局随机种子: 游戏开始时随机取得, 回放时用同一种子重推演,
-   * 保证缺水时机等随机机制与游玩时完全一致。旧回放文件可能缺失。
-   */
-  seed?: number;
   result: { type: 'finished' | 'error'; money?: number[]; message?: string } | null;
   rounds: ReplayRound[];
 }
@@ -114,9 +109,6 @@ export function wrapProgramForReplay(
 export class ReplayRecorder {
   private readonly rounds: ReplayRound[] = [];
   private readonly pendingByPlayer = new Map<number, ReplayDroneOp[]>();
-
-  /** 本局随机种子 (来自 controller.world.rngSeed, 随回放文件保存) */
-  seed: number = 0;
 
   /**
    * 包装某位玩家的程序 (每人各包装一次)。
@@ -168,7 +160,6 @@ export class ReplayRecorder {
       players: meta.players,
       challengeId: meta.challengeId,
       version: GAME_VERSION,
-      seed: this.seed,
       result: meta.result,
       rounds: this.rounds,
     };
@@ -227,7 +218,7 @@ function scriptedPlayer(rounds: Map<number, ReplayRound>, playerIndex: number): 
   };
 }
 
-/** 从回放文件重新推演 (脚本化操作, 用录制的随机种子与每回合抢先顺序, 确定性), 返回完整事件流 */
+/** 从回放文件重新推演 (脚本化操作, 配合每回合抢先顺序, 确定性), 返回完整事件流 */
 export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
   const rounds = roundsByNumber(file);
   const players = file.players.map((name, pi) => ({
@@ -241,15 +232,13 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
     mode: file.mode,
     players,
     maxTurns: file.maxTurns,
-    // 旧回放文件可能没有 seed, 退化为随机 (新文件一定携带)
-    seed: file.seed,
     // 新回放按录制的抢先顺序重演; 旧回放回退到代码字节数优先级或全局 id
     roundArbitration: (round) => roundArbitrationOf(file, rounds, round),
     roundPriority: (round, pi) => legacyRoundPriorityOf(file, rounds, round, pi),
     // 单人挑战按录制时的地图重推演; 竞技模式保持默认地图
     worldFactory: challenge
       ? () => {
-          const world = challenge.createWorld(file.seed);
+          const world = challenge.createWorld();
           world.maxTurns = file.maxTurns;
           return world;
         }

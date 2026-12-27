@@ -43,10 +43,10 @@ async function normalizeReplay(data: unknown): Promise<ReplayData | null> {
     let initialWorld;
     if (file.mode === 'single') {
       const challenge = singleChallengeById(file.challengeId);
-      initialWorld = challenge.createWorld(file.seed);
+      initialWorld = challenge.createWorld();
       initialWorld.maxTurns = file.maxTurns;
     } else {
-      initialWorld = createCombatWorld(file.maxTurns, file.seed);
+      initialWorld = createCombatWorld(file.maxTurns);
     }
     return {
       config: {

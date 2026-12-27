@@ -72,7 +72,6 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         maxTurns: SINGLE_CHALLENGE.maxTurns,
         worldFactory: () => SINGLE_CHALLENGE.createWorld(),
       });
-      recorder.seed = controller.world.rngSeed;
       return { controller, programs: [program] };
     },
     setEditorLocked: (locked) => {
@@ -490,7 +489,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
                     el('p', {
                       text:
                         runs.length > 1
-                          ? '该次提交在固定的 5 个随机种子下各验证一局, 请选择要观看或下载哪一局的回放:'
+                          ? '该次提交包含多局验证回放, 请选择要观看或下载哪一局的回放:'
                           : '请选择观看或下载该局回放:',
                     }),
                     el(
@@ -610,7 +609,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         }),
         el('p', {
           class: 'hint',
-          text: '注意: 作物缺水具有随机性, 服务器验证结果可能与本地不同。服务器端使用固定的 5 个随机种子验证, 取平均分作为成绩。',
+          text: '服务器将按当前规则运行你的代码验证一次并记录成绩; 规则完全确定, 结果应与本地试玩一致。',
         }),
         el('div', { class: 'row' }, [
           button(
