@@ -619,16 +619,16 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
       });
     }
   }
+  const plantableDesc = cfg.canPlantDesc.split('/').map((part) => part.trim());
   facts.push({
     key: 'tiles',
     group: 'planting',
     label: '可种在',
-    chips: plantableTiles(cfg).map((tt) => ({
-      label: TILES[tt].name,
-      code: tt,
-      kind: 'tile' as const,
-      tone: tileTone(tt),
-    })),
+    chips: plantableTiles(cfg).map((tt) => {
+      const baseName = TILES[tt].name;
+      const label = plantableDesc.find((part) => part.startsWith(baseName)) ?? baseName;
+      return { label, code: tt, kind: 'tile' as const, tone: tileTone(tt) };
+    }),
   });
   return facts;
 }

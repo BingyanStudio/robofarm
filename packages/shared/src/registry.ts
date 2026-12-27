@@ -14,7 +14,7 @@ import {
   TileType,
   WorldState,
 } from './types';
-import { INITIAL_TILE_FERTILITY } from './config';
+import { INITIAL_TILE_FERTILITY, MAX_TILE_FERTILITY } from './config';
 import { thirstSchedule } from './thirst';
 import { weatherAt } from './weather';
 import { Soil } from './tiles/soil';
@@ -218,13 +218,16 @@ export function cropConfig(type: CropType): CropTypeConfig {
  * 探测时土地按初始肥力计算。
  */
 export function plantableTiles(cfg: CropTypeConfig): TileType[] {
-  return Object.values(TileType).filter((tt) =>
-    cfg.canPlant({
-      type: tt,
-      crop: null,
-      fertility: tt === TileType.Soil ? INITIAL_TILE_FERTILITY : undefined,
-    }),
-  );
+  return Object.values(TileType).filter((tt) => {
+    if (tt !== TileType.Soil) {
+      return cfg.canPlant({ type: tt, crop: null });
+    }
+    // 土地允许带肥力条件 (如西瓜要求肥力 > 5), 只要存在可种植肥力就视为可种在土地
+    for (let fertility = 0; fertility <= MAX_TILE_FERTILITY; fertility++) {
+      if (cfg.canPlant({ type: tt, crop: null, fertility })) return true;
+    }
+    return cfg.canPlant({ type: tt, crop: null, fertility: INITIAL_TILE_FERTILITY });
+  });
 }
 
 /**
