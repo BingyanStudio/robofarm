@@ -10,7 +10,7 @@ export class Shiitake extends BaseCrop {
   readonly description = '成熟后向四周散播 4 株新香菇，少量恢复土地肥力，生长周期固定且无需浇水。';
   readonly plantCost = 80;
   readonly fertilityCost = -2;
-  readonly value = 40;
+  readonly value = 80;
   readonly growCyclesBase = 20;
   readonly thirstCountBase = 0; // 无需浇水
   readonly color = '#c0846a';
