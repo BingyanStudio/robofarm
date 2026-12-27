@@ -82,18 +82,12 @@ packages/
 
 ```bash
 bun install
-
-# 终端 1: 增量编译共享包 (修改 shared 源码后需重新构建, 亦可保持 tsc -w 运行)
-bun run dev:shared
-
-# 终端 2: 启动后端 (默认端口 3001)
-bun run dev:backend
-
-# 终端 3: 启动前端开发服务器 (默认端口 5173, 已配置代理到后端)
-bun run dev:frontend
+bun dev
 ```
 
-访问 http://localhost:5173 。
+`bun dev` 会同时启动 shared 增量编译、后端热重载（端口 3001）与前端 Vite 开发服务器（端口 5173，已代理后端接口），修改代码后自动刷新或重启。访问 http://localhost:5173 。
+
+需要单独调试时，仍可分别运行 `bun run dev:shared`、`bun run dev:backend`、`bun run dev:frontend`。
 
 未配置 GitHub OAuth 时，后端进入**开发模式**，所有请求自动以 `local-dev` 身份登录。如需启用真实登录，将 `packages/backend/.env.example` 复制为 `.env` 并填写 `GITHUB_CLIENT_ID` 与 `GITHUB_CLIENT_SECRET`。
 
@@ -105,6 +99,7 @@ bun run dev:frontend
 | `bun run package` | 构建并生成可独立部署的 `release/` 目录（前端产物 + 后端单文件 + 启动脚本） |
 | `bun run test` | 运行 shared 与 backend 的全部测试（Bun test） |
 | `bun run typecheck` | 对所有包执行 `tsc --noEmit` |
+| `bun dev` | 一键启动完整开发环境（shared 监听 + 后端热重载 + 前端 Vite） |
 | `bun run dev:shared` | 共享包增量编译（tsc -w） |
 | `bun run dev:backend` | 后端热重载（bun --watch） |
 | `bun run dev:frontend` | 前端开发服务器（vite） |

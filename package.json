@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "bun scripts/dev.mjs",
     "build": "bun run build:shared && bun run build:backend && bun run build:frontend",
     "build:shared": "bun run --filter @robofarm/shared build",
     "build:backend": "bun run --filter @robofarm/backend build",

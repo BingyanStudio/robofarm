@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "bun x --bun tsc -p tsconfig.json",
-    "dev": "bun x --bun tsc -w -p tsconfig.json",
+    "dev": "bun x --bun tsc -w --preserveWatchOutput -p tsconfig.json",
     "test": "bun test",
     "typecheck": "bun x --bun tsc --noEmit -p tsconfig.json"
   },

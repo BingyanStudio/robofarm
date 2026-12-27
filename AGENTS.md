@@ -29,6 +29,8 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
   (含 runner.worker.js 的 esbuild 打包)。
 - `bun run typecheck` — 先构建 shared 声明, 再对 shared / backend / frontend 执行类型检查。
 - `bun run build` — 按 shared → backend → frontend 顺序构建全部产物。
+- `bun dev` / `bun run dev` — 一键启动开发环境: 先构建 shared 与 runner worker, 再并行运行
+  shared tsc -w、后端 bun --watch 与前端 Vite (5173, 代理到后端 3001)。
 - `bun run build:shared` / `bun run dev:shared` — 构建 shared 的 dist (开发时 tsc -w 监听)。
 - `bun run dev:backend` — 启动后端开发服务 (bun --watch, 端口 3001)。
 - `bun run dev:frontend` — 启动前端 Vite 开发服务, 未配置 `GITHUB_CLIENT_ID` 时后端进入开发模式, 所有请求自动以 `local-dev` 登录。
