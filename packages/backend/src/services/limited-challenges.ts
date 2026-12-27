@@ -11,15 +11,22 @@ import {
   findActiveLimitedChallenge,
   findSpecialCovering,
   getLimitedChallengeById,
+  getMetaValue,
   getSingleBest,
   leaderboard,
   listLimitedChallenges,
   recordSingleSubmission,
   setLimitedChallengeStatus,
+  setMetaValue,
   upsertLimitedChallenge,
   upsertSingleChallengeRecord,
 } from '../db';
-import { drawChallengeSeed, generateWeeklySnapshot } from './limited-generator';
+import {
+  drawChallengeSeed,
+  drawWeeklyPreset,
+  generateWeeklySnapshot,
+  type PresetBagState,
+} from './limited-generator';
 import { limitedRowToSnapshot } from './limited-model';
 import {
   WEEK_MS,
@@ -52,17 +59,40 @@ export function cancelCoveredWeeklyBySpecial(startAt: number, endAt: number): st
   return cancelled;
 }
 
+const PRESET_STATE_KEY = 'limited.presetState';
+
+function readPresetState(): PresetBagState {
+  const raw = getMetaValue(PRESET_STATE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<PresetBagState>;
+      return {
+        remaining: Array.isArray(parsed.remaining) ? parsed.remaining : [],
+        last: typeof parsed.last === 'string' ? parsed.last : null,
+      };
+    } catch {
+      // 状态损坏时回退到最近一次生成的周挑战预设
+    }
+  }
+  const latestWeekly = listLimitedChallenges()
+    .filter((r) => r.kind === 'weekly' && r.source === 'generated' && r.preset)
+    .sort((a, b) => b.start_at - a.start_at)[0];
+  return { remaining: [], last: latestWeekly?.preset ?? null };
+}
+
 export function saveGeneratedWeekly(
   slot: WeeklySlot,
   seed = drawChallengeSeed(),
 ): LimitedChallengeSnapshot {
   const id = weeklyChallengeId(slot.startAt);
+  const presetChoice = drawWeeklyPreset(seed, readPresetState());
   const snapshot = generateWeeklySnapshot({
     seed,
     id,
     startAt: slot.startAt,
     endAt: slot.endAt,
     maxTurns: DEFAULT_MAX_TURNS,
+    preset: presetChoice.preset,
   });
   upsertLimitedChallenge({
     id: snapshot.id,
@@ -78,8 +108,9 @@ export function saveGeneratedWeekly(
     source: snapshot.source,
     status: 'scheduled',
   });
+  setMetaValue(PRESET_STATE_KEY, JSON.stringify(presetChoice.state));
   log(
-    `生成每周挑战 id=${snapshot.id} preset=${snapshot.preset} 周期=${formatLocalDateTime(snapshot.startAt, weeklyTimezone())} ~ ${formatLocalDateTime(snapshot.endAt, weeklyTimezone())} 种子指纹=${seed.subarray(0, 8).toString('hex')}`,
+    `生成每周挑战 id=${snapshot.id} preset=${snapshot.preset} 剩余预设袋=[${presetChoice.state.remaining.join(',')}] 周期=${formatLocalDateTime(snapshot.startAt, weeklyTimezone())} ~ ${formatLocalDateTime(snapshot.endAt, weeklyTimezone())} 种子指纹=${seed.subarray(0, 8).toString('hex')}`,
   );
   return snapshot;
 }

@@ -175,6 +175,45 @@ export function generateWeatherSchedule(seed: Buffer, maxTurns = DEFAULT_MAX_TUR
   return out.slice(0, maxTurns);
 }
 
+export interface PresetBagState {
+  remaining: LimitedPreset[];
+  last: string | null;
+}
+
+function isLimitedPreset(value: unknown): value is LimitedPreset {
+  return typeof value === 'string' && (LIMITED_PRESETS as readonly string[]).includes(value);
+}
+
+function shufflePresets(seed: Buffer): LimitedPreset[] {
+  const rng = new SeededRng(Buffer.concat([seed, Buffer.from('preset-bag')]));
+  const bag = [...LIMITED_PRESETS];
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  return bag;
+}
+
+/** 洗牌袋选预设: 一轮内不重复随机遍历, 且保证与上一次预设不同 */
+export function drawWeeklyPreset(
+  seed: Buffer,
+  state: PresetBagState,
+): { preset: LimitedPreset; state: PresetBagState } {
+  let bag = state.remaining.filter(isLimitedPreset);
+  bag = [...new Set(bag)];
+  if (bag.length === 0) bag = shufflePresets(seed);
+  if (bag[0] === state.last) {
+    if (bag.length > 1) {
+      [bag[0], bag[1]] = [bag[1], bag[0]];
+    } else {
+      bag = shufflePresets(seed);
+      if (bag[0] === state.last) [bag[0], bag[1]] = [bag[1], bag[0]];
+    }
+  }
+  const preset = bag.shift()!;
+  return { preset, state: { remaining: bag, last: preset } };
+}
+
 export function generateWeeklySnapshot(params: {
   seed: Buffer;
   id: string;
@@ -182,9 +221,11 @@ export function generateWeeklySnapshot(params: {
   endAt: number;
   maxTurns?: number;
   title?: string;
+  /** 指定预设 (调度器按洗牌袋传入); 缺省按种子随机 */
+  preset?: LimitedPreset;
 }): LimitedChallengeSnapshot {
   const rng = new SeededRng(Buffer.concat([params.seed, Buffer.from('preset')]));
-  const preset = rng.pick(LIMITED_PRESETS);
+  const preset = params.preset ?? rng.pick(LIMITED_PRESETS);
   const maxTurns = params.maxTurns ?? DEFAULT_MAX_TURNS;
   return {
     id: params.id,

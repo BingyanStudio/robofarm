@@ -11,7 +11,12 @@ import {
   upsertUserByLogin,
 } from '../src/db';
 import { scanLimitedEvents } from '../src/services/limited-events';
-import { generateWeeklySnapshot, generateWeatherSchedule } from '../src/services/limited-generator';
+import {
+  LIMITED_PRESETS,
+  drawWeeklyPreset,
+  generateWeeklySnapshot,
+  generateWeatherSchedule,
+} from '../src/services/limited-generator';
 import { tickLimitedChallenges } from '../src/services/limited-challenges';
 import {
   WEEK_MS,
@@ -122,6 +127,23 @@ describe('限时挑战生成器与调度', () => {
     expect(eventCounts.some((c) => c === 0)).toBe(true);
   });
 
+  it('预设洗牌袋: 相邻不同且每轮不重复遍历所有预设', () => {
+    let state = { remaining: [], last: null } as {
+      remaining: (typeof LIMITED_PRESETS)[number][];
+      last: string | null;
+    };
+    const seq: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      const r = drawWeeklyPreset(Buffer.from([i, 7, i + 1]), state);
+      expect(r.preset).not.toBe(state.last);
+      state = r.state;
+      seq.push(r.preset);
+    }
+    for (let i = 0; i + 2 < seq.length; i += 3) {
+      expect(new Set(seq.slice(i, i + 3)).size).toBe(3);
+    }
+  });
+
   it('周日 23:55 边界计算正确 (Asia/Shanghai)', () => {
     const sun = zonedTimeToUtc(2026, 12, 20, 23, 55);
     expect(weeklySlotFor(sun).startAt).toBe(sun);
@@ -154,6 +176,7 @@ describe('限时挑战生成器与调度', () => {
     await tickLimitedChallenges(boundary - 55 * 60 * 1000, { seed: Buffer.alloc(32, 2) });
     const nextWeeklyId = weeklyChallengeId(boundary);
     expect(getLimitedChallengeById(nextWeeklyId)?.status).toBe('scheduled');
+    expect(getLimitedChallengeById(nextWeeklyId)?.preset).not.toBe(weekly?.preset);
 
     // 导入整周特殊活动，取消已预生成的下一周挑战
     writeEvent('christmas.json', validEvent(boundary));

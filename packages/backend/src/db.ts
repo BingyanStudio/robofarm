@@ -914,3 +914,21 @@ export function cancelLimitedChallenge(id: string): void {
     )
     .run(id);
 }
+
+// ---------------------------------------------------------------------------
+// 通用 meta 键值存取 (限时挑战预设洗牌袋状态等)
+// ---------------------------------------------------------------------------
+
+export function getMetaValue(key: string): string | null {
+  const row = getDb().prepare('SELECT value FROM meta WHERE key = ?').get(key) as unknown as
+    { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export function setMetaValue(key: string, value: string): void {
+  getDb()
+    .prepare(
+      'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    )
+    .run(key, value);
+}
