@@ -4,7 +4,13 @@
 import { Renderer } from './renderer';
 import { GameView } from './game-layout';
 import { el, sleep } from '../ui/ui';
-import { replayEvents, createSingleWorld, snapshotOf, TURN_INTERVAL_MS } from '@robofarm/shared';
+import {
+  replayEvents,
+  createSingleWorld,
+  createSingleWorldFromMap,
+  snapshotOf,
+  TURN_INTERVAL_MS,
+} from '@robofarm/shared';
 import type { GameEvent, ReplayFile } from '@robofarm/shared';
 
 /** Pause after the replay finishes before looping back. */
@@ -14,6 +20,7 @@ interface ShowcaseData {
   groups: GameEvent[][];
   maxTurns: number;
   result: ReplayFile['result'];
+  initial: ReturnType<typeof snapshotOf>;
 }
 
 let showcasePromise: Promise<ShowcaseData | null> | null = null;
@@ -40,7 +47,17 @@ function loadShowcase(): Promise<ShowcaseData | null> {
           }
         }
         if (cur.length) groups.push(cur);
-        return { groups, maxTurns: file.maxTurns, result: file.result };
+        const initial =
+          file.mode === 'single' && file.challenge
+            ? snapshotOf(
+                createSingleWorldFromMap(
+                  file.challenge.map,
+                  file.challenge.maxTurns ?? file.maxTurns,
+                  file.challenge.weather,
+                ),
+              )
+            : snapshotOf(createSingleWorld(file.maxTurns));
+        return { groups, maxTurns: file.maxTurns, result: file.result, initial };
       } catch {
         return null;
       }
@@ -66,8 +83,8 @@ export function mountMenuShowcase(host: HTMLElement): () => void {
 
   // Turn 0 backdrop: the fresh single-player world (spawn points / terrain).
   const maxTurns = 500;
-  const initial = snapshotOf(createSingleWorld(maxTurns));
-  view.apply([{ type: 'snapshot', state: initial }]);
+  let sceneInitial = snapshotOf(createSingleWorld(maxTurns));
+  view.apply([{ type: 'snapshot', state: sceneInitial }]);
   // Hold the map invisible until the size-wait below finishes and the enter animation starts.
   renderer.holdSceneFadeOut();
 
@@ -82,10 +99,14 @@ export function mountMenuShowcase(host: HTMLElement): () => void {
       if (performance.now() - waitStart > 5000) break;
       await sleep(16);
     }
-    // 1. Scene enter animation, then start the replay.
-    await renderer.playSceneEnter();
-    if (!alive()) return;
+    // 1. Load the bundled replay first so the enter animation already shows its map/weather.
     const data = await loadShowcase();
+    if (!alive()) return;
+    if (data) {
+      sceneInitial = data.initial;
+      view.apply([{ type: 'snapshot', state: sceneInitial }]);
+    }
+    await renderer.playSceneEnter();
     if (!alive()) return;
     if (!data) {
       // Replay unavailable (e.g. network hiccup): hold the static map and retry later.
@@ -110,7 +131,7 @@ export function mountMenuShowcase(host: HTMLElement): () => void {
     if (!alive()) return;
     await renderer.playSceneExit();
     if (!alive()) return;
-    view.apply([{ type: 'snapshot', state: initial }]);
+    view.apply([{ type: 'snapshot', state: sceneInitial }]);
     status.textContent = '';
     void loop();
   }
