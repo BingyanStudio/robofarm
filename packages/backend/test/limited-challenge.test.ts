@@ -125,6 +125,35 @@ describe('限时挑战生成器与调度', () => {
       eventCounts.push(events);
     }
     expect(eventCounts.some((c) => c === 0)).toBe(true);
+    // 湖泊预设: 湖水周围一圈沙地, 而不是整张地图外围一圈沙地
+    const lake = generateWeeklySnapshot({
+      seed,
+      id: 'lake',
+      startAt,
+      endAt: startAt + WEEK_MS,
+      preset: '湖泊',
+    });
+    const lakeGrid = lake.map.map((row) => [...row]);
+    for (let y = 0; y < 7; y++) {
+      for (let x = 0; x < 7; x++) {
+        if (lakeGrid[y][x] !== '~') continue;
+        let hasSandNeighbor = false;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            if (lakeGrid[y + dy]?.[x + dx] === 's') hasSandNeighbor = true;
+          }
+        }
+        expect(hasSandNeighbor).toBe(true);
+      }
+    }
+    // 四个角不再是强制沙地 (外圈只保留湖水周围的沙地)
+    expect(
+      lakeGrid[0][0] === 's' &&
+        lakeGrid[0][6] === 's' &&
+        lakeGrid[6][0] === 's' &&
+        lakeGrid[6][6] === 's',
+    ).toBe(false);
   });
 
   it('预设洗牌袋: 相邻不同且每轮不重复遍历所有预设', () => {

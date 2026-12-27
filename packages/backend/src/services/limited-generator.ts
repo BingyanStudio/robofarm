@@ -99,19 +99,41 @@ function generateMap(seed: Buffer, preset: LimitedPreset): string[] {
         else if (n > 0.62) ch = 'a';
         else ch = 's';
       } else {
-        // 湖泊: 外围沙地、中间水域、其余土地及少量盐碱地
-        const border = x === 0 || x === 6 || y === 0 || y === 6;
+        // 湖泊: 中间水域, 湖水外圈再铺一层沙地, 其他区域为土地/少量盐碱地
         const d = Math.hypot(x - lakeCx, y - lakeCy);
-        const radius = 2.15 + (n - 0.5) * 0.9;
-        if (border) ch = 's';
+        const radius = 1.18 + (n - 0.5) * 0.12;
+        if (x === 3 && y === 3) ch = '.';
         else if (d <= radius) ch = '~';
-        else if (n > 0.88) ch = 'a';
+        else if (n > 0.9) ch = 'a';
         else ch = '.';
       }
       if (x === 3 && y === 3 && ch === '~') ch = '.';
       chars.push(ch);
     }
     grid.push(chars);
+  }
+
+  if (preset === '湖泊') {
+    // 湖水周围一圈 (含斜向) 铺沙地, 不再把整张图外围设为沙地
+    const isWater = (x: number, y: number): boolean => grid[y]?.[x] === '~';
+    const ring: { x: number; y: number }[] = [];
+    for (let y = 0; y < 7; y++) {
+      for (let x = 0; x < 7; x++) {
+        if (grid[y][x] === '~') continue;
+        let touchesWater = false;
+        for (let dy = -1; dy <= 1 && !touchesWater; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            if (isWater(x + dx, y + dy)) {
+              touchesWater = true;
+              break;
+            }
+          }
+        }
+        if (touchesWater) ring.push({ x, y });
+      }
+    }
+    for (const { x, y } of ring) grid[y][x] = 's';
   }
 
   // 每张图至少 4 格水: 不足时按噪声最低的非中心格补为水池 (保持水域成片)
