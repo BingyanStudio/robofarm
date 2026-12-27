@@ -10,13 +10,38 @@ import type { PlayerView } from '@robofarm/shared/player';
 
 // Globals to shadow (set to undefined). globalThis / self are not shadowed (esbuild output may reference them).
 const SHADOWED_GLOBALS = [
-  'fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts',
-  'indexedDB', 'caches', 'navigator', 'location', 'document', 'window',
-  'postMessage', 'close', 'onmessage',
-  'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'setImmediate',
-  'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame',
-  'Worker', 'SharedWorker', 'BroadcastChannel', 'MessageChannel', 'MessagePort',
-  'process', 'require', 'module', 'global', 'Buffer',
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'EventSource',
+  'importScripts',
+  'indexedDB',
+  'caches',
+  'navigator',
+  'location',
+  'document',
+  'window',
+  'postMessage',
+  'close',
+  'onmessage',
+  'setTimeout',
+  'setInterval',
+  'clearTimeout',
+  'clearInterval',
+  'setImmediate',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'Worker',
+  'SharedWorker',
+  'BroadcastChannel',
+  'MessageChannel',
+  'MessagePort',
+  'process',
+  'require',
+  'module',
+  'global',
+  'Buffer',
 ];
 
 let currentView: PlayerView | null = null;
@@ -24,7 +49,13 @@ const { api, ops, console: safeConsole, drainLogs } = playerApiFactory(() => cur
 let runFn: ((droneId: number) => unknown) | null = null;
 
 self.onmessage = (e: MessageEvent) => {
-  const msg = e.data as { type: string; seq?: number; js?: string; droneId?: number; view?: PlayerView };
+  const msg = e.data as {
+    type: string;
+    seq?: number;
+    js?: string;
+    droneId?: number;
+    view?: PlayerView;
+  };
   if (msg.type === 'load') {
     try {
       const paramNames = [...Object.keys(api), ...Object.keys(ops), 'console', ...SHADOWED_GLOBALS];
@@ -32,16 +63,27 @@ self.onmessage = (e: MessageEvent) => {
         (msg.js ?? '') +
         '\n;return typeof __ROBOFARM__ !== "undefined" && __ROBOFARM__ ? __ROBOFARM__.__robofarm_run : null;';
       const fn = new Function(...paramNames, body);
-      const args = [...Object.values(api), ...Object.values(ops), safeConsole, ...SHADOWED_GLOBALS.map(() => undefined)];
+      const args = [
+        ...Object.values(api),
+        ...Object.values(ops),
+        safeConsole,
+        ...SHADOWED_GLOBALS.map(() => undefined),
+      ];
       const loaded = fn(...args);
       runFn = typeof loaded === 'function' ? (loaded as (id: number) => unknown) : null;
       self.postMessage({ type: 'loaded', ok: runFn !== null });
       if (!runFn) {
-        self.postMessage({ type: 'load-error', message: '未找到 run(droneId) 函数: 请定义 function run(droneId) { ... }' });
+        self.postMessage({
+          type: 'load-error',
+          message: '未找到 run(droneId) 函数: 请定义 function run(droneId) { ... }',
+        });
       }
     } catch (err) {
       runFn = null;
-      self.postMessage({ type: 'load-error', message: err instanceof Error ? err.message : String(err) });
+      self.postMessage({
+        type: 'load-error',
+        message: err instanceof Error ? err.message : String(err),
+      });
     }
     return;
   }
@@ -54,7 +96,13 @@ self.onmessage = (e: MessageEvent) => {
       const logs = drainLogs();
       const normalized = normalizeOp(raw);
       if (normalized.ok) {
-        self.postMessage({ type: 'result', seq: msg.seq, operation: normalized.op ?? null, durationMs, logs });
+        self.postMessage({
+          type: 'result',
+          seq: msg.seq,
+          operation: normalized.op ?? null,
+          durationMs,
+          logs,
+        });
       } else {
         self.postMessage({ type: 'result-error', seq: msg.seq, message: normalized.error, logs });
       }

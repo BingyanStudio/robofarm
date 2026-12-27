@@ -88,8 +88,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(circle at 18% 10%, rgba(111, 191, 115, 0.07), transparent 34%),
-    var(--bg-panel);
+    radial-gradient(circle at 18% 10%, rgba(111, 191, 115, 0.07), transparent 34%), var(--bg-panel);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -143,7 +142,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast);
 }
 
 .learn-node:hover {
@@ -273,7 +275,10 @@
 
 .tutorial-api-link {
   cursor: pointer;
-  transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast);
+  transition:
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    background var(--dur-fast);
 }
 
 .tutorial-api-link:hover {

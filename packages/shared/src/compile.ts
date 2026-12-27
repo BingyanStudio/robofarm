@@ -93,7 +93,7 @@ export interface CompileError {
 export type CompileResult = { ok: true; js: string } | { ok: false; errors: CompileError[] };
 
 function fmtErrors(
-  errors: { text: string; location?: { line?: number; column?: number } | null }[]
+  errors: { text: string; location?: { line?: number; column?: number } | null }[],
 ): CompileError[] {
   return errors.map((e) => ({
     message: e.text,

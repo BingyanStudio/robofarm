@@ -8,20 +8,32 @@ export function menuScreen(root: HTMLElement): () => void {
   root.replaceChildren();
 
   const hero = el('div', { class: 'menu-hero' }, [
-    el('button', {
-      class: 'btn-hero',
-      onClick: () => (location.hash = '#/single'),
-    }, [
-      el('img', { class: 'hero-icon hero-icon-single', src: '/sprites/icon_single.svg', alt: '' }),
-      el('span', { class: 'hero-label', text: '单人模式' }),
-    ]),
-    el('button', {
-      class: 'btn-hero',
-      onClick: () => (location.hash = '#/match'),
-    }, [
-      el('img', { class: 'hero-icon hero-icon-match', src: '/sprites/icon_match.svg', alt: '' }),
-      el('span', { class: 'hero-label', text: '多人竞技' }),
-    ]),
+    el(
+      'button',
+      {
+        class: 'btn-hero',
+        onClick: () => (location.hash = '#/single'),
+      },
+      [
+        el('img', {
+          class: 'hero-icon hero-icon-single',
+          src: '/sprites/icon_single.svg',
+          alt: '',
+        }),
+        el('span', { class: 'hero-label', text: '单人模式' }),
+      ],
+    ),
+    el(
+      'button',
+      {
+        class: 'btn-hero',
+        onClick: () => (location.hash = '#/match'),
+      },
+      [
+        el('img', { class: 'hero-icon hero-icon-match', src: '/sprites/icon_match.svg', alt: '' }),
+        el('span', { class: 'hero-label', text: '多人竞技' }),
+      ],
+    ),
   ]);
 
   // Remaining entries stacked one per row below the hero buttons (simulate has moved into the "multiplayer" page)
@@ -43,23 +55,33 @@ export function menuScreen(root: HTMLElement): () => void {
     grid,
     // el('div', { class: 'menu-mcp' }, [mcpCollapse('Agent 接入')]), // MCP Card temporarily hidden (see agent/TODO.md)
     el('div', { class: 'menu-footer' }, [
-      el('a', {
-        class: 'menu-powered',
-        href: 'https://www.bingyan.net/',
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      }, [
-        el('img', { class: 'bystudio-logo', src: '/sprites/bystudio-logo.webp', alt: 'Bingyan Studio' }),
-        el('span', { text: '© Powered by Bingyan Studio' }),
-      ]),
-      el('a', {
-        class: 'menu-ghost',
-        href: 'https://github.com/BingyanStudio/robofarm',
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      }, [
-        el('img', { class: 'ghost-icon', src: '/sprites/github.svg', alt: 'GitHub' }),
-      ]),
+      el(
+        'a',
+        {
+          class: 'menu-powered',
+          href: 'https://www.bingyan.net/',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+        [
+          el('img', {
+            class: 'bystudio-logo',
+            src: '/sprites/bystudio-logo.webp',
+            alt: 'Bingyan Studio',
+          }),
+          el('span', { text: '© Powered by Bingyan Studio' }),
+        ],
+      ),
+      el(
+        'a',
+        {
+          class: 'menu-ghost',
+          href: 'https://github.com/BingyanStudio/robofarm',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+        [el('img', { class: 'ghost-icon', src: '/sprites/github.svg', alt: 'GitHub' })],
+      ),
     ]),
   ]);
 
@@ -73,7 +95,7 @@ export function menuScreen(root: HTMLElement): () => void {
   gsap.fromTo(
     items,
     { opacity: 0, y: 18 },
-    { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power3.out' }
+    { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power3.out' },
   );
   return disposeShowcase;
 }

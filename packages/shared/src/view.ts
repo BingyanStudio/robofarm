@@ -3,14 +3,7 @@
 // 使双方都以"自己的半场在左侧"的同一个坐标系编程。
 // 这是前后端执行结果一致性的关键: 双方无论在前端本地还是后端执行,
 // 都调用同一个 buildPlayerView。
-import {
-  DroneInfo,
-  Frame,
-  PlayerView,
-  Position,
-  TileInfo,
-  WorldState,
-} from './types';
+import { DroneInfo, Frame, PlayerView, Position, TileInfo, WorldState } from './types';
 import { cropInfo } from './registry';
 import { DRONE_LIMIT } from './config';
 import { mirrorPosition, samePos } from './maps';
@@ -34,7 +27,7 @@ export function buildPlayerView(
   world: WorldState,
   playerIndex: number,
   droneIndex: number,
-  frame: Frame
+  frame: Frame,
 ): PlayerView {
   const width = world.map[0].length;
   const height = world.map.length;
@@ -121,7 +114,7 @@ export function snapshotOf(world: WorldState) {
         crop: tile.crop
           ? cropInfo(tile.crop.type, tile.crop.state, tile.crop.growthRemaining)
           : null,
-      }))
+      })),
     ),
     drones: world.drones.map((d) => ({
       id: d.id,
@@ -130,7 +123,9 @@ export function snapshotOf(world: WorldState) {
       water: d.water,
       energy: d.energy,
       bounty: d.bounty,
-      interceptTarget: d.interceptTarget ? ([d.interceptTarget[0], d.interceptTarget[1]] as Position) : null,
+      interceptTarget: d.interceptTarget
+        ? ([d.interceptTarget[0], d.interceptTarget[1]] as Position)
+        : null,
     })),
     players: world.players.map((p) => ({ id: p.id, money: p.money, alive: p.alive })),
   };

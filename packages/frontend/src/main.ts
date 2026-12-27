@@ -111,13 +111,11 @@ async function route(): Promise<void> {
   // 路由内部的 query 变化 (如手册切换章节): 交给当前 screen.update 就地更新,
   // 不销毁/重建页面 (保留侧边栏 DOM、滚动位置、搜索框等状态)。
   if (key === currentRouteKey && currentHandle?.update) {
-    let handled = false;
     try {
-      handled = currentHandle.update(params);
+      if (currentHandle.update(params)) return;
     } catch {
-      handled = false;
+      // 更新失败时回退为完整重建页面
     }
-    if (handled) return;
   }
   const loginError = params.get('login_error');
   if (loginError) {
@@ -147,7 +145,12 @@ async function route(): Promise<void> {
     setTopActions([]);
     setTopbarBack('#/menu', '返回菜单');
     document.querySelectorAll('.modal-overlay').forEach((node) => node.remove());
-    content.replaceChildren(el('p', { class: 'hint', text: `页面加载失败: ${err instanceof Error ? err.message : String(err)}` }));
+    content.replaceChildren(
+      el('p', {
+        class: 'hint',
+        text: `页面加载失败: ${err instanceof Error ? err.message : String(err)}`,
+      }),
+    );
     return;
   }
   if (seq !== routeSeq) return; // 加载期间已切换到其他路由

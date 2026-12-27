@@ -57,7 +57,10 @@ export abstract class LineWaterOp extends DroneOperation {
       drone.water -= 1;
       count++;
     }
-    return { ok: true, message: count === 0 ? '没有浇到任何作物 (水耗尽或范围内无缺水作物)' : undefined };
+    return {
+      ok: true,
+      message: count === 0 ? '没有浇到任何作物 (水耗尽或范围内无缺水作物)' : undefined,
+    };
   }
 }
 
@@ -80,7 +83,13 @@ export abstract class LinePlantOp extends DroneOperation {
     for (const pos of lineRangePositions(drone.position, axis, world)) {
       if (plantIdx >= plants.length) break;
       if (!tryPlantAt(world, drone, pos, plants[plantIdx], events)) continue;
-      events.push({ type: 'plant', drone: drone.id, pos: [pos[0], pos[1]], crop: plants[plantIdx], via: axis });
+      events.push({
+        type: 'plant',
+        drone: drone.id,
+        pos: [pos[0], pos[1]],
+        crop: plants[plantIdx],
+        via: axis,
+      });
       plantIdx++;
       count++;
     }

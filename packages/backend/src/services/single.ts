@@ -3,7 +3,16 @@
 import { compilePlayerCode, SINGLE_CHALLENGE, ReplayFile, codeByteLength } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
 import { runMatch } from './match-runner';
-import { listSingleHistory, leaderboard, recordSingleSubmission, getSingleSubmission, ensureCwd, userRank, listLeaderboardSnapshots, LEADERBOARD_VERSION } from '../db';
+import {
+  listSingleHistory,
+  leaderboard,
+  recordSingleSubmission,
+  getSingleSubmission,
+  ensureCwd,
+  userRank,
+  listLeaderboardSnapshots,
+  LEADERBOARD_VERSION,
+} from '../db';
 import { availableParallelism } from 'node:os';
 
 const stamp = () => new Date().toISOString();
@@ -49,7 +58,7 @@ function statusOf(userId: number): ValidationStatus {
  */
 export async function startValidation(
   userId: number,
-  code: string
+  code: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const st = statusOf(userId);
   if (st.busy) return { ok: false, error: '已有程序正在运行, 请等待完成' };
@@ -91,7 +100,9 @@ async function runValidation(userId: number, code: string): Promise<void> {
       // 每局独立 worker: 玩家代码的模块级状态不跨局残留
       program = new NodeProgram(compiled.js);
       await program.load();
-      console.log(`[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${SINGLE_CHALLENGE.maxTurns} 回合)`);
+      console.log(
+        `[${stamp()}] [single] user=${userId} 开始第 ${i + 1}/${total} 局验证 (seed=${seed}, ${SINGLE_CHALLENGE.maxTurns} 回合)`,
+      );
       const { controller, recorder, endResult } = await runMatch({
         mode: 'single',
         players: [{ name: '玩家', frame: 'normal', priority, program }],
@@ -141,19 +152,25 @@ async function runValidation(userId: number, code: string): Promise<void> {
       st.runs = runScores;
     }
     // 多局回放 (含各局得分) 一起入库; 旧记录为单个 ReplayFile, 读取时兼容
-    let replayJson: string | null = null;
+    let replayJson: string | null;
     try {
       replayJson = JSON.stringify({ scores: runScores, replays: runReplays });
     } catch {
       replayJson = null; // 录制失败不阻塞入库
     }
     recordSingleSubmission(userId, code, score, error, replayJson);
-    console.log(`[${stamp()}] [single] user=${userId} 验证完成 score=${score ?? '-'} runs=[${runScores.join(', ')}]${error ? ` error=${error}` : ''}`);
+    console.log(
+      `[${stamp()}] [single] user=${userId} 验证完成 score=${score ?? '-'} runs=[${runScores.join(', ')}]${error ? ` error=${error}` : ''}`,
+    );
   }
 }
 
 /** 下载某条单人提交的回放文件; run 指定取第几局 (0 起), 旧记录 (单局) 忽略该参数 */
-export function singleReplay(submissionId: number, userId: number, run = 0): { file: unknown } | { error: string } {
+export function singleReplay(
+  submissionId: number,
+  userId: number,
+  run = 0,
+): { file: unknown } | { error: string } {
   const row = getSingleSubmission(submissionId, userId);
   if (!row) return { error: '记录不存在' };
   if (!row.replay) return { error: '该记录没有回放' };
@@ -207,7 +224,10 @@ export function singleLeaderboard(userId: number | null) {
   }));
   const tabs = listLeaderboardSnapshots().map((s) => ({
     version: s.version,
-    entries: (JSON.parse(s.payload) as { name: string; score: number }[]).map((e) => ({ ...e, me: false })),
+    entries: (JSON.parse(s.payload) as { name: string; score: number }[]).map((e) => ({
+      ...e,
+      me: false,
+    })),
   }));
   tabs.push({ version: LEADERBOARD_VERSION, entries: live });
   return { tabs };

@@ -168,13 +168,10 @@ describe('engine: 移动与仲裁', () => {
     const w = combat();
     // drone0 (3,2) 与 drone2 (5,2) 同时争抢 (4,2)
     w.drones[2].position = [5, 2];
-    const events = stepTurn(
-      w,
-      {
-        0: { op: { type: 'move', to: [4, 2] }, priority: 20 },
-        2: { op: { type: 'move', to: [4, 2] }, priority: 5 },
-      } as any
-    );
+    const events = stepTurn(w, {
+      0: { op: { type: 'move', to: [4, 2] }, priority: 20 },
+      2: { op: { type: 'move', to: [4, 2] }, priority: 5 },
+    } as any);
     expect(eventsOfType(events, 'move')).toHaveLength(1);
     expect(w.drones[2].position).toEqual([4, 2]); // 优先级更高者成功
     expect(w.drones[0].position).toEqual([3, 2]); // 失败者原地不动
@@ -183,13 +180,10 @@ describe('engine: 移动与仲裁', () => {
   it('两架无人机同时向不同方向移动互不影响', () => {
     const w = combat();
     // drone0 (3,2) -> (4,2), drone2 (10,2) -> (9,2)
-    const events = stepTurn(
-      w,
-      {
-        0: { op: { type: 'move', to: [4, 2] }, priority: 10 },
-        2: { op: { type: 'move', to: [9, 2] }, priority: 10 },
-      } as any
-    );
+    const events = stepTurn(w, {
+      0: { op: { type: 'move', to: [4, 2] }, priority: 10 },
+      2: { op: { type: 'move', to: [9, 2] }, priority: 10 },
+    } as any);
     expect(eventsOfType(events, 'move')).toHaveLength(2);
     expect(w.drones[0].position).toEqual([4, 2]);
     expect(w.drones[2].position).toEqual([9, 2]);
@@ -199,13 +193,10 @@ describe('engine: 移动与仲裁', () => {
     const w = combat();
     // drone0 (3,2) <-> drone2 (4,2): 双方目标都被对方占据, 均不移动
     w.drones[2].position = [4, 2];
-    const events = stepTurn(
-      w,
-      {
-        0: { op: { type: 'move', to: [4, 2] }, priority: 10 },
-        2: { op: { type: 'move', to: [3, 2] }, priority: 10 },
-      } as any
-    );
+    const events = stepTurn(w, {
+      0: { op: { type: 'move', to: [4, 2] }, priority: 10 },
+      2: { op: { type: 'move', to: [3, 2] }, priority: 10 },
+    } as any);
     expect(eventsOfType(events, 'move')).toHaveLength(0);
     expect(w.drones[0].position).toEqual([3, 2]);
     expect(w.drones[2].position).toEqual([4, 2]);
@@ -221,7 +212,12 @@ describe('engine: 移动与仲裁', () => {
     events = stepTurn(world, actions([0, { type: 'move', to: [3, 3] }]));
     expect(eventsOfType(events, 'invalid-op')).toHaveLength(1);
     // 相邻格 (含斜角) 合法
-    for (const to of [[2, 3], [4, 3], [2, 2], [4, 2]]) {
+    for (const to of [
+      [2, 3],
+      [4, 3],
+      [2, 2],
+      [4, 2],
+    ]) {
       world.drones[0].position = [3, 3];
       events = stepTurn(world, actions([0, { type: 'move', to }]));
       expect(eventsOfType(events, 'invalid-op')).toHaveLength(0);
@@ -241,7 +237,11 @@ describe('engine: 缺水机制 (无枯萎, 长期 Thirsty)', () => {
   it('缺水作物长期保持 Thirsty, 生长不推进; 浇水后从剩余进度继续生长', () => {
     const world = single();
     // 手动放一颗缺水作物: 还剩 2 周期成熟
-    placeCrop(world, [3, 3], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 2 });
+    placeCrop(world, [3, 3], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 2,
+    });
     // 长期不浇水: 保持 Thirsty, 不枯萎, 生长不推进
     for (let i = 0; i < 10; i++) {
       const events = stepTurn(world, actions([0, null]));
@@ -253,7 +253,7 @@ describe('engine: 缺水机制 (无枯萎, 长期 Thirsty)', () => {
 
     // 浇水后恢复生长; 浇水的当回合结束即完成一次生长 (2 -> 1)
     world.drones[0].water = 1;
-    let events = stepTurn(world, actions([0, { type: 'water' }]));
+    const events = stepTurn(world, actions([0, { type: 'water' }]));
     expect(eventsOfType(events, 'water')).toHaveLength(1);
     expect(world.map[3][3].crop?.state).toBe(CropState.Growing);
     expect(world.map[3][3].crop?.growthRemaining).toBe(1);
@@ -264,7 +264,11 @@ describe('engine: 缺水机制 (无枯萎, 长期 Thirsty)', () => {
 
   it('对非缺水作物浇水无效', () => {
     const world = single();
-    placeCrop(world, [3, 3], { type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 5 });
+    placeCrop(world, [3, 3], {
+      type: CropType.Strawberry,
+      state: CropState.Growing,
+      growthRemaining: 5,
+    });
     world.drones[0].water = 1;
     const events = stepTurn(world, actions([0, { type: 'water' }]));
     expect(eventsOfType(events, 'invalid-op')).toHaveLength(1);
@@ -297,7 +301,7 @@ describe('engine: 偷菜与拦截', () => {
   it('在对方半场收获进入临时资金池, 返回己方半场后入账', () => {
     const w = combat();
     // 在对方半场 (8,3) 放一颗成熟草莓, drone0 直接站在上面
-    placeCrop(w, [8, 3], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0});
+    placeCrop(w, [8, 3], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
     w.drones[0].position = [8, 3];
     let events = stepTurn(w, actions([0, { type: 'harvest' }]));
     const harvest = eventsOfType(events, 'harvest')[0] as any;
@@ -320,13 +324,10 @@ describe('engine: 偷菜与拦截', () => {
     w.drones[0].bounty = 5;
     // P2 的 drone2 在 (4,3), 本回合拦截 (5,3)
     // drone0 本回合移动到 (6,3)? 拦截目标需是回合结束时所在位置: 设目标 (5,3) 且 drone0 不动
-    const events = stepTurn(
-      w,
-      {
-        0: null,
-        2: { op: { type: 'intercept', at: [5, 3] }, priority: 5 },
-      } as any
-    );
+    const events = stepTurn(w, {
+      0: null,
+      2: { op: { type: 'intercept', at: [5, 3] }, priority: 5 },
+    } as any);
     const intercepts = eventsOfType(events, 'intercept') as any[];
     expect(intercepts).toHaveLength(1);
     expect(intercepts[0].bounty).toBe(5);
@@ -339,7 +340,7 @@ describe('engine: 偷菜与拦截', () => {
 
   it('在自己半场收获直接入账 (无资金池)', () => {
     const w = combat();
-    placeCrop(w, [3, 3], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0});
+    placeCrop(w, [3, 3], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
     w.drones[0].position = [3, 3];
     const events = stepTurn(w, actions([0, { type: 'harvest' }]));
     const harvest = eventsOfType(events, 'harvest')[0] as any;
@@ -387,7 +388,7 @@ describe('engine: 健壮性', () => {
 describe('engine: 能量机制', () => {
   it('Charge: 原地不动, 能量 +5, 上限 10', () => {
     const w = single();
-    let events = stepTurn(w, actions([0, { type: 'charge' }]));
+    const events = stepTurn(w, actions([0, { type: 'charge' }]));
     expect(eventsOfType(events, 'charge')).toHaveLength(1);
     expect(w.drones[0].energy).toBe(5);
     expect(w.drones[0].position).toEqual([3, 3]); // 原地不动
@@ -403,7 +404,11 @@ describe('engine: 能量机制', () => {
     w.drones[0].position = [3, 2];
     placeCrop(w, [2, 2], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
     placeCrop(w, [4, 2], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
-    placeCrop(w, [3, 2], { type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 1 });
+    placeCrop(w, [3, 2], {
+      type: CropType.Strawberry,
+      state: CropState.Growing,
+      growthRemaining: 1,
+    });
     const events = stepTurn(w, actions([0, { type: 'harvestRow' }]));
     expect(eventsOfType(events, 'harvest')).toHaveLength(2);
     expect(w.map[2][2].crop).toBeNull();
@@ -438,9 +443,21 @@ describe('engine: 能量机制', () => {
     w.drones[0].energy = 3;
     w.drones[0].water = 2;
     w.drones[0].position = [3, 2];
-    placeCrop(w, [2, 2], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 2 });
-    placeCrop(w, [3, 2], { type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 2 });
-    placeCrop(w, [4, 2], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 2 });
+    placeCrop(w, [2, 2], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 2,
+    });
+    placeCrop(w, [3, 2], {
+      type: CropType.Strawberry,
+      state: CropState.Growing,
+      growthRemaining: 2,
+    });
+    placeCrop(w, [4, 2], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 2,
+    });
     const events = stepTurn(w, actions([0, { type: 'waterRow' }]));
     expect(eventsOfType(events, 'water')).toHaveLength(2);
     expect(w.map[2][2].crop!.state).toBe(CropState.Growing);
@@ -454,8 +471,16 @@ describe('engine: 能量机制', () => {
     w.drones[0].energy = 3;
     w.drones[0].water = 1;
     w.drones[0].position = [3, 2];
-    placeCrop(w, [3, 1], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 2 }); // 范围内 (列距 1)
-    placeCrop(w, [3, 3], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 2 }); // 范围内 (列距 1)
+    placeCrop(w, [3, 1], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 2,
+    }); // 范围内 (列距 1)
+    placeCrop(w, [3, 3], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 2,
+    }); // 范围内 (列距 1)
     const events = stepTurn(w, actions([0, { type: 'waterCol' }]));
     expect(eventsOfType(events, 'water')).toHaveLength(1); // 1 格水
     expect(w.map[1][3].crop!.state).toBe(CropState.Growing);
@@ -468,7 +493,13 @@ describe('engine: 能量机制', () => {
     w.drones[0].position = [3, 1]; // 行 y=1, 中心 x=3 → 范围 x=2,3,4
     w.players[0].money = 200;
     placeCrop(w, [4, 1], { type: CropType.Wheat, state: CropState.Growing, growthRemaining: 10 }); // 已有作物
-    const events = stepTurn(w, actions([0, { type: 'plantRow', plants: [CropType.Strawberry, CropType.Grape, CropType.Pumpkin] }]));
+    const events = stepTurn(
+      w,
+      actions([
+        0,
+        { type: 'plantRow', plants: [CropType.Strawberry, CropType.Grape, CropType.Pumpkin] },
+      ]),
+    );
     const plants = eventsOfType(events, 'plant');
     expect(plants).toHaveLength(1); // x=2 水池跳过, x=3 草莓 (x=4 被占)
     expect(w.map[1][3].crop?.type).toBe(CropType.Strawberry);
@@ -495,7 +526,13 @@ describe('engine: 能量机制', () => {
     w.drones[0].energy = 3;
     w.drones[0].position = [3, 3]; // 列 x=3, 中心 y=3 → 范围 y=2,3,4
     w.players[0].money = 400; // 覆盖三种作物总成本 (0 + 20 + 300)
-    const events = stepTurn(w, actions([0, { type: 'plantCol', plants: [CropType.Strawberry, CropType.Grape, CropType.Pumpkin] }]));
+    const events = stepTurn(
+      w,
+      actions([
+        0,
+        { type: 'plantCol', plants: [CropType.Strawberry, CropType.Grape, CropType.Pumpkin] },
+      ]),
+    );
     const plants = eventsOfType(events, 'plant');
     expect(plants).toHaveLength(3);
     expect(w.map[2][3].crop?.type).toBe(CropType.Strawberry);
@@ -509,7 +546,10 @@ describe('engine: 能量机制', () => {
     const w = combat();
     w.drones[0].energy = 3;
     w.drones[0].position = [3, 2]; // 范围 x=2,3,4
-    const events = stepTurn(w, actions([0, { type: 'plantRow', plants: Array(5).fill(CropType.Strawberry) }]));
+    const events = stepTurn(
+      w,
+      actions([0, { type: 'plantRow', plants: Array(5).fill(CropType.Strawberry) }]),
+    );
     const plants = eventsOfType(events, 'plant');
     expect(plants).toHaveLength(3); // 只种中心 3 格
     expect(w.map[2][2].crop?.type).toBe(CropType.Strawberry);
@@ -750,7 +790,11 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
   it('香菇成熟: 按上右下左顺序分 4 回合各扩散 1 株 (跳过不可种植的方向)', () => {
     const w = single();
     placeCrop(w, [3, 3], { type: CropType.Shiitake, state: CropState.Growing, growthRemaining: 1 });
-    placeCrop(w, [2, 3], { type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 3 }); // 左: 已有作物
+    placeCrop(w, [2, 3], {
+      type: CropType.Strawberry,
+      state: CropState.Growing,
+      growthRemaining: 3,
+    }); // 左: 已有作物
     w.map[4][3] = { type: TileType.Water, crop: null }; // 下: 水池
     // 成熟回合: 进入扩散期 (spreadLeft=4), 不立即扩散
     stepTurn(w, actions([0, null]));
@@ -779,8 +823,16 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
   it('香菇: 实际生长周期 = 20 + 2×场上香菇总数 (种植时动态计算)', () => {
     const w = single();
     w.players[0].money = 200;
-    placeCrop(w, [3, 4], { type: CropType.Shiitake, state: CropState.Growing, growthRemaining: 10 });
-    placeCrop(w, [6, 4], { type: CropType.Shiitake, state: CropState.Growing, growthRemaining: 10 });
+    placeCrop(w, [3, 4], {
+      type: CropType.Shiitake,
+      state: CropState.Growing,
+      growthRemaining: 10,
+    });
+    placeCrop(w, [6, 4], {
+      type: CropType.Shiitake,
+      state: CropState.Growing,
+      growthRemaining: 10,
+    });
     w.drones[0].position = [3, 3]; // 土地
     // 场上已有 2 株 → 新种 1 株周期 = 20 + 2*2 = 24
     stepTurn(w, actions([0, { type: 'plant', crop: CropType.Shiitake }]));
@@ -797,7 +849,11 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
   it('香菇: 扩散出的新香菇同样按场上总数动态计算生长周期', () => {
     const w = single();
     placeCrop(w, [3, 3], { type: CropType.Shiitake, state: CropState.Growing, growthRemaining: 1 });
-    placeCrop(w, [3, 5], { type: CropType.Shiitake, state: CropState.Growing, growthRemaining: 10 }); // 场上另一株
+    placeCrop(w, [3, 5], {
+      type: CropType.Shiitake,
+      state: CropState.Growing,
+      growthRemaining: 10,
+    }); // 场上另一株
     stepTurn(w, actions([0, null])); // 成熟, 进入扩散期
     stepTurn(w, actions([0, null])); // 第 1 回合: 上方扩散 1 株
     // 扩散时场上共 2 株 (含母体) → 新香菇周期 = 20 + 2*2 = 24
@@ -817,7 +873,11 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
 
   it('紫云英: 生长中每回合按上右下左仅加速 1 株邻格作物 (剩余 >= 2 且不缺水)', () => {
     const w = single();
-    placeCrop(w, [3, 3], { type: CropType.MilkVetch, state: CropState.Growing, growthRemaining: 10 });
+    placeCrop(w, [3, 3], {
+      type: CropType.MilkVetch,
+      state: CropState.Growing,
+      growthRemaining: 10,
+    });
     placeCrop(w, [3, 2], { type: CropType.Pumpkin, state: CropState.Growing, growthRemaining: 95 }); // 上
     placeCrop(w, [4, 3], { type: CropType.Pumpkin, state: CropState.Growing, growthRemaining: 95 }); // 右
     placeCrop(w, [3, 4], { type: CropType.Pumpkin, state: CropState.Growing, growthRemaining: 95 }); // 下
@@ -833,7 +893,11 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
 
   it('紫云英: 上方不可加速时, 依次尝试 右→下→左', () => {
     const w = single();
-    placeCrop(w, [3, 3], { type: CropType.MilkVetch, state: CropState.Growing, growthRemaining: 10 });
+    placeCrop(w, [3, 3], {
+      type: CropType.MilkVetch,
+      state: CropState.Growing,
+      growthRemaining: 10,
+    });
     placeCrop(w, [3, 2], { type: CropType.Pumpkin, state: CropState.Growing, growthRemaining: 1 }); // 上: 距成熟 < 2, 不可加速
     placeCrop(w, [4, 3], { type: CropType.Pumpkin, state: CropState.Growing, growthRemaining: 95 }); // 右
     stepTurn(w, actions([0, null]));
@@ -852,8 +916,16 @@ describe('engine: 水仙 (autoWater) 与 ChangeTile', () => {
     stepTurn(w, actions([0, { type: 'plant', crop: CropType.Daffodil }]));
     expect(w.map[4][4].crop!.growthRemaining).toBe(79); // 80 - 1
     // 邻格缺水作物: 上 (4,3), 右 (5,4)
-    placeCrop(w, [4, 3], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 10 });
-    placeCrop(w, [5, 4], { type: CropType.Strawberry, state: CropState.Thirsty, growthRemaining: 10 });
+    placeCrop(w, [4, 3], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 10,
+    });
+    placeCrop(w, [5, 4], {
+      type: CropType.Strawberry,
+      state: CropState.Thirsty,
+      growthRemaining: 10,
+    });
     // 第 1 回合: 浇 "上" (每回合一次)
     let events = stepTurn(w, actions([0, null]));
     let waters = eventsOfType(events, 'water');
@@ -882,7 +954,11 @@ describe('engine: 水仙 (autoWater) 与 ChangeTile', () => {
     expect(w.map[3][3].type).toBe(TileType.Sand);
     expect(w.drones[0].energy).toBe(5); // 8 - 3
     // 已存在作物 → 不能转换
-    placeCrop(w, [3, 3], { type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 3 });
+    placeCrop(w, [3, 3], {
+      type: CropType.Strawberry,
+      state: CropState.Growing,
+      growthRemaining: 3,
+    });
     events = stepTurn(w, actions([0, { type: 'changeTile', tileType: TileType.Soil }]));
     expect(eventsOfType(events, 'invalid-op')).toHaveLength(1);
     // 能量不足
@@ -964,7 +1040,7 @@ describe('engine: 沙漠化 / 盐碱化 / 间作 / NewDrone', () => {
     w.players[0].money = 5000;
     w.drones[0].energy = 6;
     w.drones[0].position = [3, 3];
-    let events = stepTurn(w, actions([0, { type: 'newDrone', at: [6, 6] }]));
+    const events = stepTurn(w, actions([0, { type: 'newDrone', at: [6, 6] }]));
     expect(eventsOfType(events, 'new-drone')).toHaveLength(1);
     expect(w.players[0].money).toBe(1000); // 5000 - 4000
     expect(w.drones).toHaveLength(2);

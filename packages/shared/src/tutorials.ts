@@ -116,16 +116,18 @@ export function createTutorialWorld(level: TutorialLevel): WorldState {
   return {
     mode: 'single',
     map,
-    drones: [{
-      id: 0,
-      player: 0,
-      position: [spawn[0], spawn[1]],
-      water: level.initial?.water ?? 0,
-      energy: level.initial?.energy ?? 0,
-      bounty: 0,
-      interceptTarget: null,
-      interceptZone: null,
-    }],
+    drones: [
+      {
+        id: 0,
+        player: 0,
+        position: [spawn[0], spawn[1]],
+        water: level.initial?.water ?? 0,
+        energy: level.initial?.energy ?? 0,
+        bounty: 0,
+        interceptTarget: null,
+        interceptZone: null,
+      },
+    ],
     players: [{ id: 0, money: level.initial?.money ?? START_MONEY, alive: true }],
     turn: 0,
     maxTurns: level.maxTurns,
@@ -145,15 +147,7 @@ export const TUTORIAL_LEVELS: TutorialLevel[] = [
     prerequisites: [],
     maxTurns: 2,
     seed: 1001,
-    map: [
-      '.......',
-      '...s...',
-      '.......',
-      '.......',
-      '.......',
-      '.......',
-      '.......',
-    ],
+    map: ['.......', '...s...', '.......', '.......', '.......', '.......', '.......'],
     objective: '把无人机从 (3,3) 移动到 (3,1) 的沙地上。',
     newApis: ['getSelf()', 'return new Move([x, y])'],
     hints: [
@@ -212,7 +206,9 @@ function run(droneId: number): DroneOperation | null {
     seed: 1003,
     map: openMap,
     // 初始生长进度为 0 (草莓需要 5 个生长回合成熟), 用于教学"成熟后才能收获"。
-    plants: [{ pos: [3, 3], crop: CropType.Strawberry, state: CropState.Growing, growthRemaining: 5 }],
+    plants: [
+      { pos: [3, 3], crop: CropType.Strawberry, state: CropState.Growing, growthRemaining: 5 },
+    ],
     objective: '等待脚下草莓成熟, 然后收获它。',
     newApis: ['getCrop(pos)', 'return new Harvest()'],
     hints: [
@@ -241,15 +237,7 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['harvest'],
     maxTurns: 2,
     seed: 1004,
-    map: [
-      '.......',
-      '.......',
-      '..~....',
-      '.......',
-      '.......',
-      '.......',
-      '.......',
-    ],
+    map: ['.......', '.......', '..~....', '.......', '.......', '.......', '.......'],
     objective: '移动到 (2,2) 的水池并取水。',
     newApis: ['return new CollectWater()', 'getTile(pos).type'],
     hints: [
@@ -276,22 +264,16 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['water-collect'],
     maxTurns: 6,
     seed: 1005,
-    map: [
-      '.......',
-      '.......',
-      '..~....',
-      '.......',
-      '.......',
-      '.......',
-      '.......',
+    map: ['.......', '.......', '..~....', '.......', '.......', '.......', '.......'],
+    plants: [
+      {
+        pos: [3, 3],
+        crop: CropType.Wheat,
+        state: CropState.Thirsty,
+        growthRemaining: 20,
+        thirstsDone: 1,
+      },
     ],
-    plants: [{
-      pos: [3, 3],
-      crop: CropType.Wheat,
-      state: CropState.Thirsty,
-      growthRemaining: 20,
-      thirstsDone: 1,
-    }],
     objective: '给脚下缺水的小麦浇一次水, 让它恢复生长。',
     newApis: ['getCrop(pos).state', 'return new Water()'],
     hints: [
@@ -435,7 +417,12 @@ function run(droneId: number): DroneOperation | null {
     seed: 1009,
     map: openMap,
     objective: '用行或列操作种植 3 株草莓, 成熟后再用行或列操作全部收获。',
-    newApis: ['return new PlantRow([...])', 'return new HarvestRow()', 'return new PlantCol([...])', 'return new HarvestCol()'],
+    newApis: [
+      'return new PlantRow([...])',
+      'return new HarvestRow()',
+      'return new PlantCol([...])',
+      'return new HarvestCol()',
+    ],
     hints: [
       '范围种植消耗 3 点能量, 先用 new Charge() 充能。',
       '站在 (3, 3), 用 new PlantRow(["strawberry", "strawberry", "strawberry"]) 一次种下 3 株。',
@@ -466,15 +453,7 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['energy-charge'],
     maxTurns: 2,
     seed: 1014,
-    map: [
-      '.......',
-      '.......',
-      '.......',
-      '..~....',
-      '.......',
-      '.......',
-      '.......',
-    ],
+    map: ['.......', '.......', '.......', '..~....', '.......', '.......', '.......'],
     objective: '先充能, 再把脚下的土地改造为水池。',
     newApis: ['return new Charge()', 'return new ChangeTile("water")', 'getTile(pos).type'],
     hints: [
@@ -505,15 +484,7 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['saline'],
     maxTurns: 24,
     seed: 1015,
-    map: [
-      '.......',
-      '.......',
-      '...s...',
-      '.......',
-      '...a...',
-      '.......',
-      '.......',
-    ],
+    map: ['.......', '.......', '...s...', '.......', '...a...', '.......', '.......'],
     initial: { money: 200 },
     objective: '在沙地和盐碱地上各种一株仙人掌, 成熟后收获, 让两块地都恢复为土地。',
     newApis: ['return new Plant("cactus")', 'return new Harvest()', 'getTile(pos).type'],
@@ -548,15 +519,7 @@ function run(droneId: number): DroneOperation | null {
     prerequisites: ['water-crop', 'windbreak', 'intensive'],
     maxTurns: 50,
     seed: 1013,
-    map: [
-      '.......',
-      '.......',
-      '.......',
-      '..~.~..',
-      '.......',
-      '.......',
-      '.......',
-    ],
+    map: ['.......', '.......', '.......', '..~.~..', '.......', '.......', '.......'],
     initial: { money: 0, water: 0, energy: 0 },
     objective: '在 50 回合内赚取 100 金币。',
     newApis: ['return new Charge()', 'return new PlantCol([...])', 'return new HarvestCol()'],
@@ -647,7 +610,7 @@ function run(droneId: number): DroneOperation | null {
 ];
 
 export const TUTORIAL_LEVEL_MAP: Record<string, TutorialLevel> = Object.fromEntries(
-  TUTORIAL_LEVELS.map((level) => [level.id, level])
+  TUTORIAL_LEVELS.map((level) => [level.id, level]),
 );
 
 export const MAIN_TUTORIAL_LEVELS = TUTORIAL_LEVELS.filter((level) => !level.optional);
@@ -664,14 +627,18 @@ export function tutorialUnlocked(level: TutorialLevel, completed: ReadonlySet<st
 /** 下一个尚未完成的主线关卡 (按定义顺序; 不包含选修) */
 export function nextMainTutorialLevel(
   id: string,
-  completed: ReadonlySet<string> = new Set()
+  completed: ReadonlySet<string> = new Set(),
 ): TutorialLevel | null {
   const idx = MAIN_TUTORIAL_LEVELS.findIndex((level) => level.id === id);
   if (idx < 0) return null;
   return MAIN_TUTORIAL_LEVELS.slice(idx + 1).find((level) => !completed.has(level.id)) ?? null;
 }
 
-function countEvents(events: GameEvent[], type: 'plant' | 'harvest' | 'collect-water' | 'water' | 'fertilize', crop?: CropType): number {
+function countEvents(
+  events: GameEvent[],
+  type: 'plant' | 'harvest' | 'collect-water' | 'water' | 'fertilize',
+  crop?: CropType,
+): number {
   let count = 0;
   for (const e of events) {
     if (e.type !== type) continue;
@@ -731,7 +698,11 @@ function tileName(type: TileType): string {
   return '盐碱地';
 }
 
-function checkGoal(goal: TutorialGoal, events: GameEvent[], snapshot: SnapshotState | null): boolean {
+function checkGoal(
+  goal: TutorialGoal,
+  events: GameEvent[],
+  snapshot: SnapshotState | null,
+): boolean {
   switch (goal.type) {
     case 'reach': {
       const drone = snapshot?.drones[0];
@@ -742,7 +713,10 @@ function checkGoal(goal: TutorialGoal, events: GameEvent[], snapshot: SnapshotSt
     case 'harvestCount':
       return countEvents(events, 'harvest') >= goal.min;
     case 'rowColPlantCount':
-      return events.filter((e) => e.type === 'plant' && e.via && (!goal.crop || e.crop === goal.crop)).length >= goal.min;
+      return (
+        events.filter((e) => e.type === 'plant' && e.via && (!goal.crop || e.crop === goal.crop))
+          .length >= goal.min
+      );
     case 'rowColHarvestCount':
       return events.filter((e) => e.type === 'harvest' && e.via).length >= goal.min;
     case 'collectWaterCount':
@@ -772,10 +746,13 @@ export interface TutorialGoalResult {
 /** 判定教程目标; 返回总结果与各子目标结果 (用于失败弹窗展示) */
 export function evaluateTutorialGoal(
   level: TutorialLevel,
-  events: GameEvent[]
+  events: GameEvent[],
 ): { passed: boolean; results: TutorialGoalResult[] } {
   const snapshot = finalSnapshotOf(events);
   const goals = level.goal.type === 'all' ? level.goal.goals : [level.goal];
-  const results = goals.map((goal) => ({ passed: checkGoal(goal, events, snapshot), label: goalLabel(goal) }));
+  const results = goals.map((goal) => ({
+    passed: checkGoal(goal, events, snapshot),
+    label: goalLabel(goal),
+  }));
   return { passed: results.every((r) => r.passed), results };
 }

@@ -1,10 +1,22 @@
 // 操作语义共用的辅助函数 (从 engine.ts 迁出, 供各操作类使用)。
-import { CropState, CropType, DroneState, GameEvent, Position, TileType, WorldState } from '../types';
+import {
+  CropState,
+  CropType,
+  DroneState,
+  GameEvent,
+  Position,
+  TileType,
+  WorldState,
+} from '../types';
 import { TILES, cropConfig, createCropData } from '../registry';
 import { inBounds, isOwnHalfAt, orthNeighbors } from '../maps';
 
 /** 以无人机为中心的行/列 3 格范围 (越界跳过) */
-export function lineRangePositions(center: Position, axis: 'row' | 'col', world: WorldState): Position[] {
+export function lineRangePositions(
+  center: Position,
+  axis: 'row' | 'col',
+  world: WorldState,
+): Position[] {
   const out: Position[] = [];
   const c = center[axis === 'row' ? 0 : 1];
   for (let i = c - 1; i <= c + 1; i++) {
@@ -17,7 +29,12 @@ export function lineRangePositions(center: Position, axis: 'row' | 'col', world:
 /**
  * 间作: 若作物的四方向邻格至少有 2 个不同于自己种类的作物, 收获收益 +20% (向下取整)。
  */
-export function intercroppingValue(world: WorldState, pos: Position, cropType: CropType, base: number): number {
+export function intercroppingValue(
+  world: WorldState,
+  pos: Position,
+  cropType: CropType,
+  base: number,
+): number {
   let diff = 0;
   for (const [nx, ny] of orthNeighbors(pos, world)) {
     const nb = world.map[ny][nx].crop;
@@ -38,7 +55,7 @@ export function tryPlantAt(
   drone: DroneState,
   pos: Position,
   crop: CropType,
-  events: GameEvent[]
+  events: GameEvent[],
 ): boolean {
   const cfg = cropConfig(crop);
   const tile = world.map[pos[1]][pos[0]];
@@ -61,7 +78,7 @@ export function harvestCropAt(
   world: WorldState,
   drone: DroneState,
   pos: Position,
-  opts: { via?: 'row' | 'col'; requireOwnHalf?: boolean; events: GameEvent[] }
+  opts: { via?: 'row' | 'col'; requireOwnHalf?: boolean; events: GameEvent[] },
 ): { value: number; stole: boolean } | null {
   const tile = world.map[pos[1]][pos[0]];
   const crop = tile.crop;
@@ -92,7 +109,7 @@ export function waterCropAt(
   world: WorldState,
   pos: Position,
   events: GameEvent[],
-  droneId: number
+  droneId: number,
 ): boolean {
   const tile = world.map[pos[1]][pos[0]];
   const crop = tile.crop;
@@ -109,7 +126,7 @@ export function fertilizeAt(
   pos: Position,
   events: GameEvent[],
   droneId: number,
-  gain: number
+  gain: number,
 ): boolean {
   const tile = world.map[pos[1]][pos[0]];
   if (tile.type !== TileType.Soil) return false;

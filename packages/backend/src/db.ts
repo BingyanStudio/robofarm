@@ -189,7 +189,10 @@ function applyVersionMigrations(d: DatabaseSync): void {
     const applied = (key: string): boolean =>
       d.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined;
     const mark = (key: string): void => {
-      d.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(key, String(Date.now()));
+      d.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(
+        key,
+        String(Date.now()),
+      );
     };
     const prefix = `${version}.`;
     if (!applied(`${prefix}clear-combat-codes`)) {
@@ -215,11 +218,12 @@ export function takeLeaderboardSnapshot(d: DatabaseSync, version: string): void 
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL
        GROUP BY s.user_id
-       ORDER BY score DESC LIMIT 50`
+       ORDER BY score DESC LIMIT 50`,
     )
     .all() as unknown as { name: string; score: number }[];
-  d.prepare('INSERT OR REPLACE INTO leaderboard_snapshots (version, payload, created_at) VALUES (?, ?, ?)')
-    .run(version, JSON.stringify(rows), Date.now());
+  d.prepare(
+    'INSERT OR REPLACE INTO leaderboard_snapshots (version, payload, created_at) VALUES (?, ?, ?)',
+  ).run(version, JSON.stringify(rows), Date.now());
 }
 
 export function listLeaderboardSnapshots(): LeaderboardSnapshotRow[] {
@@ -236,7 +240,7 @@ export function userRank(login: string): { name: string; score: number; rank: nu
       `SELECT u.github_login AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE u.github_login = ? AND s.score IS NOT NULL${NEW_VALIDATION_FILTER}
-       GROUP BY s.user_id`
+       GROUP BY s.user_id`,
     )
     .get(login) as unknown as { name: string; score: number } | undefined;
   if (!row) return null;
@@ -244,7 +248,7 @@ export function userRank(login: string): { name: string; score: number; rank: nu
     .prepare(
       `SELECT COUNT(DISTINCT s.user_id) AS cnt
        FROM single_submissions s JOIN users u ON u.id = s.user_id
-       WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER} AND s.score > ?`
+       WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER} AND s.score > ?`,
     )
     .get(row.score) as unknown as { cnt: number };
   return { name: row.name, score: row.score, rank: better.cnt + 1 };
@@ -252,7 +256,8 @@ export function userRank(login: string): { name: string; score: number; rank: nu
 
 export function upsertUserByLogin(login: string, githubId: number | null = null): UserRow {
   const d = getDb();
-  const existing = d.prepare('SELECT * FROM users WHERE github_login = ?').get(login) as unknown as UserRow | undefined;
+  const existing = d.prepare('SELECT * FROM users WHERE github_login = ?').get(login) as unknown as
+    UserRow | undefined;
   if (existing) {
     // 老用户首次带 github_id 登录时补全
     if (existing.github_id == null && githubId != null) {
@@ -261,24 +266,39 @@ export function upsertUserByLogin(login: string, githubId: number | null = null)
     }
     return existing;
   }
-  const info = d.prepare('INSERT INTO users (github_login, github_id, created_at) VALUES (?, ?, ?)').run(login, githubId, Date.now());
-  return { id: Number(info.lastInsertRowid), github_login: login, github_id: githubId, created_at: Date.now() };
+  const info = d
+    .prepare('INSERT INTO users (github_login, github_id, created_at) VALUES (?, ?, ?)')
+    .run(login, githubId, Date.now());
+  return {
+    id: Number(info.lastInsertRowid),
+    github_login: login,
+    github_id: githubId,
+    created_at: Date.now(),
+  };
 }
 
 export function getUserById(id: number): UserRow | null {
-  return (getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow | undefined) ?? null;
+  return (
+    (getDb().prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as
+      UserRow | undefined) ?? null
+  );
 }
 
 export function createSession(userId: number): string {
   const d = getDb();
   const token = randomToken();
-  d.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, userId, Date.now());
+  d.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(
+    token,
+    userId,
+    Date.now(),
+  );
   return token;
 }
 
 export function getUserBySession(token: string | null): UserRow | null {
   if (!token) return null;
-  const row = getDb().prepare('SELECT * FROM sessions WHERE token = ?').get(token) as unknown as SessionRow | undefined;
+  const row = getDb().prepare('SELECT * FROM sessions WHERE token = ?').get(token) as unknown as
+    SessionRow | undefined;
   if (!row) return null;
   return getUserById(row.user_id);
 }
@@ -290,7 +310,9 @@ export function deleteSession(token: string): void {
 /** 暂存 MCP 登录凭证 (按 OAuth state), 供无状态 MCP 客户端在 login_finish 领取 */
 export function setLoginToken(state: string, token: string): void {
   getDb()
-    .prepare('INSERT INTO login_tokens (state, token, created_at) VALUES (?, ?, ?) ON CONFLICT(state) DO UPDATE SET token = excluded.token, created_at = excluded.created_at')
+    .prepare(
+      'INSERT INTO login_tokens (state, token, created_at) VALUES (?, ?, ?) ON CONFLICT(state) DO UPDATE SET token = excluded.token, created_at = excluded.created_at',
+    )
     .run(state, token, Date.now());
 }
 
@@ -298,8 +320,7 @@ export function setLoginToken(state: string, token: string): void {
 export function takeLoginToken(state: string, ttlMs: number): string | null {
   const d = getDb();
   const row = d.prepare('SELECT token, created_at FROM login_tokens WHERE state = ?').get(state) as
-    | { token: string; created_at: number }
-    | undefined;
+    { token: string; created_at: number } | undefined;
   if (!row || Date.now() - row.created_at > ttlMs) {
     d.prepare('DELETE FROM login_tokens WHERE state = ?').run(state);
     return null;
@@ -315,9 +336,17 @@ export function takeLoginToken(state: string, ttlMs: number): string | null {
  */
 const NEW_VALIDATION_FILTER = ` AND s.replay LIKE '{"scores":%'`;
 
-export function recordSingleSubmission(userId: number, code: string, score: number | null, error: string | null, replay: string | null = null): void {
+export function recordSingleSubmission(
+  userId: number,
+  code: string,
+  score: number | null,
+  error: string | null,
+  replay: string | null = null,
+): void {
   getDb()
-    .prepare('INSERT INTO single_submissions (user_id, code, score, error, replay, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .prepare(
+      'INSERT INTO single_submissions (user_id, code, score, error, replay, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
     .run(userId, code, score, error, replay, Date.now());
 }
 
@@ -342,13 +371,16 @@ export function leaderboard(limit = 50): { user_id: number; name: string; score:
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER}
        GROUP BY s.user_id
-       ORDER BY score DESC LIMIT ?`
+       ORDER BY score DESC LIMIT ?`,
     )
     .all(limit) as unknown as { user_id: number; name: string; score: number }[];
 }
 
 export function getCombatCode(userId: number): CombatCodeRow | null {
-  return (getDb().prepare('SELECT * FROM combat_codes WHERE user_id = ?').get(userId) as unknown as CombatCodeRow | undefined) ?? null;
+  return (
+    (getDb().prepare('SELECT * FROM combat_codes WHERE user_id = ?').get(userId) as unknown as
+      CombatCodeRow | undefined) ?? null
+  );
 }
 
 export function upsertCombatCode(userId: number, code: string): void {
@@ -356,7 +388,7 @@ export function upsertCombatCode(userId: number, code: string): void {
     .prepare(
       `INSERT INTO combat_codes (user_id, code, wins, losses, updated_at)
        VALUES (?, ?, 0, 0, ?)
-       ON CONFLICT(user_id) DO UPDATE SET code = excluded.code, wins = 0, losses = 0, updated_at = excluded.updated_at`
+       ON CONFLICT(user_id) DO UPDATE SET code = excluded.code, wins = 0, losses = 0, updated_at = excluded.updated_at`,
     )
     .run(userId, code, Date.now());
 }
@@ -371,12 +403,14 @@ export function recordCombatResult(winnerUserId: number | null, loserUserId: num
   }
 }
 
-export function listCombatCodesExcluding(userId: number): { id: number; name: string; wins: number; losses: number }[] {
+export function listCombatCodesExcluding(
+  userId: number,
+): { id: number; name: string; wins: number; losses: number }[] {
   return getDb()
     .prepare(
       `SELECT u.id, u.github_login AS name, c.wins, c.losses
        FROM combat_codes c JOIN users u ON u.id = c.user_id
-       WHERE c.user_id != ? ORDER BY (c.wins * 1.0 / MAX(c.wins + c.losses, 1)) DESC, c.wins DESC`
+       WHERE c.user_id != ? ORDER BY (c.wins * 1.0 / MAX(c.wins + c.losses, 1)) DESC, c.wins DESC`,
     )
     .all(userId) as unknown as { id: number; name: string; wins: number; losses: number }[];
 }
@@ -387,19 +421,27 @@ export function insertMatch(
   player2Id: number,
   winnerId: number | null,
   result: string | null,
-  replay: string
+  replay: string,
 ): number {
   const info = getDb()
-    .prepare('INSERT INTO matches (room_id, player1_id, player2_id, winner_id, result, replay, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .prepare(
+      'INSERT INTO matches (room_id, player1_id, player2_id, winner_id, result, replay, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    )
     .run(roomId, player1Id, player2Id, winnerId, result, replay, Date.now());
   return Number(info.lastInsertRowid);
 }
 
 export function getMatch(id: number): MatchRow | null {
-  return (getDb().prepare('SELECT * FROM matches WHERE id = ?').get(id) as unknown as MatchRow | undefined) ?? null;
+  return (
+    (getDb().prepare('SELECT * FROM matches WHERE id = ?').get(id) as unknown as
+      MatchRow | undefined) ?? null
+  );
 }
 
-export function listMatchesForUser(userId: number, limit = 50): {
+export function listMatchesForUser(
+  userId: number,
+  limit = 50,
+): {
   id: number;
   opponent: string;
   opponentId: number;
@@ -422,7 +464,7 @@ export function listMatchesForUser(userId: number, limit = 50): {
        JOIN users u1 ON u1.id = m.player1_id
        JOIN users u2 ON u2.id = m.player2_id
        WHERE m.player1_id = ? OR m.player2_id = ?
-       ORDER BY m.id DESC LIMIT ?`
+       ORDER BY m.id DESC LIMIT ?`,
     )
     .all(userId, userId, userId, userId, userId, limit) as unknown as {
     id: number;

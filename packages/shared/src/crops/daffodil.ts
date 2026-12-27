@@ -27,7 +27,12 @@ export class Daffodil extends BaseCrop {
    * 浇水效果与普通 Water 一致 (前端渲染淡蓝色特效)。
    */
   growUpdate({ world, pos, events }: GrowthEffectContext): void {
-    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+    for (const [dx, dy] of [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ] as const) {
       const nx = pos[0] + dx;
       const ny = pos[1] + dy;
       if (nx < 0 || nx >= world.map[0].length || ny < 0 || ny >= world.map.length) continue;

@@ -4,13 +4,7 @@
 // apply() 实现各自的语义 (移动/传送登记移动候选, NewDrone 登记回合末延迟创建,
 // 其余直接修改世界)。engine.ts 阶段 1 只按 type 查 OP_CLASSES 注册表并调用
 // cls.apply(), 不再有 if-else 分支或处理器字典。
-import type {
-  DroneState,
-  GameEvent,
-  InternalOperation,
-  Position,
-  WorldState,
-} from '../types';
+import type { DroneState, GameEvent, InternalOperation, Position, WorldState } from '../types';
 
 /** 结构校验字段模式 (normalizeOp / 沙箱 bootstrap / 坐标映射共用) */
 export type OpFieldKind = 'position' | 'string' | 'crops' | 'crop' | 'tile';

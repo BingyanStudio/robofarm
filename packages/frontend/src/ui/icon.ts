@@ -20,7 +20,8 @@ const ICONS: Record<string, string> = {
   // Upload.
   upload: '<path d="M8 2v8M5 5l3-3 3 3M3 13h10"/>',
   // Trophy (leaderboard / medals).
-  trophy: '<path d="M5 2h6v3a3 3 0 0 1-6 0z"/><path d="M5 2.5H3v1.5a2 2 0 0 0 2 2M11 2.5h2v1.5a2 2 0 0 1-2 2M6.5 8.5h3M5.5 13h5M8 11v2"/>',
+  trophy:
+    '<path d="M5 2h6v3a3 3 0 0 1-6 0z"/><path d="M5 2.5H3v1.5a2 2 0 0 0 2 2M11 2.5h2v1.5a2 2 0 0 1-2 2M6.5 8.5h3M5.5 13h5M8 11v2"/>',
   // History clock.
   clock: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
   // Check.

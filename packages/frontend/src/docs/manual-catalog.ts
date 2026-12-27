@@ -15,7 +15,8 @@ import {
 } from '@robofarm/shared';
 
 export type ManualSection = 'game' | 'backend' | 'tools';
-export type ManualPageKind = 'overview' | 'entry' | 'rule' | 'api-conventions' | 'endpoint' | 'integration';
+export type ManualPageKind =
+  'overview' | 'entry' | 'rule' | 'api-conventions' | 'endpoint' | 'integration';
 
 export interface ManualPage {
   id: string;
@@ -46,7 +47,15 @@ export const MANUAL_SECTIONS: { id: ManualSection; title: string; entryPageId: s
 ];
 
 function entrySearchText(e: DocEntry): string {
-  return [e.name, e.summary ?? '', e.desc, e.def, ...(e.params ?? []), e.returns ?? '', e.example ?? '']
+  return [
+    e.name,
+    e.summary ?? '',
+    e.desc,
+    e.def,
+    ...(e.params ?? []),
+    e.returns ?? '',
+    e.example ?? '',
+  ]
     .join(' ')
     .toLowerCase();
 }
@@ -55,7 +64,7 @@ function makeEntryPage(
   e: DocEntry,
   groupId: string,
   groupTitle: string,
-  section: ManualSection = 'game'
+  section: ManualSection = 'game',
 ): ManualPage {
   return {
     id: e.id,
@@ -78,7 +87,12 @@ export function endpointPageId(groupId: string, endpoint: ApiDocEndpoint): strin
 function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
   const pages: ManualPage[] = [];
   const nav: ManualNavGroup[] = [];
-  const addGroup = (id: string, section: ManualSection, title: string, groupPages: ManualPage[]): void => {
+  const addGroup = (
+    id: string,
+    section: ManualSection,
+    title: string,
+    groupPages: ManualPage[],
+  ): void => {
     pages.push(...groupPages);
     nav.push({ id, section, title, pages: groupPages });
   };
@@ -96,14 +110,29 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
       searchText: [DOC_OVERVIEW.title, ...DOC_OVERVIEW.paragraphs].join(' ').toLowerCase(),
     },
   ]);
-  addGroup('operations', 'game', '无人机操作', DOC_OPERATIONS.map((e) => makeEntryPage(e, 'operations', '无人机操作')));
-  addGroup('functions', 'game', 'API 函数', DOC_FUNCTIONS.map((e) => makeEntryPage(e, 'functions', 'API 函数')));
-  addGroup('types', 'game', '数据类型', DOC_TYPES.map((e) => makeEntryPage(e, 'types', '数据类型')));
+  addGroup(
+    'operations',
+    'game',
+    '无人机操作',
+    DOC_OPERATIONS.map((e) => makeEntryPage(e, 'operations', '无人机操作')),
+  );
+  addGroup(
+    'functions',
+    'game',
+    'API 函数',
+    DOC_FUNCTIONS.map((e) => makeEntryPage(e, 'functions', 'API 函数')),
+  );
+  addGroup(
+    'types',
+    'game',
+    '数据类型',
+    DOC_TYPES.map((e) => makeEntryPage(e, 'types', '数据类型')),
+  );
   addGroup(
     'crops',
     'game',
     '作物',
-    cropDocEntries().map((e) => makeEntryPage(e, 'crops', '作物'))
+    cropDocEntries().map((e) => makeEntryPage(e, 'crops', '作物')),
   );
   addGroup(
     'rules',
@@ -119,7 +148,7 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
       summary: rs.paragraphs[0] ?? '',
       searchText: [rs.title, ...rs.paragraphs].join(' ').toLowerCase(),
       rule: rs,
-    }))
+    })),
   );
 
   // ---- 后端 API ----
@@ -146,7 +175,15 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
         kind: 'endpoint' as const,
         title: e.title,
         summary: e.description,
-        searchText: [e.title, e.method, e.path, e.description, g.title, ...(e.headers ?? []), e.request ?? '']
+        searchText: [
+          e.title,
+          e.method,
+          e.path,
+          e.description,
+          g.title,
+          ...(e.headers ?? []),
+          e.request ?? '',
+        ]
           .join(' ')
           .toLowerCase(),
         endpoint: e,
@@ -179,7 +216,7 @@ export const MANUAL_NAV_GROUPS = BUILT.nav;
 const PAGE_MAP = new Map(MANUAL_PAGES.map((p) => [p.id, p]));
 
 export function manualPageById(id: string | null | undefined): ManualPage | null {
-  return id ? PAGE_MAP.get(id) ?? null : null;
+  return id ? (PAGE_MAP.get(id) ?? null) : null;
 }
 
 export function defaultManualPageId(section: string | null): string {

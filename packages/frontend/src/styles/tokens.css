@@ -13,32 +13,32 @@
   color-scheme: dark;
 
   /* ---------- Background layers (reference forest green) ---------- */
-  --bg-main: #101614;           /* page base */
-  --bg-raised: #161f1b;         /* top bars / title bars / controls */
-  --bg-panel: #141c18;          /* editors / list rows / cards */
-  --bg-canvas: #18211c;         /* game canvas */
-  --bg-surface: #1a2420;        /* modals / cards / sidebars */
-  --bg-surface-hover: #24352d;  /* sidebar toggle hover */
-  --bg-hover: #202d27;          /* list-row hover / splitters */
-  --bg-chip: #223129;           /* user chip */
-  --bg-log: #0b100e;            /* log panel / code blocks */
+  --bg-main: #101614; /* page base */
+  --bg-raised: #161f1b; /* top bars / title bars / controls */
+  --bg-panel: #141c18; /* editors / list rows / cards */
+  --bg-canvas: #18211c; /* game canvas */
+  --bg-surface: #1a2420; /* modals / cards / sidebars */
+  --bg-surface-hover: #24352d; /* sidebar toggle hover */
+  --bg-hover: #202d27; /* list-row hover / splitters */
+  --bg-chip: #223129; /* user chip */
+  --bg-log: #0b100e; /* log panel / code blocks */
 
   /* ---------- Borders (muted green) ---------- */
-  --border: #2a3a33;            /* primary border */
-  --border-strong: #3d5348;     /* strong border (buttons / dialogs) */
-  --border-subtle: #202d27;     /* fine divider */
+  --border: #2a3a33; /* primary border */
+  --border-strong: #3d5348; /* strong border (buttons / dialogs) */
+  --border-subtle: #202d27; /* fine divider */
 
   /* ---------- Text (soft mist) ---------- */
-  --text-primary: #e7ece9;      /* main text */
-  --text-muted: #a6b5ac;        /* secondary / hints */
-  --text-faint: #75867b;        /* faint (version badges) */
-  --text-strong: #ffffff;       /* inverted / highlight text */
+  --text-primary: #e7ece9; /* main text */
+  --text-muted: #a6b5ac; /* secondary / hints */
+  --text-faint: #75867b; /* faint (version badges) */
+  --text-strong: #ffffff; /* inverted / highlight text */
 
   /* ---------- Accent (meadow green) ---------- */
-  --accent: #6fbf73;            /* green CTA / leaderboard / medals */
+  --accent: #6fbf73; /* green CTA / leaderboard / medals */
   --accent-hover: #87cf8b;
   --accent-border: #9bdd9c;
-  --accent-fg: #112617;         /* text on the accent bg */
+  --accent-fg: #112617; /* text on the accent bg */
   --accent-glow: rgba(111, 191, 115, 0.4); /* soft halo (menu logo) */
 
   /* ---------- Semantic: success (olive green) ---------- */
@@ -51,7 +51,7 @@
   --danger-border: #a7553e;
   --danger-bg: #501f18;
   --danger-hover: #672b20;
-  --danger-text: #f3a18d;      /* enemy money etc. */
+  --danger-text: #f3a18d; /* enemy money etc. */
 
   /* ---------- Link / documentation green ---------- */
   --link: #8fd19a;
@@ -62,10 +62,10 @@
 
   /* ---------- Money / gold (leaderboard medals, gold accent buttons, mine row) ---------- */
   --money: #f2cf62;
-  --gold-bg: #f2cf62;           /* gold accent button background */
+  --gold-bg: #f2cf62; /* gold accent button background */
   --gold-bg-hover: #ffdd7d;
-  --gold-border: #d0ac4a;       /* gold borders (gold buttons / leaderboard mine row) */
-  --gold-fg: #2e2505;           /* text on gold background */
+  --gold-border: #d0ac4a; /* gold borders (gold buttons / leaderboard mine row) */
+  --gold-fg: #2e2505; /* text on gold background */
   --gold-tint: rgba(216, 168, 42, 0.22); /* leaderboard mine-row fill */
 
   /* ---------- Editor lock bar ---------- */
@@ -90,7 +90,7 @@
   --color-p2: #c97b62;
   --color-bounty: #9ec77a;
   --color-water-pip: #62a8b8;
-  --color-energy: #e8c34a;             /* drone energy diamonds */
+  --color-energy: #e8c34a; /* drone energy diamonds */
   --color-intercept-mark: #9dcf83;
   --color-fx-water: #75b8c5;
   --color-fx-harvest: #80ba70;
@@ -99,13 +99,13 @@
   --color-fx-teleport: #b8a6ff;
 
   /* Canvas neutral strokes / text (renderer.ts) */
-  --color-half-line: rgba(255, 255, 255, 0.5);   /* combat half-field line */
+  --color-half-line: rgba(255, 255, 255, 0.5); /* combat half-field line */
   --color-hover-stroke: rgba(255, 255, 255, 0.9); /* hover highlight */
-  --color-drone-outline: rgba(0, 0, 0, 0.4);     /* drone fallback outline */
+  --color-drone-outline: rgba(0, 0, 0, 0.4); /* drone fallback outline */
   --color-drone-id-stroke: rgba(0, 0, 0, 0.85); /* sprite id stroke */
-  --color-text-on-dark: #ffffff;                /* inverted text */
-  --color-text-on-bright: #000000;             /* text on bright fills */
-  --color-charge-tint: 74, 222, 128;           /* charge effect (RGB) */
+  --color-text-on-dark: #ffffff; /* inverted text */
+  --color-text-on-bright: #000000; /* text on bright fills */
+  --color-charge-tint: 74, 222, 128; /* charge effect (RGB) */
 
   /* ---------- API method badges (api-docs.ts) ---------- */
   --method-get: #6fbf73;

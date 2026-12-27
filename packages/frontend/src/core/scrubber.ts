@@ -9,7 +9,7 @@ export interface ProgressScrubber {
 
 export function createProgressScrubber(
   prefix: 'game' | 'replay',
-  onSeek: (ratio: number) => void
+  onSeek: (ratio: number) => void,
 ): ProgressScrubber {
   const fill = el('div', { class: `${prefix}-progress-fill` });
   const track = el('div', { class: `${prefix}-progress-track` }, [fill]);

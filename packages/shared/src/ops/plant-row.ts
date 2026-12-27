@@ -12,7 +12,7 @@ export class PlantRow extends LinePlantOp {
   constructor(public plants: CropType[]) {
     super();
     if (!Array.isArray(plants) || plants.length === 0 || !plants.every((c) => isCropType(c))) {
-      throw new Error('PlantRow 的参数 plants 必须是非空作物类型数组 (如 [\'strawberry\', \'grape\'])');
+      throw new Error("PlantRow 的参数 plants 必须是非空作物类型数组 (如 ['strawberry', 'grape'])");
     }
   }
 }

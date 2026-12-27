@@ -98,7 +98,9 @@
   cursor: pointer;
   font-size: 20px;
   font-weight: 700;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .btn-hero:hover {

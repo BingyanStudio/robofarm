@@ -28,7 +28,14 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -39,10 +46,17 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** Center-wrapped text. */
-function wrapText(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, maxW: number, lineH: number): void {
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  y: number,
+  maxW: number,
+  lineH: number,
+): void {
   ctx.textAlign = 'center';
   let line = '';
-  let lines: string[] = [];
+  const lines: string[] = [];
   for (const ch of text) {
     if (ctx.measureText(line + ch).width > maxW) {
       lines.push(line);
@@ -54,7 +68,14 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, cx: number, y: nu
 }
 
 /** Circular avatar (image or initial-colored tile). */
-async function drawAvatar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, name: string, avatarUrl?: string | null): Promise<void> {
+async function drawAvatar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  name: string,
+  avatarUrl?: string | null,
+): Promise<void> {
   if (avatarUrl) {
     const img = await loadImage(avatarUrl);
     if (img) {
@@ -89,10 +110,22 @@ async function drawAvatar(ctx: CanvasRenderingContext2D, cx: number, cy: number,
 }
 
 /** Draw a crop sprite into a cell. */
-function drawCrop(ctx: CanvasRenderingContext2D, sprites: Sprites, crop: CropInfo, px: number, py: number, s: number): void {
+function drawCrop(
+  ctx: CanvasRenderingContext2D,
+  sprites: Sprites,
+  crop: CropInfo,
+  px: number,
+  py: number,
+  s: number,
+): void {
   const stages = sprites.crops[crop.type];
   if (stages && stages.length > 0) {
-    const idx = cropStageIndex(crop.state, crop.cyclesToGrown, growCyclesOf(crop.type), stages.length);
+    const idx = cropStageIndex(
+      crop.state,
+      crop.cyclesToGrown,
+      growCyclesOf(crop.type),
+      stages.length,
+    );
     const img = stages[Math.min(idx, stages.length - 1)];
     if (img) {
       ctx.drawImage(img, px, py, s, s);
@@ -108,7 +141,15 @@ function drawCrop(ctx: CanvasRenderingContext2D, sprites: Sprites, crop: CropInf
 }
 
 /** Draw a snapshot (the richest-crop frame) into a bounded region. */
-function drawSnapshot(ctx: CanvasRenderingContext2D, sprites: Sprites, snap: SnapshotState | null, bx: number, by: number, bw: number, bh: number): void {
+function drawSnapshot(
+  ctx: CanvasRenderingContext2D,
+  sprites: Sprites,
+  snap: SnapshotState | null,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+): void {
   if (!snap || !snap.map.length) {
     ctx.fillStyle = cssVar('--text-faint', '#75867b');
     ctx.font = '500 14px "Segoe UI", system-ui, sans-serif';
@@ -253,10 +294,19 @@ export async function openSharePoster(opts: SharePosterOpts): Promise<void> {
   document.body.append(overlay);
 
   gsap.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.16, ease: 'power1.out' });
-  gsap.fromTo(shell, { opacity: 0, scale: 0.96, y: 12 }, { opacity: 1, scale: 1, y: 0, duration: 0.26, ease: 'power3.out' });
+  gsap.fromTo(
+    shell,
+    { opacity: 0, scale: 0.96, y: 12 },
+    { opacity: 1, scale: 1, y: 0, duration: 0.26, ease: 'power3.out' },
+  );
 
   function closePoster(): void {
-    gsap.to(overlay, { opacity: 0, duration: 0.15, ease: 'power1.in', onComplete: () => overlay.remove() });
+    gsap.to(overlay, {
+      opacity: 0,
+      duration: 0.15,
+      ease: 'power1.in',
+      onComplete: () => overlay.remove(),
+    });
     gsap.to(shell, { opacity: 0, scale: 0.97, y: 6, duration: 0.18, ease: 'power2.in' });
   }
   overlay.addEventListener('click', (e) => {

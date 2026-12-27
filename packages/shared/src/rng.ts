@@ -17,7 +17,12 @@ export function mulberry32(seed: number): () => number {
 }
 
 /** 种植用随机种子: 由 (本局随机种子, 玩家, 位置, 作物, 回合) 稳定派生 (FNV-1a 哈希) */
-export function plantingSeed(world: WorldState, pos: Position, crop: CropType, player: number): number {
+export function plantingSeed(
+  world: WorldState,
+  pos: Position,
+  crop: CropType,
+  player: number,
+): number {
   const s = `${world.rngSeed}|${player}|${pos[0]}|${pos[1]}|${crop}|${world.turn}`;
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {

@@ -58,7 +58,10 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         description: '返回当前登录的用户信息。开发模式始终返回本地账号。',
         headers: ['Cookie: robofarm_session=<token> (可选; 开发模式无需)'],
         responses: [
-          { code: '200', body: '{ "user": { "id": 1, "name": "local-dev", "dev": true, "avatar": null } }' },
+          {
+            code: '200',
+            body: '{ "user": { "id": 1, "name": "local-dev", "dev": true, "avatar": null } }',
+          },
           { code: '401', body: '{ "error": "unauthorized" }' },
         ],
       },
@@ -78,7 +81,10 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         headers: ['Query: code, state'],
         responses: [
           { code: '302', body: '成功时写入会话 Cookie 并重定向到 /#/menu' },
-          { code: '302', body: '失败 (state 无效/已过期/用户取消/GitHub 错误) 时重定向到 /#/menu?login_error=<原因>, 前端提示后再经 /auth/me 判定登录态' },
+          {
+            code: '302',
+            body: '失败 (state 无效/已过期/用户取消/GitHub 错误) 时重定向到 /#/menu?login_error=<原因>, 前端提示后再经 /auth/me 判定登录态',
+          },
         ],
       },
     ],
@@ -108,26 +114,40 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/single/validate',
         auth: true,
         title: '查询验证状态',
-        description: '查询当前用户的验证进度与结果: score 为 5 局平均分 (向上取整), runs 为各局单独得分。',
-        responses: [{ code: '200', body: '{ "busy": false, "progress": 1, "score": 25, "runs": [22, 28, 25, 26, 24], "error": null }' }],
+        description:
+          '查询当前用户的验证进度与结果: score 为 5 局平均分 (向上取整), runs 为各局单独得分。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "busy": false, "progress": 1, "score": 25, "runs": [22, 28, 25, 26, 24], "error": null }',
+          },
+        ],
       },
       {
         method: 'GET',
         path: '/single/history',
         auth: true,
         title: '提交历史',
-        description: '当前用户的提交历史: 总得分 score (多次验证平均值向上取整) 与各局得分 runs, has_replay 标记是否有回放可下载。',
+        description:
+          '当前用户的提交历史: 总得分 score (多次验证平均值向上取整) 与各局得分 runs, has_replay 标记是否有回放可下载。',
         responses: [
-          { code: '200', body: '{ "entries": [ { "id": 1, "score": 25, "error": null, "runs": [22, 28, 25, 26, 24], "has_replay": true, "created_at": 1720000000000 } ] }' },
+          {
+            code: '200',
+            body: '{ "entries": [ { "id": 1, "score": 25, "error": null, "runs": [22, 28, 25, 26, 24], "has_replay": true, "created_at": 1720000000000 } ] }',
+          },
         ],
       },
       {
         method: 'GET',
         path: '/single/leaderboard',
         title: '排行榜',
-        description: '公开排行榜, 按大版本分 Tab (tabs): 历史冻结快照 + 当前版本实时榜前 50 名 (登录用户带 me 标记)。携带 ?user=<用户名> 查询指定玩家的最高分与其在当前版本全榜的名次。',
+        description:
+          '公开排行榜, 按大版本分 Tab (tabs): 历史冻结快照 + 当前版本实时榜前 50 名 (登录用户带 me 标记)。携带 ?user=<用户名> 查询指定玩家的最高分与其在当前版本全榜的名次。',
         responses: [
-          { code: '200', body: '{ "tabs": [ { "version": "v0.x", "entries": [ { "name": "alice", "score": 1200, "me": false } ] }, { "version": "v1.0.2", "entries": [ { "name": "bob", "score": 1500, "me": true } ] } ] }' },
+          {
+            code: '200',
+            body: '{ "tabs": [ { "version": "v0.x", "entries": [ { "name": "alice", "score": 1200, "me": false } ] }, { "version": "v1.0.2", "entries": [ { "name": "bob", "score": 1500, "me": true } ] } ] }',
+          },
           { code: '200', body: '{ "user": { "name": "alice", "score": 1200, "rank": 3 } }' },
         ],
       },
@@ -136,9 +156,14 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/single/replay/:id',
         auth: true,
         title: '下载回放',
-        description: '下载某条提交的回放文件 (仅本人)。服务器对固定 5 个随机种子各验证一局, 每次提交保存 5 份回放; 携带 ?run=N 取第 N 局 (0 起, 缺省 0)。回放格式见 llms.txt 附录或前端回放导入。',
+        description:
+          '下载某条提交的回放文件 (仅本人)。服务器对固定 5 个随机种子各验证一局, 每次提交保存 5 份回放; 携带 ?run=N 取第 N 局 (0 起, 缺省 0)。回放格式见 llms.txt 附录或前端回放导入。',
         responses: [
-          { code: '200', body: '回放文件 (JSON, ReplayFile 格式)', note: 'id: 提交记录 id, run: 局序号 (0-4)' },
+          {
+            code: '200',
+            body: '回放文件 (JSON, ReplayFile 格式)',
+            note: 'id: 提交记录 id, run: 局序号 (0-4)',
+          },
           { code: '404', body: '{ "error": "记录不存在" }' },
         ],
       },
@@ -176,7 +201,12 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         auth: true,
         title: '可挑战玩家',
         description: '可挑战的玩家列表 (排除自己)。',
-        responses: [{ code: '200', body: '{ "entries": [ { "id": 2, "name": "bob", "wins": 3, "losses": 2 } ] }' }],
+        responses: [
+          {
+            code: '200',
+            body: '{ "entries": [ { "id": 2, "name": "bob", "wins": 3, "losses": 2 } ] }',
+          },
+        ],
       },
       {
         method: 'POST',
@@ -188,7 +218,10 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         request: '{ "id": 2 }',
         responses: [
           { code: '200', body: '{ "roomId": "a1b2c3d4e5f6" }' },
-          { code: '400', body: '{ "error": "你已有一场进行中的对战, 请等待其结束后再发起新挑战" }' },
+          {
+            code: '400',
+            body: '{ "error": "你已有一场进行中的对战, 请等待其结束后再发起新挑战" }',
+          },
         ],
       },
       {
@@ -196,7 +229,12 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/combat/room',
         title: '进行中的房间',
         description: '进行中的对战房间列表 (观战用, 无需登录)。',
-        responses: [{ code: '200', body: '{ "rooms": [ { "id": "a1b2c3", "players": ["alice", "bob"], "status": "running" } ] }' }],
+        responses: [
+          {
+            code: '200',
+            body: '{ "rooms": [ { "id": "a1b2c3", "players": ["alice", "bob"], "status": "running" } ] }',
+          },
+        ],
       },
       {
         method: 'GET',
@@ -204,7 +242,12 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         auth: true,
         title: '历史对局',
         description: '当前用户的历史对局列表。',
-        responses: [{ code: '200', body: '{ "entries": [ { "id": 1, "opponent": "bob", "result": "win", "created_at": 1720000000000 } ] }' }],
+        responses: [
+          {
+            code: '200',
+            body: '{ "entries": [ { "id": 1, "opponent": "bob", "result": "win", "created_at": 1720000000000 } ] }',
+          },
+        ],
       },
       {
         method: 'GET',
@@ -228,10 +271,15 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         method: 'WS',
         path: '/ws/combat/room/:roomId',
         title: '房间实时推送',
-        description: '对战房间实时推送 (观战 / 参战双方)。服务端推送消息: match-start / replay-buffer / turn / match-end / error。',
+        description:
+          '对战房间实时推送 (观战 / 参战双方)。服务端推送消息: match-start / replay-buffer / turn / match-end / error。',
         headers: ['握手: GET 升级为 WebSocket'],
         responses: [
-          { code: 'msg', body: '{ "type": "turn", "turn": 3, "events": [...] }', note: '类型: match-start | replay-buffer | turn | match-end | error' },
+          {
+            code: 'msg',
+            body: '{ "type": "turn", "turn": 3, "events": [...] }',
+            note: '类型: match-start | replay-buffer | turn | match-end | error',
+          },
           { code: '1008', body: 'invalid path (房间不存在)' },
         ],
       },
@@ -246,8 +294,13 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         method: 'POST',
         path: '/mcp',
         title: 'MCP 接入',
-        description: '向任意 AI Agent 提供游戏 API 文档、GitHub 登录与后端 API 代理。工具: list_docs / get_doc / get_crop / get_map / login_start / login_finish / api_call。GET 返回 405 提示, DELETE 关闭会话。',
-        headers: ['Content-Type: application/json', 'MCP-Protocol-Version', 'Mcp-Session-Id (后续请求携带)'],
+        description:
+          '向任意 AI Agent 提供游戏 API 文档、GitHub 登录与后端 API 代理。工具: list_docs / get_doc / get_crop / get_map / login_start / login_finish / api_call。GET 返回 405 提示, DELETE 关闭会话。',
+        headers: [
+          'Content-Type: application/json',
+          'MCP-Protocol-Version',
+          'Mcp-Session-Id (后续请求携带)',
+        ],
         request: 'MCP JSON-RPC 消息 (initialize / tools/call 等)',
         responses: [{ code: '200', body: 'MCP JSON-RPC 响应' }],
       },
@@ -255,16 +308,21 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         method: 'TOOL',
         path: 'mcp: login_start / login_finish',
         title: 'MCP GitHub 登录',
-        description: 'login_start 返回 GitHub 授权地址与 state (开发模式 dev: true); 浏览器完成授权后 login_finish(state) 领取会话令牌, 之后 api_call 自动携带认证。',
+        description:
+          'login_start 返回 GitHub 授权地址与 state (开发模式 dev: true); 浏览器完成授权后 login_finish(state) 领取会话令牌, 之后 api_call 自动携带认证。',
         responses: [
-          { code: 'ok', body: 'login_start: { authorizeUrl, state, dev } | login_finish: 登录成功' },
+          {
+            code: 'ok',
+            body: 'login_start: { authorizeUrl, state, dev } | login_finish: 登录成功',
+          },
         ],
       },
       {
         method: 'TOOL',
         path: 'mcp: api_call',
         title: 'MCP 后端 API 代理',
-        description: '通用代理: 任意 method + 相对路径 + JSON body 调用后端全部 HTTP API, 返回 { status, data }。已登录会话自动携带会话 Cookie。',
+        description:
+          '通用代理: 任意 method + 相对路径 + JSON body 调用后端全部 HTTP API, 返回 { status, data }。已登录会话自动携带会话 Cookie。',
         headers: ['参数: method (GET/POST/PUT/DELETE), path (相对路径), body (JSON, 可选)'],
         request: '{ "method": "POST", "path": "/single/validate", "body": { "code": "..." } }',
         responses: [{ code: 'ok', body: '{ "status": 200, "data": { ... } }' }],
@@ -294,8 +352,14 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         method: 'GET',
         path: '/config',
         title: '运行时配置',
-        description: '前端启动时拉取的运行时配置: esbuild.wasm 单独部署时返回其 URL (字段 esbuildWasmUrl, 未配置为 null)。',
-        responses: [{ code: '200', body: '{ "esbuildWasmUrl": "https://cdn.example.com/esbuild.wasm" | null }' }],
+        description:
+          '前端启动时拉取的运行时配置: esbuild.wasm 单独部署时返回其 URL (字段 esbuildWasmUrl, 未配置为 null)。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "esbuildWasmUrl": "https://cdn.example.com/esbuild.wasm" | null }',
+          },
+        ],
       },
       {
         method: 'GET',
@@ -347,7 +411,14 @@ export function apiDocsMarkdown(baseUrl?: string): string {
     }
     out.push('---', '');
   }
-  out.push('## 补充: 回放文件格式 (ReplayFile)', '', '```json', '{ "mode": "single | combat", "challengeId": "classic", "maxTurns": 500, "players": ["玩家"], "result": { "type": "finished", "money": [25] }, "rounds": [ { "round": 1, "drones": [{ "id": 0, "op": { "type": "plant", "crop": "strawberry" } }], "output": ["[log] ..."] } ] }', '```', '');
+  out.push(
+    '## 补充: 回放文件格式 (ReplayFile)',
+    '',
+    '```json',
+    '{ "mode": "single | combat", "challengeId": "classic", "maxTurns": 500, "players": ["玩家"], "result": { "type": "finished", "money": [25] }, "rounds": [ { "round": 1, "drones": [{ "id": 0, "op": { "type": "plant", "crop": "strawberry" } }], "output": ["[log] ..."] } ] }',
+    '```',
+    '',
+  );
   return out.join('\n');
 }
 

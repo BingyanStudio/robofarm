@@ -12,9 +12,7 @@ export function matchScreen(root: HTMLElement): () => void {
   root.replaceChildren();
 
   setTopActions([button('历史记录', () => showHistory())]);
-  root.append(
-    el('div', { class: 'match-layout' }, [])
-  );
+  root.append(el('div', { class: 'match-layout' }, []));
   const layout = root.querySelector('.match-layout') as HTMLElement;
 
   const left = el('div', { class: 'match-left' });
@@ -30,7 +28,10 @@ export function matchScreen(root: HTMLElement): () => void {
       stateLine,
     ]),
     el('div', { class: 'match-head-row' }, [
-      el('p', { class: 'hint match-head-hint', text: '与模拟竞技的"我方无人机"代码同步; 上传后胜败记录清零' }),
+      el('p', {
+        class: 'hint match-head-hint',
+        text: '与模拟竞技的"我方无人机"代码同步; 上传后胜败记录清零',
+      }),
       el('div', { class: 'match-head-actions' }, [
         button('模拟竞技', () => (location.hash = '#/simulate')),
         button('上传代码', () => void upload(), { class: 'btn btn-start' }),
@@ -53,7 +54,9 @@ export function matchScreen(root: HTMLElement): () => void {
         el('span', { class: 'match-right-count hint', text: '加载中…' }),
       ]),
     ]),
-    el('div', { class: 'card-list match-right-list' }, [el('p', { class: 'hint', text: '登录后查看可挑战的玩家' })])
+    el('div', { class: 'card-list match-right-list' }, [
+      el('p', { class: 'hint', text: '登录后查看可挑战的玩家' }),
+    ]),
   );
   const listHost = right.querySelector('.match-right-list') as HTMLElement;
   const countLabel = right.querySelector('.match-right-count') as HTMLElement;
@@ -78,7 +81,9 @@ export function matchScreen(root: HTMLElement): () => void {
     if (!user) {
       stateLine.textContent = '请先登录后上传代码与挑战';
       countLabel.textContent = '';
-      listHost.replaceChildren(el('p', { class: 'hint match-right-empty', text: '登录后查看可挑战的玩家' }));
+      listHost.replaceChildren(
+        el('p', { class: 'hint match-right-empty', text: '登录后查看可挑战的玩家' }),
+      );
       return;
     }
     try {
@@ -90,11 +95,18 @@ export function matchScreen(root: HTMLElement): () => void {
         stateLine.textContent = '出战状态: 尚未上传代码';
       }
       const list = await api.get('/combat/list');
-      const entries = (list.data?.entries ?? []) as { id: number; name: string; wins: number; losses: number }[];
+      const entries = (list.data?.entries ?? []) as {
+        id: number;
+        name: string;
+        wins: number;
+        losses: number;
+      }[];
       countLabel.textContent = entries.length > 0 ? `共 ${entries.length} 名玩家` : '';
       listHost.replaceChildren();
       if (entries.length === 0) {
-        listHost.append(el('p', { class: 'hint match-right-empty', text: '暂无其他玩家上传出战代码' }));
+        listHost.append(
+          el('p', { class: 'hint match-right-empty', text: '暂无其他玩家上传出战代码' }),
+        );
         return;
       }
       for (const e of entries) {
@@ -104,12 +116,23 @@ export function matchScreen(root: HTMLElement): () => void {
           el('div', { class: 'match-card-main' }, [
             el('div', { class: 'card-name', text: e.name }),
             el('div', { class: 'match-card-stats' }, [
-              el('span', { class: 'match-stat' }, [el('span', { class: 'match-stat-k', text: '胜' }), el('span', { class: 'match-stat-v', text: `${e.wins}` })]),
-              el('span', { class: 'match-stat' }, [el('span', { class: 'match-stat-k', text: '负' }), el('span', { class: 'match-stat-v', text: `${e.losses}` })]),
-              el('span', { class: 'match-stat' }, [el('span', { class: 'match-stat-k', text: '胜率' }), el('span', { class: 'match-stat-v', text: `${rate}%` })]),
+              el('span', { class: 'match-stat' }, [
+                el('span', { class: 'match-stat-k', text: '胜' }),
+                el('span', { class: 'match-stat-v', text: `${e.wins}` }),
+              ]),
+              el('span', { class: 'match-stat' }, [
+                el('span', { class: 'match-stat-k', text: '负' }),
+                el('span', { class: 'match-stat-v', text: `${e.losses}` }),
+              ]),
+              el('span', { class: 'match-stat' }, [
+                el('span', { class: 'match-stat-k', text: '胜率' }),
+                el('span', { class: 'match-stat-v', text: `${rate}%` }),
+              ]),
             ]),
           ]),
-          button('挑战', () => (location.hash = `#/battle?opponentId=${e.id}`), { class: 'btn btn-small btn-gold' }),
+          button('挑战', () => (location.hash = `#/battle?opponentId=${e.id}`), {
+            class: 'btn btn-small btn-gold',
+          }),
         ]);
         listHost.append(card);
       }
@@ -117,7 +140,9 @@ export function matchScreen(root: HTMLElement): () => void {
       // 网络异常: 避免占位符永久停留
       stateLine.textContent = '出战状态: 加载失败, 请刷新重试';
       countLabel.textContent = '';
-      listHost.replaceChildren(el('p', { class: 'hint match-right-empty', text: '网络异常, 无法加载玩家列表' }));
+      listHost.replaceChildren(
+        el('p', { class: 'hint match-right-empty', text: '网络异常, 无法加载玩家列表' }),
+      );
     }
   }
 
@@ -148,25 +173,33 @@ export function matchScreen(root: HTMLElement): () => void {
         });
         watchBtn.addEventListener('click', (e) => e.stopPropagation());
         actions.append(watchBtn);
-        const statBtn = button('统计', () => {
-          void (async () => {
-            const res = await api.get(`/combat/replay/${r.id}`);
-            if (res.status === 200) {
-              const stats = await statsFromReplay(res.data);
-              if (stats) showGameStats(stats, '对局统计');
-              else toast('回放数据无法识别');
-            } else toast(res.data?.error ?? '统计加载失败');
-          })();
-        }, { class: 'btn btn-small' });
+        const statBtn = button(
+          '统计',
+          () => {
+            void (async () => {
+              const res = await api.get(`/combat/replay/${r.id}`);
+              if (res.status === 200) {
+                const stats = await statsFromReplay(res.data);
+                if (stats) showGameStats(stats, '对局统计');
+                else toast('回放数据无法识别');
+              } else toast(res.data?.error ?? '统计加载失败');
+            })();
+          },
+          { class: 'btn btn-small' },
+        );
         statBtn.addEventListener('click', (e) => e.stopPropagation());
         actions.append(statBtn);
-        const dlBtn = button('下载回放', () => {
-          void (async () => {
-            const res = await api.get(`/combat/replay/${r.id}`);
-            if (res.status === 200) downloadJson(res.data, `robofarm-replay-combat-${r.id}.json`);
-            else toast(res.data?.error ?? '回放下载失败');
-          })();
-        }, { class: 'btn btn-small btn-gold' });
+        const dlBtn = button(
+          '下载回放',
+          () => {
+            void (async () => {
+              const res = await api.get(`/combat/replay/${r.id}`);
+              if (res.status === 200) downloadJson(res.data, `robofarm-replay-combat-${r.id}.json`);
+              else toast(res.data?.error ?? '回放下载失败');
+            })();
+          },
+          { class: 'btn btn-small btn-gold' },
+        );
         // Stop bubbling to the row click (jump to the replay page)
         dlBtn.addEventListener('click', (e) => e.stopPropagation());
         actions.append(dlBtn);

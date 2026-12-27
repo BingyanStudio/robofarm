@@ -4,7 +4,12 @@
 // (如香菇: 20 + 2 × 场上香菇总数)。
 // 种植判定 (canPlant) 与肥力消耗 (fertilityCost) 也在此声明, 由子类实现/覆盖。
 import { CropType, Tile, WorldState } from '../types';
-import type { GrownEffectContext, GrowthEffectContext, HarvestEffectContext, MaturityEffectContext } from '../types';
+import type {
+  GrownEffectContext,
+  GrowthEffectContext,
+  HarvestEffectContext,
+  MaturityEffectContext,
+} from '../types';
 import type { CropTypeConfig } from '../registry';
 import { TILES } from '../registry';
 

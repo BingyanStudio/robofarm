@@ -1,11 +1,22 @@
 // 对局统计 UI: 金钱曲线 + 种植构成 (弹窗 / Canvas 绘图)。
 // 纯统计计算在 stats-core.ts, 这里 re-export 以保持调用方入口不变。
 import { el, modal } from '../ui/ui';
-import { ReplayFile, cropConfig, isCropType, replayVersionMismatch, GAME_VERSION } from '@robofarm/shared';
+import {
+  ReplayFile,
+  cropConfig,
+  isCropType,
+  replayVersionMismatch,
+  GAME_VERSION,
+} from '@robofarm/shared';
 import gsap from 'gsap';
 import { GameStats } from './stats-core';
 
-export { statsFromEvents, statsFromReplay, richestSnapshot, richestSnapshotFromReplay } from './stats-core';
+export {
+  statsFromEvents,
+  statsFromReplay,
+  richestSnapshot,
+  richestSnapshotFromReplay,
+} from './stats-core';
 export type { GameStats } from './stats-core';
 
 /** 回放文件录制版本与当前版本不一致时弹出警告 (供播放/统计入口调用) */
@@ -14,7 +25,9 @@ export function warnReplayVersion(file: unknown): void {
   const v = (file as Partial<ReplayFile>).version;
   modal(
     '版本警告',
-    el('p', { text: `该回放由 v${v} 版本录制, 当前游戏版本为 v${GAME_VERSION}。版本不匹配可能导致回放结果与录制时不同。` })
+    el('p', {
+      text: `该回放由 v${v} 版本录制, 当前游戏版本为 v${GAME_VERSION}。版本不匹配可能导致回放结果与录制时不同。`,
+    }),
   );
 }
 
@@ -59,12 +72,15 @@ export function showGameStats(stats: GameStats, title: string): void {
       ]),
       el('div', { class: 'stats-pie' }, [
         el('div', { class: 'stats-pie__head' }, [
-          el('span', { class: 'stats-pie__title', text: `${stats.playerNames[0] ?? '我方'} · 收益贡献` }),
+          el('span', {
+            class: 'stats-pie__title',
+            text: `${stats.playerNames[0] ?? '我方'} · 收益贡献`,
+          }),
           el('span', { class: 'stats-pie__hint', text: '按作物占比' }),
         ]),
         drawCropPie(stats),
       ]),
-    ])
+    ]),
   );
 
   // 2) 种植明细 (己方 = player 0)
@@ -90,8 +106,11 @@ function scoreSection(stats: GameStats): HTMLElement {
         ]),
         el('span', { class: 'stats-score__value', text: String(lastMoney(0)) }),
         el('span', { class: 'stats-score__sub', text: `共 ${stats.maxTurns} 回合` }),
-        el('span', { class: 'stats-score__drones', text: `无人机 ${stats.droneCounts[0] ?? 0} 架` }),
-      ])
+        el('span', {
+          class: 'stats-score__drones',
+          text: `无人机 ${stats.droneCounts[0] ?? 0} 架`,
+        }),
+      ]),
     );
     return wrap;
   }
@@ -101,24 +120,51 @@ function scoreSection(stats: GameStats): HTMLElement {
   const enemyMoney = lastMoney(1);
   const selfWin = selfMoney >= enemyMoney;
   wrap.append(
-    scoreCard(stats.playerNames[0] ?? '我方', selfMoney, 'self', selfWin, stats.droneCounts[0] ?? 0),
+    scoreCard(
+      stats.playerNames[0] ?? '我方',
+      selfMoney,
+      'self',
+      selfWin,
+      stats.droneCounts[0] ?? 0,
+    ),
     el('div', { class: 'stats-vs', text: 'VS' }),
-    scoreCard(stats.playerNames[1] ?? '对手', enemyMoney, 'enemy', !selfWin, stats.droneCounts[1] ?? 0)
+    scoreCard(
+      stats.playerNames[1] ?? '对手',
+      enemyMoney,
+      'enemy',
+      !selfWin,
+      stats.droneCounts[1] ?? 0,
+    ),
   );
   return wrap;
 }
 
-function scoreCard(name: string, money: number, side: 'self' | 'enemy', win: boolean, droneCount = 0): HTMLElement {
-  return el('div', { class: `stats-score stats-score--${side} ${win ? 'stats-score--winner' : 'stats-score--loser'}` }, [
-    el('span', { class: `stats-badge ${win ? 'stats-badge--win' : 'stats-badge--lose'}`, text: win ? '胜' : '负' }),
-    el('span', { class: 'stats-score__label' }, [
-      el('span', { class: 'stats-score__dot' }),
-      el('span', { text: name }),
-    ]),
-    el('span', { class: 'stats-score__value', text: String(money) }),
-    el('span', { class: 'stats-score__sub', text: '最终金钱' }),
-    el('span', { class: 'stats-score__drones', text: `无人机 ${droneCount} 架` }),
-  ]);
+function scoreCard(
+  name: string,
+  money: number,
+  side: 'self' | 'enemy',
+  win: boolean,
+  droneCount = 0,
+): HTMLElement {
+  return el(
+    'div',
+    {
+      class: `stats-score stats-score--${side} ${win ? 'stats-score--winner' : 'stats-score--loser'}`,
+    },
+    [
+      el('span', {
+        class: `stats-badge ${win ? 'stats-badge--win' : 'stats-badge--lose'}`,
+        text: win ? '胜' : '负',
+      }),
+      el('span', { class: 'stats-score__label' }, [
+        el('span', { class: 'stats-score__dot' }),
+        el('span', { text: name }),
+      ]),
+      el('span', { class: 'stats-score__value', text: String(money) }),
+      el('span', { class: 'stats-score__sub', text: '最终金钱' }),
+      el('span', { class: 'stats-score__drones', text: `无人机 ${droneCount} 架` }),
+    ],
+  );
 }
 
 /** 金钱折线图: 只在画布内绘制数据, 悬停信息交由独立 DOM 浮层承载。 */
@@ -149,7 +195,8 @@ function drawMoneyChart(stats: GameStats): HTMLElement {
   wrap.append(canvas, tooltip);
 
   const style = getComputedStyle(document.documentElement);
-  const token = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback;
+  const token = (name: string, fallback: string): string =>
+    style.getPropertyValue(name).trim() || fallback;
   const grid = token('--border-subtle', '#202d27');
   const muted = token('--text-faint', '#75867b');
   const surface = token('--bg-surface', '#1a2420');
@@ -240,18 +287,20 @@ function drawMoneyChart(stats: GameStats): HTMLElement {
       el('div', { class: 'stats-chart-tooltip__turn', text: `第 ${turn} 回合` }),
       ...stats.playerNames.map((name, i) =>
         el('div', { class: 'stats-chart-tooltip__row' }, [
-          el('span', { class: 'stats-chart-tooltip__dot', style: `background: ${SERIES_COLORS[i % SERIES_COLORS.length]}` }),
+          el('span', {
+            class: 'stats-chart-tooltip__dot',
+            style: `background: ${SERIES_COLORS[i % SERIES_COLORS.length]}`,
+          }),
           el('span', { class: 'stats-chart-tooltip__name', text: name }),
           el('strong', { text: String(stats.moneySeries[i]?.[index] ?? 0) }),
-        ])
-      )
+        ]),
+      ),
     );
     const width = 130;
     const gap = 14;
     // 根据回合位置决定浮层在竖线左/右侧: 指针靠近右侧时反转到左侧, 避免溢出画布
-    const left = pointerX + width + gap <= W - 8
-      ? pointerX + gap
-      : Math.max(8, pointerX - gap - width);
+    const left =
+      pointerX + width + gap <= W - 8 ? pointerX + gap : Math.max(8, pointerX - gap - width);
     tooltip.style.left = `${left}px`;
     tooltip.classList.add('stats-chart-tooltip--visible');
   }
@@ -269,7 +318,10 @@ function drawMoneyChart(stats: GameStats): HTMLElement {
     const desired = ((px - padL) / plotW) * maxTurn;
     let nearest = 0;
     for (let i = 1; i < stats.turns.length; i++) {
-      if (Math.abs((stats.turns[i] ?? 0) - desired) < Math.abs((stats.turns[nearest] ?? 0) - desired)) nearest = i;
+      if (
+        Math.abs((stats.turns[i] ?? 0) - desired) < Math.abs((stats.turns[nearest] ?? 0) - desired)
+      )
+        nearest = i;
     }
     hoverIndex = nearest;
     updateTooltip(nearest, px);
@@ -343,7 +395,7 @@ function traceSmooth(g: CanvasRenderingContext2D, pts: { x: number; y: number }[
       p2.x - (p3.x - p1.x) / 6,
       p2.y - (p3.y - p1.y) / 6,
       p2.x,
-      p2.y
+      p2.y,
     );
   }
 }
@@ -364,7 +416,8 @@ function drawCropPie(stats: GameStats): HTMLCanvasElement {
   g.scale(dpr, dpr);
 
   const style = getComputedStyle(document.documentElement);
-  const token = (name: string, fallback: string): string => style.getPropertyValue(name).trim() || fallback;
+  const token = (name: string, fallback: string): string =>
+    style.getPropertyValue(name).trim() || fallback;
   const moneyByCrop = stats.moneyByCrop[0] ?? {};
   const cx = 105;
   const cy = 121;
@@ -379,7 +432,15 @@ function drawCropPie(stats: GameStats): HTMLCanvasElement {
   const faint = token('--text-faint', '#75867b');
   const money = token('--money', '#f2cf62');
 
-  type Slice = { name: string; value: number; pct: number; color: string; start: number; end: number; mid: number };
+  type Slice = {
+    name: string;
+    value: number;
+    pct: number;
+    color: string;
+    start: number;
+    end: number;
+    mid: number;
+  };
   const total = Object.values(moneyByCrop).reduce((sum, value) => sum + value, 0);
   const slices: Slice[] = [];
   if (total) {
@@ -453,7 +514,7 @@ function drawCropPie(stats: GameStats): HTMLCanvasElement {
       // start+gap 会超过 end-gap, arc() 将反向绕满整圈并盖住其他扇区。
       const gap = single ? 0 : Math.min(0.012, (slice.end - slice.start) / 4);
       // 单一作物时画出封闭整环, 不做扇区间隙也不做悬停外推 (会整体偏移)
-      drawRing(slice.start + gap, slice.end - gap, (!single && index === hoverIndex) ? 5 : 0);
+      drawRing(slice.start + gap, slice.end - gap, !single && index === hoverIndex ? 5 : 0);
       g.fillStyle = slice.color;
       g.fill();
     });
@@ -577,7 +638,7 @@ function cropSection(stats: GameStats): HTMLElement {
     el('div', { class: 'stats-crops-title' }, [
       el('span', { text: `种植明细 (${who})` }),
       el('small', { text: `共 ${total} 株` }),
-    ])
+    ]),
   );
   if (total === 0) {
     sec.append(el('p', { class: 'hint', text: '本局未种植作物' }));
@@ -602,11 +663,22 @@ function cropSection(stats: GameStats): HTMLElement {
         el('span', { class: 'stats-crop-name__text', text: cropName(r.type) }),
       ]),
       el('span', { class: 'stats-crop-bar' }, [
-        el('span', { class: 'stats-crop-fill', style: `width: ${moneyPct}%; background: ${color}` }),
+        el('span', {
+          class: 'stats-crop-fill',
+          style: `width: ${moneyPct}%; background: ${color}`,
+        }),
       ]),
       el('span', { class: 'stats-crop-count' }, [
-        el('span', { class: 'stats-crop-tag', title: `${r.count} 株`, html: `<b>${formatStatNumber(r.count)}</b>株` }),
-        el('span', { class: 'stats-crop-tag', title: `${r.money} 金`, html: `<b>${formatStatNumber(r.money)}</b>金` }),
+        el('span', {
+          class: 'stats-crop-tag',
+          title: `${r.count} 株`,
+          html: `<b>${formatStatNumber(r.count)}</b>株`,
+        }),
+        el('span', {
+          class: 'stats-crop-tag',
+          title: `${r.money} 金`,
+          html: `<b>${formatStatNumber(r.money)}</b>金`,
+        }),
         el('span', { class: 'stats-crop-tag', title: `${pct}%`, html: `<b>${pct}</b>%` }),
       ]),
     ]);
@@ -617,14 +689,21 @@ function cropSection(stats: GameStats): HTMLElement {
 
 /** 紧凑统计数字: 宽度受限时以万/亿缩略, 完整值保留在 title。 */
 function formatStatNumber(value: number): string {
-  if (Math.abs(value) >= 100000000) return `${(value / 100000000).toFixed(1).replace(/\.0$/, '')}亿`;
+  if (Math.abs(value) >= 100000000)
+    return `${(value / 100000000).toFixed(1).replace(/\.0$/, '')}亿`;
   if (Math.abs(value) >= 10000) return `${(value / 10000).toFixed(1).replace(/\.0$/, '')}万`;
   return String(value);
 }
 
 /** 进度条调色板: 绿-蓝-黄色系 */
 const CROP_BAR_PALETTE = [
-  '#66bb6a', '#4fc3f7', '#ffee58',
-  '#26a69a', '#42a5f5', '#ffd54f',
-  '#43a047', '#aed581', '#fff176',
+  '#66bb6a',
+  '#4fc3f7',
+  '#ffee58',
+  '#26a69a',
+  '#42a5f5',
+  '#ffd54f',
+  '#43a047',
+  '#aed581',
+  '#fff176',
 ];

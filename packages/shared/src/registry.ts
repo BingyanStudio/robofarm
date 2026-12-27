@@ -1,7 +1,20 @@
 // 地块与作物的数据注册表。地块配置按"每种地块一个文件"放在 tiles/ 目录
 // (继承 BaseTile, 见下); 作物配置按"每种作物一个文件"放在 crops/ 目录
 // (继承 BaseCrop, 见下), 这里只做汇总。
-import { CropData, CropState, CropType, GrownEffectContext, GrowthEffectContext, HarvestEffectContext, MaturityEffectContext, Position, Tile, TileCropEventContext, TileType, WorldState } from './types';
+import {
+  CropData,
+  CropState,
+  CropType,
+  GrownEffectContext,
+  GrowthEffectContext,
+  HarvestEffectContext,
+  MaturityEffectContext,
+  Position,
+  Tile,
+  TileCropEventContext,
+  TileType,
+  WorldState,
+} from './types';
 import { INITIAL_TILE_FERTILITY } from './config';
 import { pickThirstPoints, plantingSeed } from './rng';
 import { Soil } from './tiles/soil';
@@ -59,7 +72,11 @@ export interface TileTypeConfig {
  * 这里统一实例化; 通用默认值 (canCollectWater=false, growthFactor=1, thirstFactor=1)
  * 放在基类, 特殊地块重写 (水池取水 / 沙地 ×3 / 盐碱地 ×1.5 且浇水 ×2)。
  */
-export const CHANGEABLE_TILE_TYPES: readonly TileType[] = [TileType.Soil, TileType.Water, TileType.Sand];
+export const CHANGEABLE_TILE_TYPES: readonly TileType[] = [
+  TileType.Soil,
+  TileType.Water,
+  TileType.Sand,
+];
 
 export function isChangeableTileType(v: unknown): v is TileType {
   return typeof v === 'string' && (CHANGEABLE_TILE_TYPES as readonly string[]).includes(v);
@@ -178,7 +195,7 @@ export function plantableTiles(cfg: CropTypeConfig): TileType[] {
       type: tt,
       crop: null,
       fertility: tt === TileType.Soil ? INITIAL_TILE_FERTILITY : undefined,
-    })
+    }),
   );
 }
 
@@ -188,7 +205,7 @@ export function createCropData(
   tile: Tile,
   crop: CropType,
   seedPos: Position,
-  player: number
+  player: number,
 ): CropData {
   const cfg = cropConfig(crop);
   const cycles = cfg.growCycles(tile, world);
@@ -196,7 +213,11 @@ export function createCropData(
     type: crop,
     state: CropState.Growing,
     growthRemaining: cycles,
-    thirstAt: pickThirstPoints(plantingSeed(world, seedPos, crop, player), cycles, cfg.thirstCount(tile, world)),
+    thirstAt: pickThirstPoints(
+      plantingSeed(world, seedPos, crop, player),
+      cycles,
+      cfg.thirstCount(tile, world),
+    ),
     thirstsDone: 0,
   };
 }

@@ -21,7 +21,10 @@ export class Teleport extends DroneOperation {
       world.mode === 'combat' &&
       (!isOwnHalfAt(world, drone.player, drone.position) || !isOwnHalfAt(world, drone.player, to))
     ) {
-      return { ok: false, message: '传送仅限竞技模式在我方半场内进行 (起点与终点都必须在己方半场)' };
+      return {
+        ok: false,
+        message: '传送仅限竞技模式在我方半场内进行 (起点与终点都必须在己方半场)',
+      };
     }
     const dx = to[0] - drone.position[0];
     const dy = to[1] - drone.position[1];

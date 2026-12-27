@@ -29,7 +29,10 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: [
         // 注意顺序: 更长的前缀在前, 否则 @robofarm/shared 会吞掉 /player
-        { find: '@robofarm/shared/player', replacement: resolve('../../packages/shared/src/player.ts') },
+        {
+          find: '@robofarm/shared/player',
+          replacement: resolve('../../packages/shared/src/player.ts'),
+        },
         { find: '@robofarm/shared', replacement: resolve('../../packages/shared/src/index.ts') },
       ],
     },

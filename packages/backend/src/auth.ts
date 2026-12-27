@@ -2,7 +2,13 @@
 // 未配置 GITHUB_CLIENT_ID 时进入开发模式: 自动创建并登录一个本地演示账号。
 import { Router, Request, Response, NextFunction } from 'express';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createSession, getUserBySession, upsertUserByLogin, setLoginToken, takeLoginToken } from './db';
+import {
+  createSession,
+  getUserBySession,
+  upsertUserByLogin,
+  setLoginToken,
+  takeLoginToken,
+} from './db';
 
 const SESSION_COOKIE = 'robofarm_session';
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -108,7 +114,11 @@ function redirectUri(req: Request): string {
 }
 
 /** MCP 登录第一步: 返回 GitHub 授权地址 (含 state); 开发模式直接返回 dev 标记 */
-export function mcpLoginStart(baseUrl: string): { authorizeUrl?: string; state?: string; dev: boolean } {
+export function mcpLoginStart(baseUrl: string): {
+  authorizeUrl?: string;
+  state?: string;
+  dev: boolean;
+} {
   if (devMode()) return { dev: true };
   // 自包含签名 state (state:exp:sig): 回调直接校验签名, 不依赖进程内存,
   // 浏览器完成授权 (可能跨进程/重启) 后仍可通过 stateOk 校验
@@ -215,7 +225,7 @@ export function createAuthRouter(): Router {
       console.warn(
         `[auth] OAuth 回调地址为 ${callbackUri} (http)。` +
           `若站点通过 https 访问, 请在 .env 设置 GITHUB_REDIRECT_URI / BACKEND_ORIGIN (https), ` +
-          `并确认反向代理转发 X-Forwarded-Proto`
+          `并确认反向代理转发 X-Forwarded-Proto`,
       );
     }
     const url =
@@ -231,7 +241,8 @@ export function createAuthRouter(): Router {
       // GitHub 带错误跳回 (如用户取消授权 access_denied、回调地址不匹配
       // redirect_uri_mismatch): 携带原因回前端展示, 便于定位配置问题
       const reason = typeof req.query.error === 'string' ? req.query.error : 'github_error';
-      const desc = typeof req.query.error_description === 'string' ? req.query.error_description : '';
+      const desc =
+        typeof req.query.error_description === 'string' ? req.query.error_description : '';
       console.warn(`[auth] GitHub OAuth 回调携带错误: ${reason} ${desc}`);
       res.redirect(`${frontendOrigin(req)}/#/menu?login_error=${encodeURIComponent(reason)}`);
       return;
@@ -240,14 +251,14 @@ export function createAuthRouter(): Router {
     const cookies = parseCookies(req);
     const stateStr = typeof state === 'string' ? state : '';
     const stateOk =
-      (stateStr !== '' &&
-        stored !== undefined &&
-        Date.now() - stored.createdAt <= STATE_TTL_MS) ||
+      (stateStr !== '' && stored !== undefined && Date.now() - stored.createdAt <= STATE_TTL_MS) ||
       stateValid(cookies[OAUTH_STATE_COOKIE], stateStr) ||
       signedStateValid(stateStr);
     if (typeof code !== 'string' || !stateOk) {
       // 状态已消费 (刷新页面)、已过期或服务器重启: 跳转前端, 由前端提示重新登录
-      console.warn(`[auth] 校验失败 (code=${typeof code !== 'string' ? '缺失' : '有'}, stateOk=${stateOk}), 302 → login_error=state`);
+      console.warn(
+        `[auth] 校验失败 (code=${typeof code !== 'string' ? '缺失' : '有'}, stateOk=${stateOk}), 302 → login_error=state`,
+      );
       res.redirect(`${frontendOrigin(req)}/#/menu?login_error=${encodeURIComponent('state')}`);
       return;
     }
@@ -282,7 +293,10 @@ export function createAuthRouter(): Router {
   return router;
 }
 
-async function fetchGithubLogin(code: string, req: Request): Promise<{ login: string; id: number }> {
+async function fetchGithubLogin(
+  code: string,
+  req: Request,
+): Promise<{ login: string; id: number }> {
   let tokenRes: Awaited<ReturnType<typeof fetch>>;
   try {
     tokenRes = await fetch('https://github.com/login/oauth/access_token', {
@@ -296,7 +310,9 @@ async function fetchGithubLogin(code: string, req: Request): Promise<{ login: st
       }),
     });
   } catch (err) {
-    console.warn(`[auth] GitHub OAuth 令牌交换网络错误: ${err instanceof Error ? err.message : String(err)}`);
+    console.warn(
+      `[auth] GitHub OAuth 令牌交换网络错误: ${err instanceof Error ? err.message : String(err)}`,
+    );
     throw err;
   }
   if (!tokenRes.ok) {
@@ -305,9 +321,15 @@ async function fetchGithubLogin(code: string, req: Request): Promise<{ login: st
     console.warn(`[auth] GitHub OAuth 令牌交换 HTTP ${tokenRes.status}: ${text.slice(0, 200)}`);
     throw new Error(`GitHub OAuth 令牌交换失败 (HTTP ${tokenRes.status})`);
   }
-  const tokenData = (await tokenRes.json()) as { access_token?: string; error?: string; error_description?: string };
+  const tokenData = (await tokenRes.json()) as {
+    access_token?: string;
+    error?: string;
+    error_description?: string;
+  };
   if (!tokenData.access_token) {
-    console.warn(`[auth] GitHub OAuth 令牌交换失败: error=${tokenData.error ?? '(无)'} desc=${tokenData.error_description ?? '(无)'}`);
+    console.warn(
+      `[auth] GitHub OAuth 令牌交换失败: error=${tokenData.error ?? '(无)'} desc=${tokenData.error_description ?? '(无)'}`,
+    );
     throw new Error(tokenData.error ?? '无法获取 access_token');
   }
   let userRes: Awaited<ReturnType<typeof fetch>>;
@@ -317,7 +339,9 @@ async function fetchGithubLogin(code: string, req: Request): Promise<{ login: st
     });
   } catch (err) {
     // 网络层错误 (GitHub 不可达 / DNS / 超时): 明确输出日志便于排查
-    console.warn(`[auth] GitHub 用户信息接口访问错误: ${err instanceof Error ? err.message : String(err)}`);
+    console.warn(
+      `[auth] GitHub 用户信息接口访问错误: ${err instanceof Error ? err.message : String(err)}`,
+    );
     throw err;
   }
   if (!userRes.ok) {

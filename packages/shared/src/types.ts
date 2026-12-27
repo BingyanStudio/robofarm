@@ -307,7 +307,14 @@ export type GameEvent =
   | { type: 'plant'; drone: number; pos: Position; crop: CropType; via?: 'row' | 'col' }
   | { type: 'collect-water'; drone: number; pos: Position; water: number }
   | { type: 'water'; drone: number; pos: Position }
-  | { type: 'harvest'; drone: number; pos: Position; value: number; stole: boolean; via?: 'row' | 'col' }
+  | {
+      type: 'harvest';
+      drone: number;
+      pos: Position;
+      value: number;
+      stole: boolean;
+      via?: 'row' | 'col';
+    }
   | { type: 'charge'; drone: number; pos: Position; energy: number }
   | { type: 'change-tile'; drone: number; pos: Position; tileType: TileType }
   | { type: 'fertilize'; drone: number; pos: Position }

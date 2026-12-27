@@ -15,11 +15,25 @@
     "typecheck": "bun run build:shared && bun run --filter @robofarm/shared typecheck && bun run --filter @robofarm/backend typecheck && bun run --filter @robofarm/frontend typecheck",
     "dev:shared": "bun run --filter @robofarm/shared dev",
     "dev:backend": "bun run --filter @robofarm/backend dev",
-    "dev:frontend": "bun run --filter @robofarm/frontend dev"
+    "dev:frontend": "bun run --filter @robofarm/frontend dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "check": "bun run format:check && bun run lint && bun run typecheck",
+    "hooks:install": "bun scripts/install-git-hooks.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^8.0.7",
     "@uiw/codemirror-theme-tokyo-night": "^4.25.12"
   },
-  "packageManager": "bun@1.4.0"
+  "packageManager": "bun@1.4.0",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.77.0"
+  }
 }

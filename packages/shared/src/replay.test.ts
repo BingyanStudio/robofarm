@@ -30,7 +30,7 @@ describe('replay: 录制与重放', () => {
               if (view.turn === 1) return { type: 'plant', crop: 'strawberry' };
               if (view.turn === 6) return { type: 'harvest' };
               return null;
-            })
+            }),
           ),
         },
       ],
@@ -61,7 +61,9 @@ describe('replay: 录制与重放', () => {
     // 重放: 事件流与原始一致 (最终金钱相同)
     const events = await replayEvents(file);
     const lastSnapshot = events.filter((e) => e.type === 'snapshot').pop();
-    expect(lastSnapshot?.type === 'snapshot' && lastSnapshot.state.players[0].money).toBe(originalMoney);
+    expect(lastSnapshot?.type === 'snapshot' && lastSnapshot.state.players[0].money).toBe(
+      originalMoney,
+    );
     // 有 end 事件
     expect(events.some((e) => e.type === 'end')).toBe(true);
   });
@@ -77,7 +79,12 @@ describe('replay: 录制与重放', () => {
       maxTurns: 5,
       players: [
         { name: 'A', frame: 'normal', priority: 100, program: recorder.wrap(me, 0, 100) },
-        { name: 'B', frame: 'mirror', priority: 50, program: recorder.wrap(new ScriptedProgram(() => null), 1, 50) },
+        {
+          name: 'B',
+          frame: 'mirror',
+          priority: 50,
+          program: recorder.wrap(new ScriptedProgram(() => null), 1, 50),
+        },
       ],
     });
     while (!controller.over) {
@@ -108,7 +115,7 @@ describe('replay: 录制与重放', () => {
           program: recorder.wrap(
             new ScriptedProgram((_d, view) => (view.turn === 1 ? new Move([4, 2]) : null)),
             0,
-            100
+            100,
           ),
         },
         {
@@ -118,7 +125,7 @@ describe('replay: 录制与重放', () => {
           program: recorder.wrap(
             new ScriptedProgram((_d, view) => (view.turn === 1 ? new Move([2, 2]) : null)),
             1,
-            90
+            90,
           ),
         },
       ],
@@ -165,21 +172,13 @@ describe('replay: 录制与重放', () => {
             name: 'A',
             frame: 'normal',
             priority: prioA,
-            program: recorder.wrap(
-              new ScriptedProgram((_d, view) => scriptA(view)),
-              0,
-              prioA
-            ),
+            program: recorder.wrap(new ScriptedProgram((_d, view) => scriptA(view)), 0, prioA),
           },
           {
             name: 'B',
             frame: 'mirror',
             priority: prioB,
-            program: recorder.wrap(
-              new ScriptedProgram((_d, view) => scriptB(view)),
-              1,
-              prioB
-            ),
+            program: recorder.wrap(new ScriptedProgram((_d, view) => scriptB(view)), 1, prioB),
           },
         ],
       });
@@ -187,7 +186,9 @@ describe('replay: 录制与重放', () => {
         const events = await controller.step();
         recorder.afterStep(events, controller.world.turn);
       }
-      const worldPos = controller.world.drones.map((d) => [d.id, [d.position[0], d.position[1]]] as const);
+      const worldPos = controller.world.drones.map(
+        (d) => [d.id, [d.position[0], d.position[1]]] as const,
+      );
       const file = recorder.buildFile({
         mode: 'combat',
         maxTurns: 4,
@@ -228,19 +229,38 @@ describe('replay: 录制与重放', () => {
       mode: 'combat',
       maxTurns: 2,
       players: [
-        { name: 'A', frame: 'normal', priority: 10, program: recorder.wrap(new LogProgram(() => null), 0, 10) },
-        { name: 'B', frame: 'mirror', priority: 10, program: recorder.wrap(new LogProgram(() => null), 1, 10) },
+        {
+          name: 'A',
+          frame: 'normal',
+          priority: 10,
+          program: recorder.wrap(new LogProgram(() => null), 0, 10),
+        },
+        {
+          name: 'B',
+          frame: 'mirror',
+          priority: 10,
+          program: recorder.wrap(new LogProgram(() => null), 1, 10),
+        },
       ],
     });
     while (!controller.over) {
       const events = await controller.step();
       recorder.afterStep(events, controller.world.turn);
     }
-    const file = recorder.buildFile({ mode: 'combat', maxTurns: 2, players: ['A', 'B'], result: null });
+    const file = recorder.buildFile({
+      mode: 'combat',
+      maxTurns: 2,
+      players: ['A', 'B'],
+      result: null,
+    });
     const events = await replayEvents(file);
     const logs = events.filter((e) => e.type === 'log');
-    expect(logs.some((e) => e.type === 'log' && e.player === 0 && e.lines[0] === 'pcombat-0-1')).toBe(true);
-    expect(logs.some((e) => e.type === 'log' && e.player === 1 && e.lines[0] === 'pcombat-0-1')).toBe(true);
+    expect(
+      logs.some((e) => e.type === 'log' && e.player === 0 && e.lines[0] === 'pcombat-0-1'),
+    ).toBe(true);
+    expect(
+      logs.some((e) => e.type === 'log' && e.player === 1 && e.lines[0] === 'pcombat-0-1'),
+    ).toBe(true);
   });
 
   it('旧格式回放 (无 players / priority) 尽力播放', async () => {
@@ -250,14 +270,19 @@ describe('replay: 录制与重放', () => {
       players: ['玩家'],
       result: null,
       rounds: [
-        { round: 1, drones: [{ id: 0, op: { type: 'plant' as const, crop: 'strawberry' as const } }], output: ['hello'] },
+        {
+          round: 1,
+          drones: [{ id: 0, op: { type: 'plant' as const, crop: 'strawberry' as const } }],
+          output: ['hello'],
+        },
         { round: 2, drones: [{ id: 0, op: null }], output: [] },
       ],
     };
     const events = await replayEvents(legacy);
     expect(events.some((e) => e.type === 'plant')).toBe(true);
     const logs = events.filter((e) => e.type === 'log');
-    expect(logs.some((e) => e.type === 'log' && e.player === 0 && e.lines[0] === 'hello')).toBe(true);
+    expect(logs.some((e) => e.type === 'log' && e.player === 0 && e.lines[0] === 'hello')).toBe(
+      true,
+    );
   });
-
 });

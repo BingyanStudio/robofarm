@@ -4,15 +4,7 @@
 //           P1 出生在左半 (3,2)(3,4), P2 出生在镜像位置。
 // 竞技模式下双方各自以本地坐标系编程 (P2 的世界为镜像), 因此地图必须关于
 // 中轴 (x = 6.5) 镜像对称 —— 这是构建地图时的约束, 不要破坏。
-import {
-  CropData,
-  DroneState,
-  PlayerState,
-  Position,
-  Tile,
-  TileType,
-  WorldState,
-} from './types';
+import { CropData, DroneState, PlayerState, Position, Tile, TileType, WorldState } from './types';
 import { START_MONEY, INITIAL_TILE_FERTILITY } from './config';
 
 export const SINGLE_WIDTH = 7;
@@ -112,7 +104,15 @@ export function createSingleWorld(maxTurns: number, rngSeed?: number): WorldStat
     interceptZone: null,
   };
   const players: PlayerState[] = [{ id: 0, money: START_MONEY, alive: true }];
-  return { mode: 'single', map, drones: [drone], players, turn: 0, maxTurns, rngSeed: drawSeed(rngSeed) };
+  return {
+    mode: 'single',
+    map,
+    drones: [drone],
+    players,
+    turn: 0,
+    maxTurns,
+    rngSeed: drawSeed(rngSeed),
+  };
 }
 
 export function createCombatWorld(maxTurns: number, rngSeed?: number): WorldState {
@@ -166,9 +166,7 @@ export function isOwnHalf(world: WorldState, drone: DroneState): boolean {
 }
 
 export function inBounds(world: WorldState, pos: Position): boolean {
-  return (
-    pos[0] >= 0 && pos[0] < world.map[0].length && pos[1] >= 0 && pos[1] < world.map.length
-  );
+  return pos[0] >= 0 && pos[0] < world.map[0].length && pos[1] >= 0 && pos[1] < world.map.length;
 }
 
 export function tileAt(world: WorldState, pos: Position): Tile {
@@ -182,7 +180,12 @@ export function samePos(a: Position, b: Position): boolean {
 /** 上下左右四个正交邻格 (越界跳过) */
 export function orthNeighbors(pos: Position, world: WorldState): Position[] {
   const out: Position[] = [];
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
     const nx = pos[0] + dx;
     const ny = pos[1] + dy;
     if (nx >= 0 && nx < world.map[0].length && ny >= 0 && ny < world.map.length) {

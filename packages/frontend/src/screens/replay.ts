@@ -13,7 +13,13 @@ import { api } from '../core/net';
 import { GameView } from '../core/game-layout';
 import { warnReplayVersion } from '../core/stats';
 import { createProgressScrubber } from '../core/scrubber';
-import { replayEvents, createSingleWorld, createCombatWorld, snapshotOf, singleChallengeById } from '@robofarm/shared';
+import {
+  replayEvents,
+  createSingleWorld,
+  createCombatWorld,
+  snapshotOf,
+  singleChallengeById,
+} from '@robofarm/shared';
 import type { GameEvent, ReplayFile, SnapshotState } from '@robofarm/shared';
 
 interface ReplayData {
@@ -43,7 +49,11 @@ async function normalizeReplay(data: unknown): Promise<ReplayData | null> {
       initialWorld = createCombatWorld(file.maxTurns, file.seed);
     }
     return {
-      config: { mode: file.mode, players: file.players.map((n) => ({ name: n })), maxTurns: file.maxTurns },
+      config: {
+        mode: file.mode,
+        players: file.players.map((n) => ({ name: n })),
+        maxTurns: file.maxTurns,
+      },
       events,
       initialSnapshot: snapshotOf(initialWorld),
     };
@@ -75,12 +85,18 @@ export function replayScreen(root: HTMLElement, params: URLSearchParams): (() =>
   const autoPlay = params.get('autoplay') === '1';
   let disposed = false;
   let stopPlayback: (() => void) | null = null;
-  const host = el('div', { class: 'replay-page' }, [el('p', { class: 'hint', text: '加载回放中…' })]);
+  const host = el('div', { class: 'replay-page' }, [
+    el('p', { class: 'hint', text: '加载回放中…' }),
+  ]);
   setTopActions([button('导入回放记录', () => pickAndImport(), { class: 'btn btn-small' })]);
   root.append(host);
 
   // Local file import
-  const fileInput = el('input', { type: 'file', accept: '.json,application/json', style: 'display:none' }) as HTMLInputElement;
+  const fileInput = el('input', {
+    type: 'file',
+    accept: '.json,application/json',
+    style: 'display:none',
+  }) as HTMLInputElement;
   fileInput.addEventListener('change', () => {
     const f = fileInput.files?.[0];
     fileInput.value = '';
@@ -115,12 +131,19 @@ export function replayScreen(root: HTMLElement, params: URLSearchParams): (() =>
         el('img', { class: 'replay-empty-icon', src: '/sprites/crop/pumpkin_5.avif', alt: '' }),
         el('h2', { class: 'replay-empty-title', text: '回放播放器' }),
         el('p', { class: 'replay-empty-sub', text: '尚未选择回放' }),
-        el('button', { class: 'btn btn-big btn-gold', text: '选择回放', onClick: () => fileInput.click() }),
+        el('button', {
+          class: 'btn btn-big btn-gold',
+          text: '选择回放',
+          onClick: () => fileInput.click(),
+        }),
         el('div', { class: 'replay-empty-hint' }, [
           el('p', { class: 'replay-empty-hint-item', text: '从本地导入回放文件 (JSON)' }),
-          el('p', { class: 'replay-empty-hint-item', text: '或从"多人竞技 → 历史记录"中点击某场对局播放' }),
+          el('p', {
+            class: 'replay-empty-hint-item',
+            text: '或从"多人竞技 → 历史记录"中点击某场对局播放',
+          }),
         ]),
-      ])
+      ]),
     );
     return;
   }
@@ -161,7 +184,7 @@ function buildPlayer(
   groups: GameEvent[][],
   endEvent: GameEvent | undefined,
   host: HTMLElement,
-  autoPlay = false
+  autoPlay = false,
 ): () => void {
   const maxTurns = data.config.maxTurns;
   host.replaceChildren();
@@ -169,7 +192,10 @@ function buildPlayer(
   const canvas = el('canvas', { class: 'replay-canvas' }) as HTMLCanvasElement;
   const renderer = new Renderer(canvas);
   const status = el('div', { class: 'status-text', text: '回合 0 / ' + maxTurns });
-  const playersLine = el('div', { class: 'players-line', text: data.config.players.map((p) => p.name).join(' vs ') });
+  const playersLine = el('div', {
+    class: 'players-line',
+    text: data.config.players.map((p) => p.name).join(' vs '),
+  });
 
   // Reuse the in-game event applier: render snapshot + move animations + watering/harvest/intercept effects
   const view = new GameView({
@@ -182,7 +208,9 @@ function buildPlayer(
   // Turn 0 initial state: 新格式按录制时的地图/种子重建; 旧格式回退默认地图
   const initialSnapshot =
     data.initialSnapshot ??
-    snapshotOf(data.config.mode === 'combat' ? createCombatWorld(maxTurns) : createSingleWorld(maxTurns));
+    snapshotOf(
+      data.config.mode === 'combat' ? createCombatWorld(maxTurns) : createSingleWorld(maxTurns),
+    );
 
   let idx = 0; // Current turn being displayed (0 means not started)
   let playing = false;
@@ -201,9 +229,18 @@ function buildPlayer(
   });
 
   // Scrubber: click/drag the track to jump to a turn; fill + label track the current position.
-  const scrubber = createProgressScrubber('replay', (ratio) => seek(Math.round(ratio * groups.length)));
+  const scrubber = createProgressScrubber('replay', (ratio) =>
+    seek(Math.round(ratio * groups.length)),
+  );
 
-  const controls = el('div', { class: 'replay-controls' }, [btnBack, btnStepBack, btnPlay, btnStep, btnSpeed, scrubber.el]);
+  const controls = el('div', { class: 'replay-controls' }, [
+    btnBack,
+    btnStepBack,
+    btnPlay,
+    btnStep,
+    btnSpeed,
+    scrubber.el,
+  ]);
 
   // Stack players + status into a single overlay top-left (consistent with the game page overlay).
   const overlay = el('div', { class: 'replay-overlay' }, [playersLine, status]);
@@ -225,7 +262,9 @@ function buildPlayer(
     }
     // Apply events turn by turn: move animations / effects / snapshot render
     view.apply(groups[idx - 1]);
-    const snap = groups[idx - 1].find((e): e is Extract<GameEvent, { type: 'snapshot' }> => e.type === 'snapshot')?.state;
+    const snap = groups[idx - 1].find(
+      (e): e is Extract<GameEvent, { type: 'snapshot' }> => e.type === 'snapshot',
+    )?.state;
     if (!snap) return;
     const m0 = snap.players[0]?.money ?? 0;
     const m1 = snap.players[1]?.money ?? 0;

@@ -9,14 +9,7 @@
 //   注册表 (ops/index.ts) 并调用 cls.apply(), 不再有 if-else / 处理器字典。
 // - 移动/传送在 apply() 里登记移动候选, NewDrone 登记回合末延迟创建请求,
 //   其余操作直接修改世界。
-import {
-  CropData,
-  CropState,
-  GameEvent,
-  InternalOperation,
-  Position,
-  WorldState,
-} from './types';
+import { CropData, CropState, GameEvent, InternalOperation, Position, WorldState } from './types';
 import { cropConfig } from './registry';
 import { inBounds, isOwnHalf, samePos } from './maps';
 import { opClassOf } from './ops';
@@ -50,10 +43,18 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
     if (!act || !act.op) continue;
     const cls = opClassOf(act.op.type);
     if (!cls) {
-      events.push({ type: 'invalid-op', drone: drone.id, message: `未知操作类型: ${String(act.op.type)}` });
+      events.push({
+        type: 'invalid-op',
+        drone: drone.id,
+        message: `未知操作类型: ${String(act.op.type)}`,
+      });
       continue;
     }
-    const result = cls.apply({ world, drone, events, priority: act.priority ?? 0 }, act.op, session);
+    const result = cls.apply(
+      { world, drone, events, priority: act.priority ?? 0 },
+      act.op,
+      session,
+    );
     if (!result.ok) {
       events.push({ type: 'invalid-op', drone: drone.id, message: result.message ?? '操作无效' });
     }
@@ -90,7 +91,13 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
     if (!accepted.has(m.drone.id)) continue;
     const from: Position = [m.drone.position[0], m.drone.position[1]];
     m.drone.position = m.to;
-    events.push({ type: 'move', drone: m.drone.id, from, to: m.to, ...(m.teleport ? { teleport: true } : {}) });
+    events.push({
+      type: 'move',
+      drone: m.drone.id,
+      from,
+      to: m.to,
+      ...(m.teleport ? { teleport: true } : {}),
+    });
   }
 
   // 阶段 3: 回合结束结算 —— 拦截 (单格 / 行 / 列), 然后偷菜资金带回
@@ -121,7 +128,9 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
     // 行 = 同一行内以施法点为中心的 3 格 (x ±1, y 相同); 列 = 同一列内 (x 相同, y ±1)。
     for (const other of world.drones) {
       if (other.player === drone.player || other.bounty <= 0) continue;
-      const inZone = lineRangePositions(zone.center, zone.axis, world).some((p) => samePos(p, other.position));
+      const inZone = lineRangePositions(zone.center, zone.axis, world).some((p) =>
+        samePos(p, other.position),
+      );
       if (!inZone) continue;
       const bounty = other.bounty;
       other.bounty = 0;
@@ -229,4 +238,3 @@ function tickCrop(world: WorldState, crop: CropData, pos: Position, events: Game
     cfg.grownUpdate?.({ world, pos, crop, events });
   }
 }
-

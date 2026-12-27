@@ -32,7 +32,15 @@ import { FertilizeRow } from './fertilize-row';
 import { FertilizeCol } from './fertilize-col';
 
 export { DroneOperation, isPosition } from './base';
-export type { OpClass, OpContext, OpField, OpFieldKind, OpResult, TurnSession, MoveCandidate } from './base';
+export type {
+  OpClass,
+  OpContext,
+  OpField,
+  OpFieldKind,
+  OpResult,
+  TurnSession,
+  MoveCandidate,
+} from './base';
 // 操作类对外的具名导出 (玩家侧 API 经 player-api.ts 二次导出到沙箱)
 export { Move } from './move';
 export { Teleport } from './teleport';
@@ -126,7 +134,7 @@ export function opApiName(type: string): string {
 
 /** 玩家侧操作类集合 (按 API 类名); 由 OP_CLASSES 派生, 不再单独维护一份 */
 export const OPS: Record<string, OpClass> = Object.fromEntries(
-  Object.entries(OP_CLASSES).map(([type, cls]) => [opApiName(type), cls])
+  Object.entries(OP_CLASSES).map(([type, cls]) => [opApiName(type), cls]),
 );
 
 export function validateField(kind: OpFieldKind, v: unknown): boolean {
@@ -138,15 +146,24 @@ export function validateField(kind: OpFieldKind, v: unknown): boolean {
 }
 
 /** 字段校验失败的文案模板 (沙箱 bootstrap 与 normalizeOp 共用, 避免两边漂移) */
-export function fieldError(opName: string, field: OpField): { message: string; withValue: boolean } {
+export function fieldError(
+  opName: string,
+  field: OpField,
+): { message: string; withValue: boolean } {
   if (field.kind === 'position') {
     return { message: `${opName} 的参数 ${field.name} 必须是 [x, y] 坐标`, withValue: false };
   }
   if (field.kind === 'crops') {
-    return { message: `${opName} 的参数 ${field.name} 必须是非空作物类型数组 (如 ['strawberry', 'grape'])`, withValue: false };
+    return {
+      message: `${opName} 的参数 ${field.name} 必须是非空作物类型数组 (如 ['strawberry', 'grape'])`,
+      withValue: false,
+    };
   }
   if (field.kind === 'crop') {
-    return { message: `${opName} 的参数 ${field.name} 必须是作物类型 (如 CropType.Strawberry), 收到: `, withValue: true };
+    return {
+      message: `${opName} 的参数 ${field.name} 必须是作物类型 (如 CropType.Strawberry), 收到: `,
+      withValue: true,
+    };
   }
   if (field.kind === 'tile') {
     return {
@@ -158,7 +175,10 @@ export function fieldError(opName: string, field: OpField): { message: string; w
 }
 
 /** 将操作中的本地坐标字段 (OpField.kind === 'position') 按给定变换映射 */
-export function mapOpPositions<T extends InternalOperation>(op: T, fn: (pos: Position) => Position): T {
+export function mapOpPositions<T extends InternalOperation>(
+  op: T,
+  fn: (pos: Position) => Position,
+): T {
   const cls = opClassOf(op.type);
   if (!cls) return op;
   const out: Record<string, unknown> = { ...op };
@@ -173,8 +193,7 @@ export function mapOpPositions<T extends InternalOperation>(op: T, fn: (pos: Pos
 }
 
 export type NormalizeResult =
-  | { ok: true; op: InternalOperation | null }
-  | { ok: false; error: string };
+  { ok: true; op: InternalOperation | null } | { ok: false; error: string };
 
 /** 识别操作类型: 优先纯对象形式 (raw.type), 其次玩家 class 的构造类名 */
 function opTypeOf(raw: Record<string, unknown>): string | null {
@@ -199,12 +218,19 @@ export function normalizeOp(raw: unknown): NormalizeResult {
     return { ok: true, op: null };
   }
   if (typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ok: false, error: 'run() 必须返回一个操作对象 (例如 new Move([x, y]) 或什么都不返回)' };
+    return {
+      ok: false,
+      error: 'run() 必须返回一个操作对象 (例如 new Move([x, y]) 或什么都不返回)',
+    };
   }
   const op = raw as Record<string, unknown>;
   const type = opTypeOf(op);
   if (!type) {
-    return { ok: false, error: '无法识别的操作: 请使用 new Move(...) / new Plant(...) 等操作类, 或 { type: "move", ... }' };
+    return {
+      ok: false,
+      error:
+        '无法识别的操作: 请使用 new Move(...) / new Plant(...) 等操作类, 或 { type: "move", ... }',
+    };
   }
   const cls = OP_CLASSES[type];
   const className = opApiName(type);

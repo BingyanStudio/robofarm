@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 import { normalizeOp } from './ops';
-import { CollectWater, Clear, Harvest, Intercept, Move, NewDrone, Plant, PlantCol, PlantRow, Teleport, Water } from './player-api';
+import {
+  CollectWater,
+  Clear,
+  Harvest,
+  Intercept,
+  Move,
+  NewDrone,
+  Plant,
+  PlantCol,
+  PlantRow,
+  Teleport,
+  Water,
+} from './player-api';
 import { CropType } from './types';
 import { playerApiFactory } from './player-api';
 import { MAX_LOGS_PER_TURN } from './config';
@@ -12,12 +24,18 @@ describe('normalizeOp: 玩家操作类 (class API)', () => {
   });
 
   it('Teleport 实例 → 纯对象 { type: "teleport", to }', () => {
-    expect(normalizeOp(new Teleport([6, 3]))).toEqual({ ok: true, op: { type: 'teleport', to: [6, 3] } });
+    expect(normalizeOp(new Teleport([6, 3]))).toEqual({
+      ok: true,
+      op: { type: 'teleport', to: [6, 3] },
+    });
     expect(() => new Teleport('x' as never)).toThrow(/坐标/);
   });
 
   it('NewDrone 实例 → 纯对象 { type: "newDrone", at }', () => {
-    expect(normalizeOp(new NewDrone([6, 6]))).toEqual({ ok: true, op: { type: 'newDrone', at: [6, 6] } });
+    expect(normalizeOp(new NewDrone([6, 6]))).toEqual({
+      ok: true,
+      op: { type: 'newDrone', at: [6, 6] },
+    });
     expect(() => new NewDrone([1] as never)).toThrow(/坐标/);
   });
 
@@ -27,10 +45,14 @@ describe('normalizeOp: 玩家操作类 (class API)', () => {
   });
 
   it('PlantRow / PlantCol 实例 → 纯对象 { type, plants }', () => {
-    expect(normalizeOp(new PlantRow([CropType.Strawberry, CropType.Grape])))
-      .toEqual({ ok: true, op: { type: 'plantRow', plants: ['strawberry', 'grape'] } });
-    expect(normalizeOp(new PlantCol([CropType.Melon])))
-      .toEqual({ ok: true, op: { type: 'plantCol', plants: ['melon'] } });
+    expect(normalizeOp(new PlantRow([CropType.Strawberry, CropType.Grape]))).toEqual({
+      ok: true,
+      op: { type: 'plantRow', plants: ['strawberry', 'grape'] },
+    });
+    expect(normalizeOp(new PlantCol([CropType.Melon]))).toEqual({
+      ok: true,
+      op: { type: 'plantCol', plants: ['melon'] },
+    });
     // 空数组 / 非法作物抛错
     expect(() => new PlantRow([])).toThrow(/非空作物类型数组/);
     expect(() => new PlantCol(['cucumber' as never])).toThrow(/非空作物类型数组/);
@@ -47,7 +69,10 @@ describe('normalizeOp: 玩家操作类 (class API)', () => {
   });
 
   it('Intercept 实例 → 纯对象 { type: "intercept", at }', () => {
-    expect(normalizeOp(new Intercept([3, 4]))).toEqual({ ok: true, op: { type: 'intercept', at: [3, 4] } });
+    expect(normalizeOp(new Intercept([3, 4]))).toEqual({
+      ok: true,
+      op: { type: 'intercept', at: [3, 4] },
+    });
   });
 
   it('构造函数参数非法时抛错 (Move / Plant / Intercept)', () => {
@@ -57,7 +82,10 @@ describe('normalizeOp: 玩家操作类 (class API)', () => {
   });
 
   it('纯对象形式仍然兼容', () => {
-    expect(normalizeOp({ type: 'move', to: [1, 1] })).toEqual({ ok: true, op: { type: 'move', to: [1, 1] } });
+    expect(normalizeOp({ type: 'move', to: [1, 1] })).toEqual({
+      ok: true,
+      op: { type: 'move', to: [1, 1] },
+    });
     expect(normalizeOp(null)).toEqual({ ok: true, op: null });
     expect(normalizeOp({ type: 'fly' }).ok).toBe(false);
   });
@@ -88,5 +116,4 @@ describe('normalizeOp: 玩家操作类 (class API)', () => {
     con.log('next turn');
     expect(drainLogs()).toEqual(['[log] next turn']);
   });
-
 });

@@ -15,7 +15,10 @@ export class Move extends DroneOperation {
     const dx = Math.abs(to[0] - drone.position[0]);
     const dy = Math.abs(to[1] - drone.position[1]);
     if (dx > 1 || dy > 1) {
-      return { ok: false, message: `移动目标 ${JSON.stringify(to)} 超出周围 8 格范围, 只能移动到相邻格` };
+      return {
+        ok: false,
+        message: `移动目标 ${JSON.stringify(to)} 超出周围 8 格范围, 只能移动到相邻格`,
+      };
     }
     if (dx === 0 && dy === 0) {
       return { ok: false, message: '移动目标与当前位置相同' };

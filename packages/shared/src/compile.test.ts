@@ -41,12 +41,16 @@ describe('compilePlayerCode', () => {
   }, 30000);
 
   it('esbuild 不做类型检查: 类型标注被剥离, 编译成功', async () => {
-    const result = await compilePlayerCode('function run(droneId: number) { const x: number = "s"; return null; }');
+    const result = await compilePlayerCode(
+      'function run(droneId: number) { const x: number = "s"; return null; }',
+    );
     expect(result.ok).toBe(true);
   }, 30000);
 
   it('import 无法解析的相对模块时报错', async () => {
-    const result = await compilePlayerCode('import x from "./helper"; function run() { return x; }');
+    const result = await compilePlayerCode(
+      'import x from "./helper"; function run() { return x; }',
+    );
     expect(result.ok).toBe(false);
   }, 30000);
 });

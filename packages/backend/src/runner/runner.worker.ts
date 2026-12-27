@@ -31,7 +31,11 @@ const port = parentPort!;
 const { compiledJs } = workerData as { compiledJs: string };
 
 let currentView: unknown = null;
-const { api: hostApi, console: hostConsole, drainLogs } = playerApiFactory(() => currentView as never);
+const {
+  api: hostApi,
+  console: hostConsole,
+  drainLogs,
+} = playerApiFactory(() => currentView as never);
 
 interface OpParamSpec {
   name: string;
@@ -56,7 +60,13 @@ function opSpecs(): OpSpec[] {
     const name = opApiName(type);
     const params: OpParamSpec[] = cls.fields.map((f) => {
       const err = fieldError(name, f);
-      return { name: f.name, kind: f.kind, validate: f.kind, message: err.message, withValue: err.withValue };
+      return {
+        name: f.name,
+        kind: f.kind,
+        validate: f.kind,
+        message: err.message,
+        withValue: err.withValue,
+      };
     });
     return { name, type, params };
   });
@@ -151,7 +161,7 @@ try {
   const boot = vm.runInContext(
     bootstrapSource(opSpecs(), Object.keys(CROPS), [...CHANGEABLE_TILE_TYPES]),
     sandbox,
-    { timeout: LOAD_TIMEOUT_MS }
+    { timeout: LOAD_TIMEOUT_MS },
   ) as (api: unknown, con: unknown, perf: unknown) => void;
   boot(hostApi, hostConsole, performance);
 } catch (err) {
@@ -164,7 +174,10 @@ try {
   const exported = sandbox.__ROBOFARM__ as { __robofarm_run?: unknown } | undefined;
   const run = typeof exported?.__robofarm_run === 'function' ? exported.__robofarm_run : null;
   if (!run) {
-    post({ type: 'load-error', message: '未找到 run(droneId) 函数: 请定义 function run(droneId) { ... }' });
+    post({
+      type: 'load-error',
+      message: '未找到 run(droneId) 函数: 请定义 function run(droneId) { ... }',
+    });
   } else {
     post({ type: 'loaded', ok: true });
   }

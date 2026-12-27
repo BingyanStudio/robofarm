@@ -1,5 +1,15 @@
 // 农业入门关卡: 复用 GameRunner, 增加目标说明、提示与通关判定。
-import { GameController, compilePlayerCode, createTutorialWorld, evaluateTutorialGoal, nextMainTutorialLevel, tutorialLevel, tutorialUnlocked, DOC_OPERATIONS, DOC_FUNCTIONS } from '@robofarm/shared';
+import {
+  GameController,
+  compilePlayerCode,
+  createTutorialWorld,
+  evaluateTutorialGoal,
+  nextMainTutorialLevel,
+  tutorialLevel,
+  tutorialUnlocked,
+  DOC_OPERATIONS,
+  DOC_FUNCTIONS,
+} from '@robofarm/shared';
 import type { GameEvent, GameResult, TutorialGoalResult } from '@robofarm/shared';
 import { BrowserProgram } from '../core/browser-program';
 import { GameRunner } from '../core/game-runner';
@@ -95,15 +105,27 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() 
       el('span', { class: 'tutorial-objective-label', text: '本关目标' }),
       el('span', { class: 'tutorial-objective-text', text: level.objective }),
     ]),
-    el('div', { class: 'tutorial-apis' }, level.newApis.map((api) => {
-      const ref = tutorialApiRef(api);
-      return ref
-        ? el('button', { class: 'tutorial-api tutorial-api-link', text: api, onClick: () => openApiDoc(ref) })
-        : el('code', { class: 'tutorial-api', text: api });
-    })),
+    el(
+      'div',
+      { class: 'tutorial-apis' },
+      level.newApis.map((api) => {
+        const ref = tutorialApiRef(api);
+        return ref
+          ? el('button', {
+              class: 'tutorial-api tutorial-api-link',
+              text: api,
+              onClick: () => openApiDoc(ref),
+            })
+          : el('code', { class: 'tutorial-api', text: api });
+      }),
+    ),
     el('details', { class: 'tutorial-hints' }, [
       el('summary', { text: '提示' }),
-      el('ul', {}, level.hints.map((hint) => el('li', {}, [hintContent(hint)]))),
+      el(
+        'ul',
+        {},
+        level.hints.map((hint) => el('li', {}, [hintContent(hint)])),
+      ),
     ]),
   ]);
 
@@ -123,7 +145,9 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() 
   function handleEnd(result: GameResult): void {
     if (result.type === 'error' || simulationError) {
       runner.statusText.textContent = '关卡中止';
-      runner.log(`[错误] ${simulationError ?? (result.type === 'error' ? result.message : '程序执行失败')}`);
+      runner.log(
+        `[错误] ${simulationError ?? (result.type === 'error' ? result.message : '程序执行失败')}`,
+      );
       showError(simulationError ?? (result.type === 'error' ? result.message : '程序执行失败'));
       return;
     }
@@ -154,19 +178,33 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() 
       el('p', { class: 'hint', text: '可以继续下一关, 或回到关卡树挑战选修内容。' }),
       el('div', { class: 'row' }, [
         ...(next && tutorialUnlocked(next, completed)
-          ? [button('下一关', () => {
-              m.close();
-              location.hash = `#/single/learn?level=${encodeURIComponent(next.id)}`;
-            }, { class: 'btn btn-start' })]
+          ? [
+              button(
+                '下一关',
+                () => {
+                  m.close();
+                  location.hash = `#/single/learn?level=${encodeURIComponent(next.id)}`;
+                },
+                { class: 'btn btn-start' },
+              ),
+            ]
           : []),
-        button('返回关卡树', () => {
-          m.close();
-          location.hash = '#/single/learn';
-        }, { class: 'btn' }),
-        button('再试一次', () => {
-          m.close();
-          retry();
-        }, { class: 'btn' }),
+        button(
+          '返回关卡树',
+          () => {
+            m.close();
+            location.hash = '#/single/learn';
+          },
+          { class: 'btn' },
+        ),
+        button(
+          '再试一次',
+          () => {
+            m.close();
+            retry();
+          },
+          { class: 'btn' },
+        ),
       ]),
     ]);
     const m = modal('关卡完成', body);
@@ -176,19 +214,36 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() 
     const body = el('div', {}, [
       el('p', { text: '本关目标尚未完成。' }),
       ...(results.length > 0
-        ? [el('ul', { class: 'tutorial-fail-list' }, results.map((r) =>
-            el('li', { class: r.passed ? 'done' : '', text: `${r.passed ? '已完成' : '未完成'}: ${r.label}` })
-          ))]
+        ? [
+            el(
+              'ul',
+              { class: 'tutorial-fail-list' },
+              results.map((r) =>
+                el('li', {
+                  class: r.passed ? 'done' : '',
+                  text: `${r.passed ? '已完成' : '未完成'}: ${r.label}`,
+                }),
+              ),
+            ),
+          ]
         : [el('p', { class: 'hint', text: '请先开始游戏并尝试完成目标。' })]),
       el('div', { class: 'row' }, [
-        button('修改代码重试', () => {
-          m.close();
-          retry();
-        }, { class: 'btn btn-start' }),
-        button('返回关卡树', () => {
-          m.close();
-          location.hash = '#/single/learn';
-        }, { class: 'btn' }),
+        button(
+          '修改代码重试',
+          () => {
+            m.close();
+            retry();
+          },
+          { class: 'btn btn-start' },
+        ),
+        button(
+          '返回关卡树',
+          () => {
+            m.close();
+            location.hash = '#/single/learn';
+          },
+          { class: 'btn' },
+        ),
       ]),
     ]);
     const m = modal('目标未完成', body);
@@ -198,14 +253,22 @@ export function tutorialScreen(root: HTMLElement, params: URLSearchParams): (() 
     const body = el('div', {}, [
       el('p', { text: message }),
       el('div', { class: 'row' }, [
-        button('修改代码重试', () => {
-          m.close();
-          retry();
-        }, { class: 'btn btn-start' }),
-        button('返回关卡树', () => {
-          m.close();
-          location.hash = '#/single/learn';
-        }, { class: 'btn' }),
+        button(
+          '修改代码重试',
+          () => {
+            m.close();
+            retry();
+          },
+          { class: 'btn btn-start' },
+        ),
+        button(
+          '返回关卡树',
+          () => {
+            m.close();
+            location.hash = '#/single/learn';
+          },
+          { class: 'btn' },
+        ),
       ]),
     ]);
     const m = modal('程序中止', body);
@@ -236,7 +299,13 @@ function hintContent(text: string): DocumentFragment {
     const token = m[0];
     const ref = tutorialApiRef(token);
     if (ref) {
-      frag.append(el('button', { class: 'tutorial-inline-link', text: token, onClick: () => openApiDoc(ref) }));
+      frag.append(
+        el('button', {
+          class: 'tutorial-inline-link',
+          text: token,
+          onClick: () => openApiDoc(ref),
+        }),
+      );
     } else {
       frag.append(document.createTextNode(token));
     }

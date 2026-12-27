@@ -457,7 +457,9 @@
   color: inherit;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  transition: background var(--dur-fast), border-color var(--dur-fast);
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast);
   scroll-margin-top: 12px;
 }
 

@@ -51,7 +51,7 @@ export function loadSprites(): Promise<Sprites> {
         names.add(cfg.spriteWithCrop);
       }
       const entries = await Promise.all(
-        [...names].map(async (name) => [name, await loadImage(`/sprites/${name}.svg`)] as const)
+        [...names].map(async (name) => [name, await loadImage(`/sprites/${name}.svg`)] as const),
       );
       const tiles: Sprites['tiles'] = {};
       for (const [name, img] of entries) tiles[name] = img;
@@ -60,7 +60,7 @@ export function loadSprites(): Promise<Sprites> {
       await Promise.all(
         Object.values(CropType).map(async (type) => {
           crops[type] = await loadCropStages(type);
-        })
+        }),
       );
       return { drone, droneEnemy, droneEyes, tiles, crops };
     })();
@@ -80,7 +80,7 @@ export function cropStageIndex(
   state: CropState,
   cyclesToGrown: number,
   growCycles: number,
-  stages: number
+  stages: number,
 ): number {
   const n = Math.max(1, stages);
   if (state === CropState.Grown) return n - 1;

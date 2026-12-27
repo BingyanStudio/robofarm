@@ -13,7 +13,20 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
-import { CROPS, DOC_SECTIONS, DOC_OPERATIONS, isCropType, sectionMarkdown, cropDocEntries, createSingleWorld, createCombatWorld, GAME_VERSION, BaseCrop, plantableTiles, SINGLE_CHALLENGE } from '@robofarm/shared';
+import {
+  CROPS,
+  DOC_SECTIONS,
+  DOC_OPERATIONS,
+  isCropType,
+  sectionMarkdown,
+  cropDocEntries,
+  createSingleWorld,
+  createCombatWorld,
+  GAME_VERSION,
+  BaseCrop,
+  plantableTiles,
+  SINGLE_CHALLENGE,
+} from '@robofarm/shared';
 import { mcpLoginStart, mcpLoginFinish, userFromToken, AuthUser } from '../auth';
 import * as api from '../services/api';
 
@@ -37,7 +50,7 @@ export interface McpServerOptions {
 export function createMcpServer(opts: McpServerOptions = {}): Server {
   const server = new Server(
     { name: 'robofarm-docs', version: GAME_VERSION },
-    { capabilities: { resources: {}, tools: {}, prompts: {} } }
+    { capabilities: { resources: {}, tools: {}, prompts: {} } },
   );
   // 无状态设计: 不保存任何会话内登录状态。需要鉴权的工具每次调用都通过
   // token 参数携带登录凭证 (login_finish 返回), 现场解析用户。
@@ -56,10 +69,14 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
     const m = /^robofarm:\/\/docs\/(\w+)$/.exec(req.params.uri);
     const section = m ? m[1] : '';
     if (!ALL_SECTIONS.includes(section)) {
-      throw new Error(`未知文档资源: ${req.params.uri}。可用: robofarm://docs/{${ALL_SECTIONS.join('|')}}`);
+      throw new Error(
+        `未知文档资源: ${req.params.uri}。可用: robofarm://docs/{${ALL_SECTIONS.join('|')}}`,
+      );
     }
     return {
-      contents: [{ uri: req.params.uri, mimeType: 'text/markdown', text: sectionMarkdown(section) }],
+      contents: [
+        { uri: req.params.uri, mimeType: 'text/markdown', text: sectionMarkdown(section) },
+      ],
     };
   });
 
@@ -73,7 +90,8 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       },
       {
         name: 'get_doc',
-        description: '获取 RoboFarm 游戏 API 文档的指定章节 (Markdown, AI 友好格式): 操作类、API 函数、数据类型、作物、规则',
+        description:
+          '获取 RoboFarm 游戏 API 文档的指定章节 (Markdown, AI 友好格式): 操作类、API 函数、数据类型、作物、规则',
         inputSchema: {
           type: 'object',
           properties: {
@@ -114,12 +132,14 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       },
       {
         name: 'login_start',
-        description: 'GitHub 登录第一步: 返回授权地址与 state。开发模式下无需登录 (dev: true)。浏览器完成授权后, 用返回的 state 调用 login_finish 领取登录凭证 token。',
+        description:
+          'GitHub 登录第一步: 返回授权地址与 state。开发模式下无需登录 (dev: true)。浏览器完成授权后, 用返回的 state 调用 login_finish 领取登录凭证 token。',
         inputSchema: { type: 'object', properties: {} },
       },
       {
         name: 'login_finish',
-        description: 'GitHub 登录第二步: 用 login_start 返回的 state 领取登录凭证 token (浏览器授权完成后, 10 分钟内有效)。返回的 token 需保存, 之后调用需要鉴权的工具时作为 token 参数传入 (无状态凭证, 不绑定会话)。',
+        description:
+          'GitHub 登录第二步: 用 login_start 返回的 state 领取登录凭证 token (浏览器授权完成后, 10 分钟内有效)。返回的 token 需保存, 之后调用需要鉴权的工具时作为 token 参数传入 (无状态凭证, 不绑定会话)。',
         inputSchema: {
           type: 'object',
           properties: { state: { type: 'string', description: 'login_start 返回的 state' } },
@@ -128,14 +148,25 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       },
       {
         name: 'api_call',
-        description: '调用后端 API: 任意 method + 相对路径 + JSON body, 返回 { status, data }。进程内直调; 访问需鉴权接口时以 token 参数携带登录凭证。',
+        description:
+          '调用后端 API: 任意 method + 相对路径 + JSON body, 返回 { status, data }。进程内直调; 访问需鉴权接口时以 token 参数携带登录凭证。',
         inputSchema: {
           type: 'object',
           properties: {
-            method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE'], description: 'HTTP 方法 (默认 GET)' },
-            path: { type: 'string', description: '相对路径, 如 /single/validate 或 /single/replay/1' },
+            method: {
+              type: 'string',
+              enum: ['GET', 'POST', 'PUT', 'DELETE'],
+              description: 'HTTP 方法 (默认 GET)',
+            },
+            path: {
+              type: 'string',
+              description: '相对路径, 如 /single/validate 或 /single/replay/1',
+            },
             body: { type: 'object', description: 'JSON 请求体 (POST/PUT 时)' },
-            token: { type: 'string', description: '登录凭证 (login_finish 返回; 访问需鉴权接口时必填)' },
+            token: {
+              type: 'string',
+              description: '登录凭证 (login_finish 返回; 访问需鉴权接口时必填)',
+            },
           },
           required: ['path'],
         },
@@ -164,7 +195,8 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       },
       {
         name: 'single_history',
-        description: '当前用户的单人提交历史 (id / score 总得分 / error / runs 各局得分 / has_replay / created_at)。',
+        description:
+          '当前用户的单人提交历史 (id / score 总得分 / error / runs 各局得分 / has_replay / created_at)。',
         inputSchema: {
           type: 'object',
           properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
@@ -173,15 +205,19 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       },
       {
         name: 'single_leaderboard',
-        description: '单人种植公开排行榜 (name / score / me)。无需登录; 传 token 时自己的条目标记 me。',
+        description:
+          '单人种植公开排行榜 (name / score / me)。无需登录; 传 token 时自己的条目标记 me。',
         inputSchema: {
           type: 'object',
-          properties: { token: { type: 'string', description: '登录凭证 (可选, 用于标记自己的条目)' } },
+          properties: {
+            token: { type: 'string', description: '登录凭证 (可选, 用于标记自己的条目)' },
+          },
         },
       },
       {
         name: 'single_replay',
-        description: '下载某条单人提交的回放文件 (ReplayFile JSON, 仅本人可见)。每次提交包含固定 5 个随机种子的 5 局回放, 传 run 参数取第几局 (0-4, 缺省 0)。',
+        description:
+          '下载某条单人提交的回放文件 (ReplayFile JSON, 仅本人可见)。每次提交包含固定 5 个随机种子的 5 局回放, 传 run 参数取第几局 (0-4, 缺省 0)。',
         inputSchema: {
           type: 'object',
           properties: {
@@ -278,7 +314,7 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
     method: string,
     path: string,
     body?: unknown,
-    token?: unknown
+    token?: unknown,
   ): Promise<{ status: number; data: unknown }> {
     const user = userOfToken(token);
     return api.dispatchApi(method, path, user, body);
@@ -289,20 +325,25 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
     method: string,
     path: string,
     body?: unknown,
-    token?: unknown
+    token?: unknown,
   ): Promise<{ content: { type: 'text'; text: string }[]; isError?: boolean }> => {
     const r = await callBackend(method, path, body, token);
     if (r.status === 401) {
       return {
-        content: [{
-          type: 'text',
-          text: 'HTTP 401: 凭证缺失或无效。先调用 login_start + login_finish 获取 token, 并在本次调用中以 token 参数传入 (开发模式下后端自动登录, 无需此步骤)。',
-        }],
+        content: [
+          {
+            type: 'text',
+            text: 'HTTP 401: 凭证缺失或无效。先调用 login_start + login_finish 获取 token, 并在本次调用中以 token 参数传入 (开发模式下后端自动登录, 无需此步骤)。',
+          },
+        ],
         isError: true,
       };
     }
     if (r.status >= 400) {
-      return { content: [{ type: 'text', text: `HTTP ${r.status}: ${JSON.stringify(r.data)}` }], isError: true };
+      return {
+        content: [{ type: 'text', text: `HTTP ${r.status}: ${JSON.stringify(r.data)}` }],
+        isError: true,
+      };
     }
     return { content: [{ type: 'text', text: JSON.stringify(r.data, null, 2) }] };
   };
@@ -312,18 +353,23 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
     switch (name) {
       case 'list_docs':
         return {
-          content: [{
-            type: 'text',
-            text: 'RoboFarm 游戏 API 文档章节:\n' +
-              ALL_SECTIONS.map((s) => `- ${s}: ${DOC_TITLES[s]}`).join('\n') +
-              '\n\n使用 get_doc 获取章节内容, 或直接读取 robofarm://docs/<section> 资源。',
-          }],
+          content: [
+            {
+              type: 'text',
+              text:
+                'RoboFarm 游戏 API 文档章节:\n' +
+                ALL_SECTIONS.map((s) => `- ${s}: ${DOC_TITLES[s]}`).join('\n') +
+                '\n\n使用 get_doc 获取章节内容, 或直接读取 robofarm://docs/<section> 资源。',
+            },
+          ],
         };
       case 'get_doc': {
         const section = typeof args?.section === 'string' ? args.section : '';
         if (!ALL_SECTIONS.includes(section)) {
           return {
-            content: [{ type: 'text', text: `未知章节: ${section}。可用章节: ${ALL_SECTIONS.join(', ')}` }],
+            content: [
+              { type: 'text', text: `未知章节: ${section}。可用章节: ${ALL_SECTIONS.join(', ')}` },
+            ],
             isError: true,
           };
         }
@@ -333,7 +379,14 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
         const crop = typeof args?.crop === 'string' ? args.crop : '';
         if (!isCropType(crop)) {
           return {
-            content: [{ type: 'text', text: `未知作物: ${crop}。可用作物: ${Object.values(CROPS).map((c) => c.type).join(', ')}` }],
+            content: [
+              {
+                type: 'text',
+                text: `未知作物: ${crop}。可用作物: ${Object.values(CROPS)
+                  .map((c) => c.type)
+                  .join(', ')}`,
+              },
+            ],
             isError: true,
           };
         }
@@ -347,64 +400,80 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
         // 重写了 growCycles() (如香菇) → 动态生长周期
         if (cfg.growCycles !== BaseCrop.prototype.growCycles) special.push('动态生长周期');
         return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify({
-              type: cfg.type,
-              name: cfg.name,
-              plantCost: cfg.plantCost,
-              value: cfg.value,
-              growCyclesBase: cfg.growCyclesBase,
-              thirstCountBase: cfg.thirstCountBase,
-              fertilityCost: cfg.fertilityCost,
-              habitats: plantableTiles(cfg),
-              canPlantDesc: cfg.canPlantDesc,
-              // 特殊机制 (未设置则无)
-              specialMechanisms: special.length > 0 ? special : undefined,
-              description: cfg.description,
-            }, null, 2),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  type: cfg.type,
+                  name: cfg.name,
+                  plantCost: cfg.plantCost,
+                  value: cfg.value,
+                  growCyclesBase: cfg.growCyclesBase,
+                  thirstCountBase: cfg.thirstCountBase,
+                  fertilityCost: cfg.fertilityCost,
+                  habitats: plantableTiles(cfg),
+                  canPlantDesc: cfg.canPlantDesc,
+                  // 特殊机制 (未设置则无)
+                  specialMechanisms: special.length > 0 ? special : undefined,
+                  description: cfg.description,
+                },
+                null,
+                2,
+              ),
+            },
+          ],
         };
       }
       case 'get_map': {
         const mode = args?.mode;
         if (mode !== 'single' && mode !== 'combat') {
           return {
-            content: [{ type: 'text', text: `未知模式: ${mode}。可用模式: single (单人), combat (竞技)` }],
+            content: [
+              { type: 'text', text: `未知模式: ${mode}。可用模式: single (单人), combat (竞技)` },
+            ],
             isError: true,
           };
         }
         const world = mode === 'single' ? createSingleWorld(0) : createCombatWorld(0);
         return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify({
-              mode,
-              width: world.map[0].length,
-              height: world.map.length,
-              tiles: world.map.map((row) => row.map((t) => t.type)),
-              spawns: world.drones.map((d) => ({
-                droneId: d.id,
-                player: d.player,
-                x: d.position[0],
-                y: d.position[1],
-              })),
-              note:
-                mode === 'combat'
-                  ? '竞技地图 14x7: 左半为 P1 半场, 右半为左半镜像 (P2 半场); P2 以镜像本地坐标系编程 (自己的半场在左侧)。'
-                  : '单人地图 7x7, 出生点 (3,3)。',
-            }, null, 2),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  mode,
+                  width: world.map[0].length,
+                  height: world.map.length,
+                  tiles: world.map.map((row) => row.map((t) => t.type)),
+                  spawns: world.drones.map((d) => ({
+                    droneId: d.id,
+                    player: d.player,
+                    x: d.position[0],
+                    y: d.position[1],
+                  })),
+                  note:
+                    mode === 'combat'
+                      ? '竞技地图 14x7: 左半为 P1 半场, 右半为左半镜像 (P2 半场); P2 以镜像本地坐标系编程 (自己的半场在左侧)。'
+                      : '单人地图 7x7, 出生点 (3,3)。',
+                },
+                null,
+                2,
+              ),
+            },
+          ],
         };
       }
       case 'login_start': {
         const base = opts.baseUrl ?? '';
         const r = mcpLoginStart(base);
         return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify(r, null, 2),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(r, null, 2),
+            },
+          ],
         };
       }
       case 'login_finish': {
@@ -415,31 +484,49 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
         }
         // 无状态凭证: 返回 token 由客户端保存, 之后每次调用以 token 参数传入
         return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify({ ok: true, token: r.token, hint: '请保存 token, 需要鉴权的工具调用时作为 token 参数传入' }, null, 2),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  ok: true,
+                  token: r.token,
+                  hint: '请保存 token, 需要鉴权的工具调用时作为 token 参数传入',
+                },
+                null,
+                2,
+              ),
+            },
+          ],
         };
       }
       case 'api_call': {
         const method = typeof args?.method === 'string' ? args.method.toUpperCase() : 'GET';
         const path = typeof args?.path === 'string' ? args.path : '';
         if (!path.startsWith('/')) {
-          return { content: [{ type: 'text', text: 'path 必须是相对路径 (以 / 开头)' }], isError: true };
+          return {
+            content: [{ type: 'text', text: 'path 必须是相对路径 (以 / 开头)' }],
+            isError: true,
+          };
         }
         const res = await callBackend(method, path, args?.body, args?.token);
         return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify({ status: res.status, data: res.data }, null, 2),
-          }],
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ status: res.status, data: res.data }, null, 2),
+            },
+          ],
         };
       }
       // ---- 单人种植 ----
       case 'single_validate': {
         const code = typeof args?.code === 'string' ? args.code : '';
         if (!code.trim()) {
-          return { content: [{ type: 'text', text: '缺少 code 参数 (玩家 TypeScript 代码)' }], isError: true };
+          return {
+            content: [{ type: 'text', text: '缺少 code 参数 (玩家 TypeScript 代码)' }],
+            isError: true,
+          };
         }
         return await apiToolResult('POST', '/single/validate', { code }, args?.token);
       }
@@ -455,7 +542,12 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
           return { content: [{ type: 'text', text: '缺少 id 参数 (提交记录 id)' }], isError: true };
         }
         const run = args && Number.isInteger(args.run) ? args.run : 0;
-        return await apiToolResult('GET', `/single/replay/${id}?run=${run}`, undefined, args?.token);
+        return await apiToolResult(
+          'GET',
+          `/single/replay/${id}?run=${run}`,
+          undefined,
+          args?.token,
+        );
       }
       // ---- 竞技模式 ----
       case 'combat_state':
@@ -463,7 +555,10 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       case 'combat_upload': {
         const code = typeof args?.code === 'string' ? args.code : '';
         if (!code.trim()) {
-          return { content: [{ type: 'text', text: '缺少 code 参数 (出战 TypeScript 代码)' }], isError: true };
+          return {
+            content: [{ type: 'text', text: '缺少 code 参数 (出战 TypeScript 代码)' }],
+            isError: true,
+          };
         }
         return await apiToolResult('POST', '/combat/upload', { code }, args?.token);
       }
@@ -472,7 +567,10 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       case 'combat_start': {
         const opponentId = Number(args?.opponentId);
         if (!Number.isInteger(opponentId)) {
-          return { content: [{ type: 'text', text: '缺少 opponentId 参数 (对手用户 id)' }], isError: true };
+          return {
+            content: [{ type: 'text', text: '缺少 opponentId 参数 (对手用户 id)' }],
+            isError: true,
+          };
         }
         return await apiToolResult('POST', '/combat/start', { id: opponentId }, args?.token);
       }
@@ -498,9 +596,7 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
       {
         name: 'write_player_code',
         description: '为 RoboFarm 编写玩家代码的指引模板 (附 API 摘要)',
-        arguments: [
-          { name: 'goal', description: '无人机策略目标 (可选)', required: false },
-        ],
+        arguments: [{ name: 'goal', description: '无人机策略目标 (可选)', required: false }],
       },
     ],
   }));
@@ -521,9 +617,12 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
               '你正在为 RoboFarm 编写玩家程序 (TypeScript)。规则如下:\n' +
               '- 定义入口函数 `function run(droneId: number)`; 每回合对每架无人机调用一次, 返回一个操作类实例或 `null`。\n' +
               '- 可用操作类 (均继承 DroneOperation, 引擎按实例 `type` 字段识别; 参数细节可用 get_doc 查询):\n' +
-              DOC_OPERATIONS.map((e) => `  - ${e.name}: ${e.desc.replace(/`/g, '')}`).join('\n') + '\n' +
+              DOC_OPERATIONS.map((e) => `  - ${e.name}: ${e.desc.replace(/`/g, '')}`).join('\n') +
+              '\n' +
               '- 可用 API: `getSelf()` (含 water/energy) / `getGame()` (含 money) / `getMap()` / `getTile(p)` (含 fertility) / `getCrop(p)` / `getDrone(p)`, 坐标越界返回 null。\n' +
-              '- 作物列表 (代码名, 成本/收获/成熟回合/需水/可种地块):\n' + cropSummary() + '\n' +
+              '- 作物列表 (代码名, 成本/收获/成熟回合/需水/可种地块):\n' +
+              cropSummary() +
+              '\n' +
               '- 机制: 土地有肥力 (初始 5, 上限 10): 收获扣除作物肥力消耗, 肥力 < 0 → 沙漠化 (转沙地), 肥力 > 上限 → 盐碱化 (转盐碱地, 生长 ×1.5 且浇水 ×2); 间作 (四方向 ≥2 个不同作物, 收获 +20%); 香菇总周期 = 20 + 2×场上香菇数\n' +
               '- 缺水机制: 作物缺水次数固定, 但缺水时机是**随机的** (非固定回合, 约均匀分布 + 2 回合内随机偏移), 不要硬编码浇水回合, 应通过 API 动态判断作物是否缺水。\n' +
               '- 移动冲突: 玩家代码总字节数 (UTF-8) 更少者优先, 相同时按全局无人机 id 升序; 与机器执行速度无关。\n' +

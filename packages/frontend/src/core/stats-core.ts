@@ -75,7 +75,16 @@ export function statsFromEvents(events: GameEvent[], playerNames: string[]): Gam
       if (crop) moneyByCrop[pi][crop] = (moneyByCrop[pi][crop] ?? 0) + e.value;
     }
   }
-  return { moneySeries, turns, planted, droneCounts, cropsByType, moneyByCrop, playerNames, maxTurns };
+  return {
+    moneySeries,
+    turns,
+    planted,
+    droneCounts,
+    cropsByType,
+    moneyByCrop,
+    playerNames,
+    maxTurns,
+  };
 }
 
 /** 从回放文件计算统计 (服务器验证 / 历史记录用; 回放会确定性重放一遍引擎) */
@@ -110,4 +119,3 @@ export async function richestSnapshotFromReplay(file: unknown): Promise<Snapshot
   const events = await replayEvents(d as ReplayFile);
   return richestSnapshot(events);
 }
-

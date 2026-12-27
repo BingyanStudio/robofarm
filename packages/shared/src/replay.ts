@@ -81,10 +81,13 @@ export interface ReplayPlayerConfig {
  */
 export function wrapProgramForReplay(
   program: PlayerProgram,
-  onOp: (droneId: number, op: InternalOperation | null) => void
+  onOp: (droneId: number, op: InternalOperation | null) => void,
 ): PlayerProgram {
   return {
-    async runTurn(droneId: number, view: Parameters<PlayerProgram['runTurn']>[1]): Promise<PlayerTurnResult> {
+    async runTurn(
+      droneId: number,
+      view: Parameters<PlayerProgram['runTurn']>[1],
+    ): Promise<PlayerTurnResult> {
       const r = await program.runTurn(droneId, view);
       if (!r.error) {
         const n = normalizeOp(r.operation);
@@ -128,14 +131,20 @@ export class ReplayRecorder {
       list.push(...e.lines);
       logsByPlayer.set(e.player, list);
     }
-    const playerSet = new Set<number>([...this.pendingByPlayer.keys(), ...logsByPlayer.keys(), ...this.playerPriorities.keys()]);
+    const playerSet = new Set<number>([
+      ...this.pendingByPlayer.keys(),
+      ...logsByPlayer.keys(),
+      ...this.playerPriorities.keys(),
+    ]);
     const indices = [...playerSet].sort((a, b) => a - b);
     const players: ReplayPlayerRound[] = indices.map((player) => ({
       player,
       drones: this.pendingByPlayer.get(player) ?? [],
       output: logsByPlayer.get(player) ?? [],
     }));
-    const priority = indices.map((player) => priorities?.[player] ?? this.playerPriorities.get(player) ?? 0);
+    const priority = indices.map(
+      (player) => priorities?.[player] ?? this.playerPriorities.get(player) ?? 0,
+    );
     this.rounds.push({ round, priority, players });
     for (const player of this.pendingByPlayer.keys()) this.pendingByPlayer.set(player, []);
   }
@@ -172,20 +181,22 @@ function roundsByNumber(file: ReplayFile): Map<number, ReplayRound> {
   return map;
 }
 
-function roundPriorityOf(file: ReplayFile, rounds: Map<number, ReplayRound>, round: number, playerIndex: number): number {
+function roundPriorityOf(
+  file: ReplayFile,
+  rounds: Map<number, ReplayRound>,
+  round: number,
+  playerIndex: number,
+): number {
   const rec = rounds.get(round) ?? file.rounds[round - 1];
   return rec?.priority?.[playerIndex] ?? 0;
 }
 
-function scriptedPlayer(
-  rounds: Map<number, ReplayRound>,
-  playerIndex: number
-): PlayerProgram {
+function scriptedPlayer(rounds: Map<number, ReplayRound>, playerIndex: number): PlayerProgram {
   return {
     async runTurn(droneId: number, view: { turn: number }): Promise<PlayerTurnResult> {
       const rec = rounds.get(view.turn);
-      let op: InternalOperation | null = null;
-      let logs: string[] = [];
+      let op: InternalOperation | null;
+      let logs: string[];
       if (rec?.players) {
         const pr = rec.players.find((p) => p.player === playerIndex);
         op = pr?.drones.find((d) => d.id === droneId)?.op ?? null;
@@ -193,7 +204,7 @@ function scriptedPlayer(
       } else {
         // 旧格式: 聚合记录无玩家归属, 保持原查找方式尽力回放
         op = rec?.drones?.find((d) => d.id === droneId)?.op ?? null;
-        logs = playerIndex === 0 ? rec?.output ?? [] : [];
+        logs = playerIndex === 0 ? (rec?.output ?? []) : [];
       }
       return { operation: op, durationMs: 0, logs };
     },

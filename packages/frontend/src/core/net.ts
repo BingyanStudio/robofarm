@@ -6,17 +6,15 @@ export interface UserInfo {
   avatar?: string | null;
 }
 
-async function jsonFetch(path: string, init: RequestInit = {}): Promise<{ status: number; data: any }> {
+async function jsonFetch(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ status: number; data: any }> {
   const res = await fetch(path, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   });
-  let data: any = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
-  }
+  const data = await res.json().catch(() => null);
   return { status: res.status, data };
 }
 

@@ -86,7 +86,10 @@ export class Renderer {
   private sized = false;
   private resizeObserver: ResizeObserver | null = null;
   /** Drone movement animation (absolute coordinates from → to). */
-  private animations = new Map<number, { from: Position; to: Position; start: number; duration: number; teleport?: boolean }>();
+  private animations = new Map<
+    number,
+    { from: Position; to: Position; start: number; duration: number; teleport?: boolean }
+  >();
   /** Tile effects (water/harvest/intercept, 0.2s fade), deduplicated by tile key. */
   private fx = new Map<string, TileFx>();
   /** Charge effect: drone id → start time (0.2s green tint). */
@@ -128,49 +131,67 @@ export class Renderer {
    *  allowZoom:false keeps hover tooltips but disables zooming and panning. */
   private attachInteraction(canvas: HTMLCanvasElement): void {
     if (this.opts.allowZoom !== false) {
-      canvas.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        const factor = Math.exp(-e.deltaY * 0.0012);
+      canvas.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const factor = Math.exp(-e.deltaY * 0.0012);
+          const rect = canvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          this.scale = Math.min(6, Math.max(0.2, this.scale * factor));
+          // Zoom anchored at the cursor.
+          const wx = (mx - this.ox) / this.scale;
+          const wy = (my - this.oy) / this.scale;
+          this.ox = mx - wx * this.scale;
+          this.oy = my - wy * this.scale;
+          this.draw();
+        },
+        { signal: this.abort.signal },
+      );
+      canvas.addEventListener(
+        'pointerdown',
+        (e) => {
+          this.dragging = true;
+          this.lastX = e.clientX;
+          this.lastY = e.clientY;
+          canvas.setPointerCapture(e.pointerId);
+        },
+        { signal: this.abort.signal },
+      );
+    }
+    canvas.addEventListener(
+      'pointermove',
+      (e) => {
         const rect = canvas.getBoundingClientRect();
         const mx = e.clientX - rect.left;
         const my = e.clientY - rect.top;
-        this.scale = Math.min(6, Math.max(0.2, this.scale * factor));
-        // Zoom anchored at the cursor.
-        const wx = (mx - this.ox) / this.scale;
-        const wy = (my - this.oy) / this.scale;
-        this.ox = mx - wx * this.scale;
-        this.oy = my - wy * this.scale;
+        if (this.dragging) {
+          this.ox += e.clientX - this.lastX;
+          this.oy += e.clientY - this.lastY;
+          this.lastX = e.clientX;
+          this.lastY = e.clientY;
+          this.draw();
+        } else {
+          this.hoverPos = this.screenToTile(mx, my);
+          this.draw();
+          this.updateTooltip();
+        }
+      },
+      { signal: this.abort.signal },
+    );
+    canvas.addEventListener('pointerup', () => (this.dragging = false), {
+      signal: this.abort.signal,
+    });
+    canvas.addEventListener(
+      'pointerleave',
+      () => {
+        this.hoverPos = null;
+        if (this.tooltip) this.tooltip.style.display = 'none';
         this.draw();
-      }, { signal: this.abort.signal });
-      canvas.addEventListener('pointerdown', (e) => {
-        this.dragging = true;
-        this.lastX = e.clientX;
-        this.lastY = e.clientY;
-        canvas.setPointerCapture(e.pointerId);
-      }, { signal: this.abort.signal });
-    }
-    canvas.addEventListener('pointermove', (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      if (this.dragging) {
-        this.ox += e.clientX - this.lastX;
-        this.oy += e.clientY - this.lastY;
-        this.lastX = e.clientX;
-        this.lastY = e.clientY;
-        this.draw();
-      } else {
-        this.hoverPos = this.screenToTile(mx, my);
-        this.draw();
-        this.updateTooltip();
-      }
-    }, { signal: this.abort.signal });
-    canvas.addEventListener('pointerup', () => (this.dragging = false), { signal: this.abort.signal });
-    canvas.addEventListener('pointerleave', () => {
-      this.hoverPos = null;
-      if (this.tooltip) this.tooltip.style.display = 'none';
-      this.draw();
-    }, { signal: this.abort.signal });
+      },
+      { signal: this.abort.signal },
+    );
   }
 
   /** 释放事件监听/observer/动画循环/tooltip (页面卸载或场景卸载时调用) */
@@ -234,7 +255,10 @@ export class Renderer {
     const w = this.state.map[0].length * TILE;
     const h = this.state.map.length * TILE;
     // On first render fill the canvas as much as possible (leave ~3% margin), no longer capped at 1.6x.
-    this.scale = Math.min(this.canvas.width / w, this.canvas.height / h, 8) * 0.97 * (this.opts.fitFactor ?? 1);
+    this.scale =
+      Math.min(this.canvas.width / w, this.canvas.height / h, 8) *
+      0.97 *
+      (this.opts.fitFactor ?? 1);
     this.ox = (this.canvas.width - w * this.scale) / 2;
     this.oy = (this.canvas.height - h * this.scale) / 2;
     this.didFit = true; // Auto-fit only once, then preserve the user's zoom/pan.
@@ -377,10 +401,7 @@ export class Renderer {
     const t = Math.min(1, (performance.now() - a.start) / a.duration);
     if (a.teleport) return t < 0.42 ? a.from : a.to;
     const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // easeInOutQuad
-    return [
-      a.from[0] + (a.to[0] - a.from[0]) * eased,
-      a.from[1] + (a.to[1] - a.from[1]) * eased,
-    ];
+    return [a.from[0] + (a.to[0] - a.from[0]) * eased, a.from[1] + (a.to[1] - a.from[1]) * eased];
   }
 
   private rx(x: number): number {
@@ -426,7 +447,7 @@ export class Renderer {
         el('span', { class: 'tt-title', text: TILES[tile.type].name }),
         el('span', { class: 'muted', text: `  (${x}, ${y})` }),
         ...tileExtras.map((e) => el('span', { class: 'muted', text: ` · ${e}` })),
-      ])
+      ]),
     );
 
     // 2. Drone (if any): number/owner + water/energy unordered list.
@@ -436,13 +457,13 @@ export class Renderer {
       rows.push(
         el('div', { class: 'tt-row' }, [
           el('span', { class: 'tt-title', text: `无人机 #${drone.id} (${owner})` }),
-        ])
+        ]),
       );
       rows.push(
         el('ul', { class: 'doc-list' }, [
           el('li', {}, [icon('drop', 12), document.createTextNode(` ${drone.water}`)]),
           el('li', {}, [icon('bolt', 12), document.createTextNode(` ${drone.energy}`)]),
-        ])
+        ]),
       );
     }
 
@@ -456,10 +477,7 @@ export class Renderer {
           `生长中, ${c.cyclesToGrown} 回合后成熟` +
           (cfg.thirstCountBase > 0 ? ' · 需定期浇水' : ' · 无需浇水');
       } else if (c.state === CropState.Thirsty) {
-        info =
-          c.cyclesToGrown > 0
-            ? `缺水, 浇水后 ${c.cyclesToGrown} 回合成熟`
-            : '缺水, 需要浇水';
+        info = c.cyclesToGrown > 0 ? `缺水, 浇水后 ${c.cyclesToGrown} 回合成熟` : '缺水, 需要浇水';
       } else {
         info = '已成熟, 可收获';
       }
@@ -467,7 +485,7 @@ export class Renderer {
         el('div', { class: 'tt-row' }, [
           el('span', { class: 'tt-title', text: cfg.name }),
           el('span', { text: ` · ${info}` }),
-        ])
+        ]),
       );
     }
 
@@ -560,7 +578,13 @@ export class Renderer {
         ctx.strokeStyle = COLORS.intercept;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(px + (TILE * this.scale) / 2, py + (TILE * this.scale) / 2, TILE * this.scale * 0.42, 0, Math.PI * 2);
+        ctx.arc(
+          px + (TILE * this.scale) / 2,
+          py + (TILE * this.scale) / 2,
+          TILE * this.scale * 0.42,
+          0,
+          Math.PI * 2,
+        );
         ctx.stroke();
       }
     }
@@ -571,7 +595,9 @@ export class Renderer {
       const t = (fxNow - f.start) / FX_DURATION;
       if (t < 0 || t >= 1) continue;
       const fx = FX[f.type];
-      const alpha = Math.round(fx.alpha * (1 - t) * 255).toString(16).padStart(2, '0');
+      const alpha = Math.round(fx.alpha * (1 - t) * 255)
+        .toString(16)
+        .padStart(2, '0');
       const px = this.ox + this.rx(f.x) * TILE * this.scale;
       const py = this.oy + f.y * TILE * this.scale;
       ctx.fillStyle = fx.color + alpha;
@@ -714,7 +740,7 @@ export class Renderer {
     tile: { type: TileType; crop: CropInfo | null },
     px: number,
     py: number,
-    s: number
+    s: number,
   ): void {
     const ctx = this.ctx;
     const cfg = TILES[tile.type];
@@ -742,7 +768,12 @@ export class Renderer {
     // Sprite: square covering one cell, selected by growth stage.
     const stages = this.sprites?.crops[crop.type];
     if (stages && stages.length > 0) {
-      const idx = cropStageIndex(crop.state, crop.cyclesToGrown, growCyclesOf(crop.type), stages.length);
+      const idx = cropStageIndex(
+        crop.state,
+        crop.cyclesToGrown,
+        growCyclesOf(crop.type),
+        stages.length,
+      );
       const img = stages[Math.min(idx, stages.length - 1)];
       if (img) {
         ctx.drawImage(img, px, py, s, s);
@@ -796,7 +827,7 @@ export class Renderer {
   private drawDrone(
     d: { id: number; player: number; water: number; energy: number; bounty: number },
     x: number,
-    y: number
+    y: number,
   ): void {
     const ctx = this.ctx;
     const px = this.ox + x * TILE * this.scale;
@@ -887,7 +918,7 @@ export class Renderer {
     body: HTMLImageElement,
     cx: number,
     cy: number,
-    s: number
+    s: number,
   ): void {
     const ctx = this.ctx;
     const BODY_H = 181; // body height (image coordinates)
@@ -928,12 +959,25 @@ export class Renderer {
         ey = (dy / len) * s * 0.1 * amp;
       }
       const kE = (s * 0.12) / 68; // eye height ~12% of the cell, slightly below the body center
-      ctx.drawImage(eyes, cx + ex - (89 * kE) / 2, bodyCy + s * 0.03 + ey - (68 * kE) / 2, 89 * kE, 68 * kE);
+      ctx.drawImage(
+        eyes,
+        cx + ex - (89 * kE) / 2,
+        bodyCy + s * 0.03 + ey - (68 * kE) / 2,
+        89 * kE,
+        68 * kE,
+      );
     }
   }
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);

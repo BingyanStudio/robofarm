@@ -79,9 +79,15 @@
 }
 
 @keyframes spectate-live {
-  0% { box-shadow: 0 0 0 0 rgba(242, 207, 98, 0.55); }
-  70% { box-shadow: 0 0 0 7px rgba(242, 207, 98, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(242, 207, 98, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(242, 207, 98, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(242, 207, 98, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(242, 207, 98, 0);
+  }
 }
 
 .spectate-card-running {

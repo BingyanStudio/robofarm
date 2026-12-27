@@ -13,7 +13,7 @@
 // 启动:  ./release/start.sh   (默认端口 3001)
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,7 +51,9 @@ cpSync(join(root, 'node_modules/esbuild-wasm/esbuild.wasm'), join(release, 'esbu
 // 前端产物整体复制到 public/
 cpSync(join(frontend, 'dist'), join(release, 'public'), { recursive: true });
 
-writeFileSync(join(release, '.env.example'), `# ============================================================
+writeFileSync(
+  join(release, '.env.example'),
+  `# ============================================================
 # RoboFarm 服务端环境变量配置
 # ============================================================
 # 启动时从当前工作目录的 .env 文件读取 (start.sh / start.cmd 自动加载)。
@@ -110,7 +112,8 @@ TURN_INTERVAL_MS=800
 # VITE_MCP_BASE=                    # MCP 服务器地址, 默认同源 /mcp
 # VITE_BACKEND_TARGET=              # 开发代理后端地址, 默认 http://localhost:3001
 # WEBSITE_EXTRA_HEADER=             # 注入 <head> 的自定义 HTML (统计脚本等)
-`);
+`,
+);
 
 writeFileSync(
   join(release, 'start.sh'),
@@ -127,7 +130,7 @@ if [ -f ./.env ]; then
   set +a
 fi
 exec bun "$DIR/server.cjs" "$@"
-`
+`,
 );
 writeFileSync(
   join(release, 'start.cmd'),
@@ -137,7 +140,7 @@ rem 在任意目录执行; .env 与 data.db 基于当前工作目录
 set "DIR=%~dp0"
 if exist .env call .env
 bun "%DIR%server.cjs" %*
-`
+`,
 );
 chmodSync(join(release, 'start.sh'), 0o755);
 chmodSync(join(release, 'server.cjs'), 0o755);

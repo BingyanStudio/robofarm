@@ -10,7 +10,10 @@ export class Plant extends DroneOperation {
   readonly type = 'plant';
   constructor(public crop: CropType) {
     super();
-    if (!isCropType(crop)) throw new Error(`Plant 的参数 crop 必须是作物类型 (如 CropType.Strawberry), 收到: ${String(crop)}`);
+    if (!isCropType(crop))
+      throw new Error(
+        `Plant 的参数 crop 必须是作物类型 (如 CropType.Strawberry), 收到: ${String(crop)}`,
+      );
   }
   static apply(ctx: OpContext, op: InternalOperation, _session: TurnSession): OpResult {
     const { world, drone, events } = ctx;
@@ -24,7 +27,12 @@ export class Plant extends DroneOperation {
     const player = world.players[drone.player];
     if (player.money < cfg.plantCost) return { ok: false, message: '金钱不足' };
     tryPlantAt(world, drone, drone.position, crop, events);
-    events.push({ type: 'plant', drone: drone.id, pos: [drone.position[0], drone.position[1]], crop });
+    events.push({
+      type: 'plant',
+      drone: drone.id,
+      pos: [drone.position[0], drone.position[1]],
+      crop,
+    });
     return { ok: true };
   }
 }

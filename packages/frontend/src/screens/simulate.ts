@@ -2,7 +2,14 @@
 // The turn loop (compile/start/pause/step/speed/end) is provided by GameRunner; here we keep only
 // the dual-tab editor and win/lose display, the simulate-specific logic.
 import { BrowserProgram } from '../core/browser-program';
-import { GameController, compilePlayerCode, createCombatWorld, DEFAULT_MAX_TURNS, GameResult, codeByteLength } from '@robofarm/shared';
+import {
+  GameController,
+  compilePlayerCode,
+  createCombatWorld,
+  DEFAULT_MAX_TURNS,
+  GameResult,
+  codeByteLength,
+} from '@robofarm/shared';
 import { DEFAULT_CODE } from '../core/game-layout';
 import { createEditor } from '../ui/editor';
 import type { EditorHandle } from '../ui/editor';
@@ -69,7 +76,11 @@ export function simulateScreen(root: HTMLElement): (() => void) | void {
     onEnd: (result) => handleEnd(result),
   });
 
-  function reportCompileError(who: string, errors: { message: string; line?: number }[], log: (line: string) => void): void {
+  function reportCompileError(
+    who: string,
+    errors: { message: string; line?: number }[],
+    log: (line: string) => void,
+  ): void {
     for (const e of errors) {
       log(`[编译错误 ${who}]${e.line ? ` 第 ${e.line} 行` : ''}: ${e.message}`);
     }
@@ -86,7 +97,7 @@ export function simulateScreen(root: HTMLElement): (() => void) | void {
         el('div', {}, [
           el('p', { text: `我方 ${s0.money} vs 对方 ${s1.money}` }),
           el('p', { class: 'hint', text: `胜者: ${winner}` }),
-        ])
+        ]),
       );
     } else {
       runner.statusText.textContent = '对局中止';

@@ -12,7 +12,9 @@ export class ChangeTile extends DroneOperation {
   constructor(public tileType: TileType) {
     super();
     if (!isChangeableTileType(tileType)) {
-      throw new Error(`ChangeTile 的目标类型必须是 soil / water / sand 之一, 收到: ${String(tileType)}`);
+      throw new Error(
+        `ChangeTile 的目标类型必须是 soil / water / sand 之一, 收到: ${String(tileType)}`,
+      );
     }
   }
   static apply(ctx: OpContext, op: InternalOperation, _session: TurnSession): OpResult {
@@ -26,7 +28,7 @@ export class ChangeTile extends DroneOperation {
     if (tile.crop) return { ok: false, message: '该地块有作物, 不能转换地块类型' };
     // 前提: 上下左右必须有至少一个与目标类型相同的地块, 不允许凭空创造
     const hasNeighbor = orthNeighbors(drone.position, world).some(
-      ([nx, ny]) => world.map[ny][nx].type === target
+      ([nx, ny]) => world.map[ny][nx].type === target,
     );
     if (!hasNeighbor) {
       return { ok: false, message: `周围没有 ${TILES[target].name} 地块, 不能凭空创造` };

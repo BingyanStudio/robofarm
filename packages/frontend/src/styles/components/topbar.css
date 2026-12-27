@@ -34,7 +34,11 @@
 }
 
 .topbar-back {
-  transition: width var(--dur-med) var(--ease-out), margin var(--dur-med) var(--ease-out), opacity var(--dur-fast) var(--ease-out), padding var(--dur-med) var(--ease-out);
+  transition:
+    width var(--dur-med) var(--ease-out),
+    margin var(--dur-med) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    padding var(--dur-med) var(--ease-out);
   overflow: hidden;
 }
 

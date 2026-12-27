@@ -414,10 +414,12 @@ export const DOC_SCENES: DocScene[] = [
       1: { 0: [{ type: 'charge' }] },
       2: { 0: [{ type: 'move', to: [1, 1] }] },
       3: {
-        0: [{
-          type: 'plantRow',
-          plants: [CropType.Strawberry, CropType.Strawberry, CropType.Strawberry],
-        }],
+        0: [
+          {
+            type: 'plantRow',
+            plants: [CropType.Strawberry, CropType.Strawberry, CropType.Strawberry],
+          },
+        ],
       },
     },
   },
@@ -452,10 +454,12 @@ export const DOC_SCENES: DocScene[] = [
       1: { 0: [{ type: 'charge' }] },
       2: { 0: [{ type: 'move', to: [1, 1] }] },
       3: {
-        0: [{
-          type: 'plantCol',
-          plants: [CropType.Strawberry, CropType.Strawberry, CropType.Strawberry],
-        }],
+        0: [
+          {
+            type: 'plantCol',
+            plants: [CropType.Strawberry, CropType.Strawberry, CropType.Strawberry],
+          },
+        ],
       },
     },
   },
@@ -543,7 +547,9 @@ export const DOC_SCENES: DocScene[] = [
       mode: 'single',
       map: ['...', '...', '...'],
       drones: [{ player: 0, pos: [0, 0] }],
-      crops: [{ pos: [1, 1], type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 3 }],
+      crops: [
+        { pos: [1, 1], type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 3 },
+      ],
     },
     scripts: {
       1: { 0: [{ type: 'move', to: [1, 1] }] },
@@ -797,7 +803,7 @@ export const DOC_SCENES: DocScene[] = [
 const SCENE_MAP = new Map(DOC_SCENES.map((s) => [s.id, s]));
 
 export function docSceneById(id: string | undefined): DocScene | null {
-  return id ? SCENE_MAP.get(id) ?? null : null;
+  return id ? (SCENE_MAP.get(id) ?? null) : null;
 }
 
 /** 某文档条目应展示的示例代码与高亮行 (default 或按 docId 覆盖) */

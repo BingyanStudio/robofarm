@@ -97,7 +97,9 @@ export function mountMenuShowcase(host: HTMLElement): () => void {
     for (let i = 0; i < data.groups.length; i++) {
       if (!alive()) return;
       view.apply(data.groups[i]);
-      const snap = data.groups[i].find((e): e is Extract<GameEvent, { type: 'snapshot' }> => e.type === 'snapshot')?.state;
+      const snap = data.groups[i].find(
+        (e): e is Extract<GameEvent, { type: 'snapshot' }> => e.type === 'snapshot',
+      )?.state;
       const money = snap?.players[0]?.money ?? 0;
       status.textContent = `回合 ${i + 1} / ${data.groups.length} · 金钱 ${money}`;
       await sleep(TURN_INTERVAL_MS); // Normal game pacing (same as the in-game default speed).

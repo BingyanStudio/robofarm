@@ -13,13 +13,20 @@ function hueOf(name: string): number {
 /** Build a signed-in avatar card (GitHub avatar or initial tile + name + optional dev badge). */
 function signedIn(name: string, dev: boolean, avatar: string | null | undefined): HTMLElement {
   const avatarNode = avatar
-    ? el('img', { class: 'user-avatar user-avatar-img', src: avatar, alt: name, referrerpolicy: 'no-referrer' })
+    ? el('img', {
+        class: 'user-avatar user-avatar-img',
+        src: avatar,
+        alt: name,
+        referrerpolicy: 'no-referrer',
+      })
     : el('span', {
         class: 'user-avatar',
         text: (name[0] ?? '?').toUpperCase(),
         style: `background: hsl(${hueOf(name)} 42% 38%)`,
       });
-  const info = el('span', { class: 'user-card-meta' }, [el('span', { class: 'user-name', text: name })]);
+  const info = el('span', { class: 'user-card-meta' }, [
+    el('span', { class: 'user-name', text: name }),
+  ]);
   if (dev) info.append(el('span', { class: 'user-dev', text: '本地' }));
   return el('span', { class: 'user-card user-on' }, [avatarNode, info]);
 }
@@ -27,7 +34,9 @@ function signedIn(name: string, dev: boolean, avatar: string | null | undefined)
 /** Build a signed-out card that navigates to GitHub OAuth on click. */
 function signedOut(): HTMLElement {
   const avatar = el('span', { class: 'user-avatar user-avatar-off', text: '?' });
-  const label = el('span', { class: 'user-card-meta' }, [el('span', { class: 'user-name', text: '未登录' })]);
+  const label = el('span', { class: 'user-card-meta' }, [
+    el('span', { class: 'user-name', text: '未登录' }),
+  ]);
   const card = el('span', { class: 'user-card', title: '点击登录' }, [avatar, label]);
   card.addEventListener('click', () => (location.href = loginUrl));
   return card;
@@ -35,7 +44,9 @@ function signedOut(): HTMLElement {
 
 /** Create a user card that fills itself in once /auth/me resolves. */
 export function userCard(): HTMLElement {
-  const host = el('span', { class: 'user-card-pending' }, [el('span', { class: 'user-avatar user-avatar-off', text: '…' })]);
+  const host = el('span', { class: 'user-card-pending' }, [
+    el('span', { class: 'user-avatar user-avatar-off', text: '…' }),
+  ]);
   void fetchUser().then((user) => {
     const card = user ? signedIn(user.name, user.dev, user.avatar) : signedOut();
     host.replaceWith(card);

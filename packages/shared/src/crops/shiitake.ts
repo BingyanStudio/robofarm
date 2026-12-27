@@ -20,7 +20,8 @@ function countShiitake(world: WorldState): number {
 export class Shiitake extends BaseCrop {
   readonly type = CropType.Shiitake;
   readonly name = '香菇';
-  readonly description = '成熟后, 向周边散步新的香菇，一共四颗。场上香菇越多，香菇生长越慢。少量恢复土地肥力。';
+  readonly description =
+    '成熟后, 向周边散步新的香菇，一共四颗。场上香菇越多，香菇生长越慢。少量恢复土地肥力。';
   readonly plantCost = 80;
   readonly fertilityCost = -2;
   readonly value = 40;
@@ -55,8 +56,18 @@ export class Shiitake extends BaseCrop {
    * 按方向序号 (0=上, 1=右, 2=下, 3=左) 在邻格种下一株新的香菇
    * (地块需为空且为土地; 越界或不可种植则放弃该方向)。
    */
-  private spawnShiitake(world: WorldState, pos: Position, dirIndex: number, events: GameEvent[]): void {
-    const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+  private spawnShiitake(
+    world: WorldState,
+    pos: Position,
+    dirIndex: number,
+    events: GameEvent[],
+  ): void {
+    const dirs = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ] as const;
     const [dx, dy] = dirs[dirIndex] ?? [0, 0];
     const nx = pos[0] + dx;
     const ny = pos[1] + dy;

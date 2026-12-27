@@ -27,9 +27,21 @@ export function mcpGuide(): HTMLElement {
     item('MCP · HTTP', '使用 MCP 接入, 获取文档并直接提交代码', httpUrl, '复制地址'),
     el('p', { class: 'hint' }, [
       'MCP 工具与资源说明见 ',
-      el('a', { class: 'doc-link', href: '/llms.txt', target: '_blank', rel: 'noopener noreferrer', text: '/llms.txt' }),
+      el('a', {
+        class: 'doc-link',
+        href: '/llms.txt',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: '/llms.txt',
+      }),
       '；纯 Markdown 版后端 API 文档见 ',
-      el('a', { class: 'doc-link', href: '/api-docs', target: '_blank', rel: 'noopener noreferrer', text: '/api-docs' }),
+      el('a', {
+        class: 'doc-link',
+        href: '/api-docs',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: '/api-docs',
+      }),
       '。',
     ]),
   ]);

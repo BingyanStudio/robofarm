@@ -2,7 +2,7 @@ name: Docker
 
 on:
   push:
-    tags: [ 'v*.*.*' ]
+    tags: ['v*.*.*']
 
 env:
   # Use docker.io for Docker Hub if empty
@@ -10,10 +10,8 @@ env:
   # github.repository as <account>/<repo>
   IMAGE_NAME: bingyanstudio/robofarm
 
-
 jobs:
   build:
-
     runs-on: ubuntu-latest
     permissions:
       contents: read

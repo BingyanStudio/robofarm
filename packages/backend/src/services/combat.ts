@@ -1,9 +1,24 @@
 // 竞技模式服务: 对战房间管理、比赛推演、WebSocket 直播、回放存储。
 import { WebSocket } from 'ws';
-import { compilePlayerCode, DEFAULT_MAX_TURNS, GameEvent, ReplayFile, codeByteLength } from '@robofarm/shared';
+import {
+  compilePlayerCode,
+  DEFAULT_MAX_TURNS,
+  GameEvent,
+  ReplayFile,
+  codeByteLength,
+} from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
 import { runMatch } from './match-runner';
-import { getCombatCode, insertMatch, getMatch, listMatchesForUser, recordCombatResult, getUserById, listCombatCodesExcluding, ensureCwd } from '../db';
+import {
+  getCombatCode,
+  insertMatch,
+  getMatch,
+  listMatchesForUser,
+  recordCombatResult,
+  getUserById,
+  listCombatCodesExcluding,
+  ensureCwd,
+} from '../db';
 import { randomBytes } from 'node:crypto';
 
 const stamp = () => new Date().toISOString();
@@ -30,15 +45,14 @@ const roomId = () => randomBytes(6).toString('hex');
 
 export function startMatch(
   challengerId: number,
-  opponentId: number
+  opponentId: number,
 ): { roomId: string } | { error: string } {
   if (challengerId === opponentId) return { error: '不能挑战自己' };
   // 限制: 一个玩家同时最多主动发起 1 个对战 (防止重复点击连开多个房间)。
   // 发起方恒为房间的 P1 (frame normal), 对局中 (编译/推演) 不允许再开新房间。
   const activeOwn = [...rooms.values()].find(
     (r) =>
-      (r.status === 'compiling' || r.status === 'running') &&
-      r.players[0]?.userId === challengerId
+      (r.status === 'compiling' || r.status === 'running') && r.players[0]?.userId === challengerId,
   );
   if (activeOwn) return { error: '你已有一场进行中的对战, 请等待其结束后再发起新挑战' };
   const mine = getCombatCode(challengerId);
@@ -63,9 +77,12 @@ export function startMatch(
   };
   rooms.set(id, room);
   // 10 分钟后清理房间 (回放已存库)
-  setTimeout(() => {
-    if (rooms.get(id) === room) rooms.delete(id);
-  }, 10 * 60 * 1000);
+  setTimeout(
+    () => {
+      if (rooms.get(id) === room) rooms.delete(id);
+    },
+    10 * 60 * 1000,
+  );
   runRoomMatch(room, mine.code, theirs.code).catch((err) => {
     room.status = 'error';
     room.error = err instanceof Error ? err.message : String(err);
@@ -76,11 +93,21 @@ export function startMatch(
 
 async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<void> {
   ensureCwd(); // cwd 可能被外部删除, 运行前自愈
-  console.log(`[${stamp()}] [combat] room=${room.id} 对局开始: ${room.players[0].name} vs ${room.players[1].name}`);
+  console.log(
+    `[${stamp()}] [combat] room=${room.id} 对局开始: ${room.players[0].name} vs ${room.players[1].name}`,
+  );
   const compiledA = await compilePlayerCode(codeA);
   const compiledB = await compilePlayerCode(codeB);
-  if (!compiledA.ok) return failMatch(room, `${room.players[0].name} 的代码编译失败: ${compiledA.errors[0]?.message}`);
-  if (!compiledB.ok) return failMatch(room, `${room.players[1].name} 的代码编译失败: ${compiledB.errors[0]?.message}`);
+  if (!compiledA.ok)
+    return failMatch(
+      room,
+      `${room.players[0].name} 的代码编译失败: ${compiledA.errors[0]?.message}`,
+    );
+  if (!compiledB.ok)
+    return failMatch(
+      room,
+      `${room.players[1].name} 的代码编译失败: ${compiledB.errors[0]?.message}`,
+    );
 
   const programA = new NodeProgram(compiledA.js);
   const programB = new NodeProgram(compiledB.js);
@@ -110,8 +137,18 @@ async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<v
   const { recorder, endResult } = await runMatch({
     mode: 'combat',
     players: [
-      { name: room.players[0].name, frame: room.players[0].frame, priority: priorityA, program: programA },
-      { name: room.players[1].name, frame: room.players[1].frame, priority: priorityB, program: programB },
+      {
+        name: room.players[0].name,
+        frame: room.players[0].frame,
+        priority: priorityA,
+        program: programA,
+      },
+      {
+        name: room.players[1].name,
+        frame: room.players[1].frame,
+        priority: priorityB,
+        program: programB,
+      },
     ],
     maxTurns: DEFAULT_MAX_TURNS,
     onStep: async (events, controller) => {
@@ -129,7 +166,7 @@ async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<v
   let winnerId: number | null = null;
   let loserId: number | null = null;
   let winner: string | null = null;
-  let outcome: 'win' | 'loss' | 'draw' | 'error' = 'error';
+  let outcome: 'win' | 'loss' | 'draw' | 'error';
 
   if (result.type === 'error') {
     winnerId = room.players[result.player === 0 ? 1 : 0].userId;
@@ -167,12 +204,21 @@ async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<v
         result.type === 'error'
           ? { type: 'error', message: result.message }
           : { type: 'finished', money: result.scores.map((s) => s.money) },
-    })
+    }),
   );
-  const matchId = insertMatch(room.id, room.players[0].userId, room.players[1].userId, winnerId, outcome, replay);
+  const matchId = insertMatch(
+    room.id,
+    room.players[0].userId,
+    room.players[1].userId,
+    winnerId,
+    outcome,
+    replay,
+  );
 
   room.status = 'finished';
-  console.log(`[${stamp()}] [combat] room=${room.id} 对局结束 matchId=${matchId} 胜者=${winner ?? '平局/中止'}`);
+  console.log(
+    `[${stamp()}] [combat] room=${room.id} 对局结束 matchId=${matchId} 胜者=${winner ?? '平局/中止'}`,
+  );
   broadcast(room, {
     type: 'match-end',
     matchId,
@@ -214,7 +260,7 @@ export function subscribeRoom(roomId: string, ws: WebSocket): boolean {
           players: room.players.map((p) => ({ name: p.name })),
           maxTurns: DEFAULT_MAX_TURNS,
         },
-      })
+      }),
     );
     // 回放已产生的事件 (含每回合 snapshot), 前端按序应用
     ws.send(JSON.stringify({ type: 'replay-buffer', events: room.events }));
@@ -278,10 +324,10 @@ export function parseMatchReplayPayload(raw: string): ReplayFile | LegacyReplay 
   return null;
 }
 
-export function matchReplay(matchId: number, userId: number):
-  | ReplayFile
-  | LegacyReplay
-  | { error: string } {
+export function matchReplay(
+  matchId: number,
+  userId: number,
+): ReplayFile | LegacyReplay | { error: string } {
   const m = getMatch(matchId);
   if (!m) return { error: '对局不存在' };
   if (m.player1_id !== userId && m.player2_id !== userId) return { error: '无权查看该对局' };

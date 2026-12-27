@@ -1,5 +1,10 @@
 // 农业入门关卡树: 分层展开布局 + 拖拽平移 + SVG 正交前置连线。
-import { MAIN_TUTORIAL_LEVELS, TUTORIAL_LEVELS, TUTORIAL_LEVEL_MAP, tutorialUnlocked } from '@robofarm/shared';
+import {
+  MAIN_TUTORIAL_LEVELS,
+  TUTORIAL_LEVELS,
+  TUTORIAL_LEVEL_MAP,
+  tutorialUnlocked,
+} from '@robofarm/shared';
 import type { TutorialLevel } from '@robofarm/shared';
 import { el, button, modal, toast, setTopbarBack } from '../ui/ui';
 import { setTopActions } from '../ui/topbar-state';
@@ -25,9 +30,7 @@ export function learnScreen(root: HTMLElement): void {
   const done = MAIN_TUTORIAL_LEVELS.filter((level) => completed.has(level.id)).length;
   const total = MAIN_TUTORIAL_LEVELS.length;
 
-  setTopActions([
-    button('重置进度', () => confirmReset(), { class: 'btn btn-small' }),
-  ]);
+  setTopActions([button('重置进度', () => confirmReset(), { class: 'btn btn-small' })]);
 
   const maxCol = Math.max(...TUTORIAL_LEVELS.map((l) => l.column));
   const maxRow = Math.max(...TUTORIAL_LEVELS.map((l) => l.row));
@@ -149,19 +152,26 @@ export function learnScreen(root: HTMLElement): void {
   viewport.addEventListener('pointerleave', () => {
     if (dragging && !captured) endDrag();
   });
-  viewport.addEventListener('click', (e) => {
-    if (!suppressClick) return;
-    suppressClick = false;
-    e.preventDefault();
-    e.stopPropagation();
-  }, true);
+  viewport.addEventListener(
+    'click',
+    (e) => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
 
   root.append(
     el('div', { class: 'learn-page' }, [
       el('div', { class: 'learn-head' }, [
         el('div', {}, [
           el('h1', { class: 'learn-title', text: '农业入门' }),
-          el('p', { class: 'learn-sub', text: '拖拽画布查看完整关卡树; 完成前置关卡后解锁后续内容, 选修关不计入主线进度。' }),
+          el('p', {
+            class: 'learn-sub',
+            text: '拖拽画布查看完整关卡树; 完成前置关卡后解锁后续内容, 选修关不计入主线进度。',
+          }),
         ]),
         el('div', { class: 'learn-head-right' }, [
           el('span', { class: 'learn-progress-text', text: `主线进度 ${done} / ${total}` }),
@@ -176,7 +186,7 @@ export function learnScreen(root: HTMLElement): void {
         legend('optional', '选修'),
       ]),
       viewport,
-    ])
+    ]),
   );
   requestAnimationFrame(resetView);
 }
@@ -186,7 +196,7 @@ function connectorPath(
   from: TutorialLevel,
   to: TutorialLevel,
   pos: (level: TutorialLevel) => { x: number; y: number },
-  frac: number
+  frac: number,
 ): string {
   const a = pos(from);
   const b = pos(to);
@@ -229,8 +239,14 @@ function levelNode(level: TutorialLevel, completed: Set<string>): HTMLElement {
 
   const children: (Node | string)[] = [
     el('div', { class: 'learn-node-top' }, [
-      el('span', { class: 'learn-node-chapter', text: level.chapter + (level.optional ? ' · 选修' : '') }),
-      el('span', { class: 'learn-node-status', text: isDone ? '已完成' : unlocked ? '可挑战' : '未解锁' }),
+      el('span', {
+        class: 'learn-node-chapter',
+        text: level.chapter + (level.optional ? ' · 选修' : ''),
+      }),
+      el('span', {
+        class: 'learn-node-status',
+        text: isDone ? '已完成' : unlocked ? '可挑战' : '未解锁',
+      }),
     ]),
     el('span', { class: 'learn-node-title', text: level.title }),
     el('span', { class: 'learn-node-desc', text: level.objective }),
@@ -238,17 +254,21 @@ function levelNode(level: TutorialLevel, completed: Set<string>): HTMLElement {
   if (!unlocked) {
     children.push(el('span', { class: 'learn-node-lock', text: `需要: ${missing.join(' / ')}` }));
   }
-  return el('button', {
-    class: classes.join(' '),
-    style: `left:${level.column * (CELL_W + GAP_X)}px;top:${level.row * (CELL_H + GAP_Y)}px;width:${CELL_W}px;height:${CELL_H}px`,
-    onClick: () => {
-      if (!unlocked) {
-        toast(`先完成前置关卡: ${missing.join('、')}`);
-        return;
-      }
-      location.hash = `#/single/learn?level=${encodeURIComponent(level.id)}`;
+  return el(
+    'button',
+    {
+      class: classes.join(' '),
+      style: `left:${level.column * (CELL_W + GAP_X)}px;top:${level.row * (CELL_H + GAP_Y)}px;width:${CELL_W}px;height:${CELL_H}px`,
+      onClick: () => {
+        if (!unlocked) {
+          toast(`先完成前置关卡: ${missing.join('、')}`);
+          return;
+        }
+        location.hash = `#/single/learn?level=${encodeURIComponent(level.id)}`;
+      },
     },
-  }, children);
+    children,
+  );
 }
 
 function confirmReset(): void {
@@ -256,11 +276,15 @@ function confirmReset(): void {
     el('p', { text: '确定重置农业入门进度吗?' }),
     el('p', { class: 'hint', text: '已完成的关卡与解锁状态会被清空, 每关保存的代码不会删除。' }),
     el('div', { class: 'row' }, [
-      button('确认重置', () => {
-        resetTutorialProgress();
-        m.close();
-        location.reload();
-      }, { class: 'btn btn-submit' }),
+      button(
+        '确认重置',
+        () => {
+          resetTutorialProgress();
+          m.close();
+          location.reload();
+        },
+        { class: 'btn btn-submit' },
+      ),
       button('取消', () => m.close(), { class: 'btn' }),
     ]),
   ]);

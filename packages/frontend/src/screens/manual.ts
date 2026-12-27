@@ -73,15 +73,19 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
   }) as HTMLInputElement;
 
   const sectionTabEls = new Map<string, HTMLAnchorElement>();
-  const sectionTabs = el('div', { class: 'manual-section-tabs' }, MANUAL_SECTIONS.map((s) => {
-    const a = el('a', {
-      class: 'manual-section-tab' + (currentPage.section === s.id ? ' active' : ''),
-      href: pageHref(s.entryPageId),
-      text: s.title,
-    }) as HTMLAnchorElement;
-    sectionTabEls.set(s.id, a);
-    return a;
-  }));
+  const sectionTabs = el(
+    'div',
+    { class: 'manual-section-tabs' },
+    MANUAL_SECTIONS.map((s) => {
+      const a = el('a', {
+        class: 'manual-section-tab' + (currentPage.section === s.id ? ' active' : ''),
+        href: pageHref(s.entryPageId),
+        text: s.title,
+      }) as HTMLAnchorElement;
+      sectionTabEls.set(s.id, a);
+      return a;
+    }),
+  );
 
   const navEl = el('nav', { class: 'manual-nav', 'aria-label': '文档目录' });
   const pageEls = new Map<string, HTMLAnchorElement>();
@@ -129,7 +133,7 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     ]),
     sectionTabs,
     el('div', { class: 'manual-search-wrap' }, [searchInput]),
-    navEl
+    navEl,
   );
 
   // ---- Main content (rebuilt per page) ----
@@ -161,7 +165,7 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
             })
           : el('span'),
       ]),
-      page.summary ? el('p', { class: 'manual-lead', text: page.summary }) : el('span')
+      page.summary ? el('p', { class: 'manual-lead', text: page.summary }) : el('span'),
     );
     content.append(pageHeader);
 
@@ -169,12 +173,15 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     else if (page.kind === 'entry' && page.entry) content.append(...renderEntry(page, page.entry));
     else if (page.kind === 'rule' && page.rule) {
       content.append(
-        el('div', { class: 'rule-card-page manual-rule-page' },
-          page.rule.paragraphs.map((p) => el('p', { class: 'manual-rule-p' }, [renderInline(p)]))
-        )
+        el(
+          'div',
+          { class: 'rule-card-page manual-rule-page' },
+          page.rule.paragraphs.map((p) => el('p', { class: 'manual-rule-p' }, [renderInline(p)])),
+        ),
       );
     } else if (page.kind === 'api-conventions') content.append(...renderApiConventions());
-    else if (page.kind === 'endpoint' && page.endpoint) content.append(...renderEndpoint(page, page.endpoint));
+    else if (page.kind === 'endpoint' && page.endpoint)
+      content.append(...renderEndpoint(page, page.endpoint));
     else if (page.kind === 'integration') content.append(...renderIntegration());
 
     const { prev, next } = adjacentPages(page.id);
@@ -193,12 +200,16 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
                 el('span', { class: 'manual-pager-title', text: next.title }),
               ])
             : el('span'),
-        ])
+        ]),
       );
     }
     updateActiveNav(page);
     main.scrollTop = 0;
-    gsap.fromTo(content, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out' });
+    gsap.fromTo(
+      content,
+      { opacity: 0, y: 8 },
+      { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out' },
+    );
   }
 
   function renderEntry(page: ManualPage, entry: NonNullable<ManualPage['entry']>): HTMLElement[] {
@@ -212,7 +223,9 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
           if (stages && stages.length > 0) img.src = stages[stages.length - 1].src;
         });
       }
-      nodes.push(el('div', { class: 'manual-crop-head' }, [img, el('div', {}, [renderInline(entry.desc)])]));
+      nodes.push(
+        el('div', { class: 'manual-crop-head' }, [img, el('div', {}, [renderInline(entry.desc)])]),
+      );
     } else {
       nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(entry.desc)]));
     }
@@ -221,20 +234,24 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
       el('div', { class: 'manual-def' }, [
         el('span', { class: 'manual-label', text: '签名' }),
         el('code', { text: entry.def }),
-      ])
+      ]),
     );
 
     if (entry.params && entry.params.length > 0) {
-      nodes.push(el('section', { class: 'manual-block' }, [
-        el('h2', { class: 'manual-h2', text: '参数' }),
-        renderList(entry.params),
-      ]));
+      nodes.push(
+        el('section', { class: 'manual-block' }, [
+          el('h2', { class: 'manual-h2', text: '参数' }),
+          renderList(entry.params),
+        ]),
+      );
     }
     if (entry.returns) {
-      nodes.push(el('section', { class: 'manual-block' }, [
-        el('h2', { class: 'manual-h2', text: '返回值' }),
-        el('p', {}, [renderInline(entry.returns)]),
-      ]));
+      nodes.push(
+        el('section', { class: 'manual-block' }, [
+          el('h2', { class: 'manual-h2', text: '返回值' }),
+          el('p', {}, [renderInline(entry.returns)]),
+        ]),
+      );
     }
     // 示例统一为一个区块: 有场景时以场景 (含右侧代码) 为示例, 不再重复展示 entry.example
     if (entry.sceneId) {
@@ -244,13 +261,15 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
         el('section', { class: 'manual-block' }, [
           el('h2', { class: 'manual-h2', text: '示例' }),
           player.el,
-        ])
+        ]),
       );
     } else if (entry.example) {
-      nodes.push(el('section', { class: 'manual-block' }, [
-        el('h2', { class: 'manual-h2', text: '示例' }),
-        codeBlock(entry.example, { copy: true }),
-      ]));
+      nodes.push(
+        el('section', { class: 'manual-block' }, [
+          el('h2', { class: 'manual-h2', text: '示例' }),
+          codeBlock(entry.example, { copy: true }),
+        ]),
+      );
     }
     return nodes;
   }
@@ -283,8 +302,16 @@ function renderOverview(): HTMLElement[] {
   }
   const cards = el('div', { class: 'manual-card-grid' });
   const sections = [
-    { id: 'doc-Move', title: '无人机操作', desc: 'Move / Teleport / Plant / Harvest 等全部操作与示例场景' },
-    { id: 'doc-getSelf', title: 'API 函数', desc: 'getSelf / getTile / getCrop / getDrone 等读取接口' },
+    {
+      id: 'doc-Move',
+      title: '无人机操作',
+      desc: 'Move / Teleport / Plant / Harvest 等全部操作与示例场景',
+    },
+    {
+      id: 'doc-getSelf',
+      title: 'API 函数',
+      desc: 'getSelf / getTile / getCrop / getDrone 等读取接口',
+    },
     { id: 'crop-strawberry', title: '作物图鉴', desc: '成本、收益、生长周期、需水与可种地块' },
     { id: 'api-conventions', title: '后端 API', desc: 'HTTP / WebSocket / MCP 接口与认证约定' },
   ];
@@ -293,7 +320,7 @@ function renderOverview(): HTMLElement[] {
       el('a', { class: 'manual-entry-card', href: pageHref(s.id) }, [
         el('span', { class: 'manual-entry-card-title', text: s.title }),
         el('span', { class: 'manual-entry-card-desc', text: s.desc }),
-      ])
+      ]),
     );
   }
   nodes.push(cards);
@@ -306,12 +333,18 @@ function renderApiConventions(): HTMLElement[] {
     el('div', { class: 'manual-def' }, [
       el('span', { class: 'manual-label', text: 'Base URL' }),
       el('code', { text: location.origin }),
-    ])
+    ]),
   );
-  nodes.push(el('section', { class: 'manual-block' }, [
-    el('h2', { class: 'manual-h2', text: '通用约定' }),
-    el('ul', { class: 'manual-bullet-list' }, API_DOC_CONVENTIONS.map((c) => el('li', { text: c }))),
-  ]));
+  nodes.push(
+    el('section', { class: 'manual-block' }, [
+      el('h2', { class: 'manual-h2', text: '通用约定' }),
+      el(
+        'ul',
+        { class: 'manual-bullet-list' },
+        API_DOC_CONVENTIONS.map((c) => el('li', { text: c })),
+      ),
+    ]),
+  );
 
   const cards = el('div', { class: 'manual-card-grid' });
   for (const g of API_DOC_GROUPS) {
@@ -320,14 +353,19 @@ function renderApiConventions(): HTMLElement[] {
     cards.append(
       el('a', { class: 'manual-entry-card', href: pageHref(first.id) }, [
         el('span', { class: 'manual-entry-card-title', text: g.title }),
-        el('span', { class: 'manual-entry-card-desc', text: g.description ?? `${g.endpoints.length} 个接口` }),
-      ])
+        el('span', {
+          class: 'manual-entry-card-desc',
+          text: g.description ?? `${g.endpoints.length} 个接口`,
+        }),
+      ]),
     );
   }
-  nodes.push(el('section', { class: 'manual-block' }, [
-    el('h2', { class: 'manual-h2', text: '接口分组' }),
-    cards,
-  ]));
+  nodes.push(
+    el('section', { class: 'manual-block' }, [
+      el('h2', { class: 'manual-h2', text: '接口分组' }),
+      cards,
+    ]),
+  );
   return nodes;
 }
 
@@ -353,50 +391,87 @@ function renderEndpoint(page: ManualPage, e: ApiDocEndpoint): HTMLElement[] {
       e.auth
         ? el('span', { class: 'api-auth' }, [icon('lock', 12), document.createTextNode(' 需登录')])
         : el('span', { class: 'api-auth api-auth-public', text: '公开接口' }),
-    ])
+    ]),
   );
   nodes.push(el('p', { class: 'manual-paragraph' }, [renderInline(e.description)]));
 
   if (e.headers?.length) {
-    nodes.push(el('section', { class: 'manual-block' }, [
-      el('h2', { class: 'manual-h2', text: 'Headers' }),
-      renderList(e.headers),
-    ]));
+    nodes.push(
+      el('section', { class: 'manual-block' }, [
+        el('h2', { class: 'manual-h2', text: 'Headers' }),
+        renderList(e.headers),
+      ]),
+    );
   }
   if (e.request) {
-    nodes.push(el('section', { class: 'manual-block' }, [
-      el('h2', { class: 'manual-h2', text: 'Request Schema' }),
-      codeBlock(e.request, { copy: true }),
-    ]));
+    nodes.push(
+      el('section', { class: 'manual-block' }, [
+        el('h2', { class: 'manual-h2', text: 'Request Schema' }),
+        codeBlock(e.request, { copy: true }),
+      ]),
+    );
   }
-  nodes.push(el('section', { class: 'manual-block' }, [
-    el('h2', { class: 'manual-h2', text: 'Responses' }),
-    el('div', { class: 'manual-responses' }, e.responses.map((r) =>
-      el('div', { class: 'manual-response' }, [
-        el('div', { class: 'manual-response-head' }, [
-          el('code', { class: 'manual-response-code', text: r.code }),
-          r.note ? el('span', { class: 'hint', text: r.note }) : el('span'),
-        ]),
-        codeBlock(r.body),
-      ])
-    )),
-  ]));
+  nodes.push(
+    el('section', { class: 'manual-block' }, [
+      el('h2', { class: 'manual-h2', text: 'Responses' }),
+      el(
+        'div',
+        { class: 'manual-responses' },
+        e.responses.map((r) =>
+          el('div', { class: 'manual-response' }, [
+            el('div', { class: 'manual-response-head' }, [
+              el('code', { class: 'manual-response-code', text: r.code }),
+              r.note ? el('span', { class: 'hint', text: r.note }) : el('span'),
+            ]),
+            codeBlock(r.body),
+          ]),
+        ),
+      ),
+    ]),
+  );
   return nodes;
 }
 
 function renderIntegration(): HTMLElement[] {
   return [
-    el('p', { class: 'manual-paragraph', text: 'RoboFarm 提供 llms.txt 与 MCP 两种方式，让 AI / Agent 读取完整文档、查询地图并直接提交代码。' }),
+    el('p', {
+      class: 'manual-paragraph',
+      text: 'RoboFarm 提供 llms.txt 与 MCP 两种方式，让 AI / Agent 读取完整文档、查询地图并直接提交代码。',
+    }),
     mcpGuide(),
     el('div', { class: 'manual-card-grid' }, [
-      el('a', { class: 'manual-entry-card', href: '/llms.txt', target: '_blank', rel: 'noopener noreferrer' }, [
-        el('span', { class: 'manual-entry-card-title', text: '/llms.txt' }),
-        el('span', { class: 'manual-entry-card-desc', text: '全部游戏文档与后端 API 文档的 Markdown 汇总' }),
-      ]),
-      el('a', { class: 'manual-entry-card', href: '/api-docs', target: '_blank', rel: 'noopener noreferrer' }, [
-        el('span', { class: 'manual-entry-card-title', text: '/api-docs' }),
-        el('span', { class: 'manual-entry-card-desc', text: '后端 HTTP / WebSocket API 的纯 Markdown 文档' }),
-      ]),
+      el(
+        'a',
+        {
+          class: 'manual-entry-card',
+          href: '/llms.txt',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+        [
+          el('span', { class: 'manual-entry-card-title', text: '/llms.txt' }),
+          el('span', {
+            class: 'manual-entry-card-desc',
+            text: '全部游戏文档与后端 API 文档的 Markdown 汇总',
+          }),
+        ],
+      ),
+      el(
+        'a',
+        {
+          class: 'manual-entry-card',
+          href: '/api-docs',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+        },
+        [
+          el('span', { class: 'manual-entry-card-title', text: '/api-docs' }),
+          el('span', {
+            class: 'manual-entry-card-desc',
+            text: '后端 HTTP / WebSocket API 的纯 Markdown 文档',
+          }),
+        ],
+      ),
     ]),
   ];
 }

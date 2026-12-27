@@ -19,14 +19,20 @@ function send(res: Response, result: api.ApiResult): void {
 }
 
 /** MCP 会话: sessionId → (server, transport) */
-const mcpSessions = new Map<string, { server: ReturnType<typeof createMcpServer>; transport: StreamableHTTPServerTransport }>();
+const mcpSessions = new Map<
+  string,
+  { server: ReturnType<typeof createMcpServer>; transport: StreamableHTTPServerTransport }
+>();
 
 /** 挂载 MCP over HTTP 路由 (/mcp): 任何 Agent 可通过 HTTP 接入文档 */
 export function mountMcp(app: express.Express): void {
   const cors = (req: Request, res: Response, next: () => void) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, MCP-Protocol-Version, MCP-Session-Id, Authorization');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, MCP-Protocol-Version, MCP-Session-Id, Authorization',
+    );
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -57,7 +63,9 @@ export function mountMcp(app: express.Express): void {
   });
 
   app.get('/mcp', cors, (_req: Request, res: Response) => {
-    res.status(405).json({ error: 'Method not allowed. 使用 POST 建立 MCP over HTTP 会话 (MCP-Protocol-Version 头)。' });
+    res.status(405).json({
+      error: 'Method not allowed. 使用 POST 建立 MCP over HTTP 会话 (MCP-Protocol-Version 头)。',
+    });
   });
 
   app.delete('/mcp', cors, async (req: Request, res: Response) => {
@@ -94,12 +102,7 @@ export function createApp(): express.Express {
       return;
     }
     try {
-      const result = await api.dispatchApi(
-        req.method,
-        req.originalUrl,
-        currentUser(req),
-        req.body
-      );
+      const result = await api.dispatchApi(req.method, req.originalUrl, currentUser(req), req.body);
       send(res, result);
     } catch (err) {
       next(err);

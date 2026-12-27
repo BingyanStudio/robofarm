@@ -23,8 +23,13 @@ describe('maps', () => {
   it('单人地图水池位置正确', () => {
     const w = createSingleWorld(300);
     const waterTiles = [
-      [1, 1], [2, 1], [1, 2],
-      [4, 4], [4, 5], [5, 4], [5, 5],
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [4, 4],
+      [4, 5],
+      [5, 4],
+      [5, 5],
     ];
     for (const [x, y] of waterTiles) expect(w.map[y][x].type).toBe(TileType.Water);
     expect(w.map[3][3].type).toBe(TileType.Soil);
@@ -68,8 +73,14 @@ describe('maps', () => {
     expect(w.drones).toHaveLength(4);
     const p1 = w.drones.filter((d) => d.player === 0);
     const p2 = w.drones.filter((d) => d.player === 1);
-    expect(p1.map((d) => d.position)).toEqual([[3, 2], [3, 4]]);
-    expect(p2.map((d) => d.position)).toEqual([[10, 2], [10, 4]]);
+    expect(p1.map((d) => d.position)).toEqual([
+      [3, 2],
+      [3, 4],
+    ]);
+    expect(p2.map((d) => d.position)).toEqual([
+      [10, 2],
+      [10, 4],
+    ]);
     for (const d of p1) expect(d.position[0]).toBeLessThan(7);
     for (const d of p2) expect(d.position[0]).toBeGreaterThanOrEqual(7);
   });

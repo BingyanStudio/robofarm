@@ -31,7 +31,12 @@ export class MilkVetch extends BaseCrop {
    * 且距离成熟剩余 >= 2 周期, 则其生长时间 -1 周期。
    */
   private accelerateNeighbors(world: WorldState, pos: Position): void {
-    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) {
+    for (const [dx, dy] of [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ] as const) {
       const nx = pos[0] + dx;
       const ny = pos[1] + dy;
       if (nx < 0 || nx >= world.map[0].length || ny < 0 || ny >= world.map.length) continue;

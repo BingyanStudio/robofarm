@@ -44,7 +44,7 @@ async function runToEnd(controller: GameController): Promise<{ events: any[]; ov
 
 describe('GameController: 单人种植', () => {
   it('运行完整一局并正常结束, 视图回合数与金钱正确', async () => {
-    let seenTurn: number[] = [];
+    const seenTurn: number[] = [];
     const controller = new GameController({
       mode: 'single',
       maxTurns: 10,
@@ -79,9 +79,7 @@ describe('GameController: 单人种植', () => {
     const controller = new GameController({
       mode: 'single',
       maxTurns: 300,
-      players: [
-        { name: '玩家', frame: 'normal', program: new FailingProgram('出错了') },
-      ],
+      players: [{ name: '玩家', frame: 'normal', program: new FailingProgram('出错了') }],
     });
     const { events } = await runToEnd(controller);
     const end = events.find((e) => e.type === 'end');
@@ -286,6 +284,8 @@ describe('GameController: NewDrone', () => {
     expect(called[3]).toEqual([0, 1]);
     // 新无人机执行了移动
     const moves = events.filter((e) => e.type === 'move' && e.drone !== undefined);
-    expect(moves.some((e) => JSON.stringify(e.from) === '[6,6]' && JSON.stringify(e.to) === '[5,6]')).toBe(true);
+    expect(
+      moves.some((e) => JSON.stringify(e.from) === '[6,6]' && JSON.stringify(e.to) === '[5,6]'),
+    ).toBe(true);
   });
 });

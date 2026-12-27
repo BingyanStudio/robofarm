@@ -63,13 +63,17 @@ describe('农业入门关卡定义', () => {
     expect(MAIN_TUTORIAL_LEVELS.some((l) => l.id === 'saline')).toBe(true);
     const windbreak = tutorialLevel('windbreak')!;
     expect(tutorialUnlocked(windbreak, new Set())).toBe(false);
-    expect(tutorialUnlocked(windbreak, new Set(['fertility-sand', 'fertility-fertilize']))).toBe(false);
+    expect(tutorialUnlocked(windbreak, new Set(['fertility-sand', 'fertility-fertilize']))).toBe(
+      false,
+    );
     expect(tutorialUnlocked(windbreak, new Set(['saline']))).toBe(true);
   });
 
   it('下一个主线关卡跳过选修关', () => {
     expect(nextMainTutorialLevel('water-crop')?.id).toBe('fertility-sand');
-    expect(nextMainTutorialLevel('water-crop', new Set(['fertility-sand', 'energy-charge']))?.id).toBe('fertility-fertilize');
+    expect(
+      nextMainTutorialLevel('water-crop', new Set(['fertility-sand', 'energy-charge']))?.id,
+    ).toBe('fertility-fertilize');
     expect(nextMainTutorialLevel('final')).toBeNull();
     expect(MAIN_TUTORIAL_LEVELS.every((level) => !level.optional)).toBe(true);
   });
@@ -90,7 +94,13 @@ describe('教程目标判定', () => {
     world.players[0].money = 130;
     world.map[2][2].crop = null;
     const events: GameEvent[] = [
-      ...Array.from({ length: 6 }, () => ({ type: 'harvest' as const, drone: 0, pos: [0, 0] as [number, number], value: 5, stole: false })),
+      ...Array.from({ length: 6 }, () => ({
+        type: 'harvest' as const,
+        drone: 0,
+        pos: [0, 0] as [number, number],
+        value: 5,
+        stole: false,
+      })),
       { type: 'water', drone: 0, pos: [0, 0] },
       { type: 'fertilize', drone: 0, pos: [0, 0] },
       { type: 'snapshot', state: snapshotOf(world) },
@@ -102,12 +112,16 @@ describe('教程目标判定', () => {
     const sandLevel = tutorialLevel('fertility-sand')!;
     const sandWorld = createTutorialWorld(sandLevel);
     sandWorld.map[3][3] = { type: TileType.Sand, crop: null };
-    expect(evaluateTutorialGoal(sandLevel, [{ type: 'snapshot', state: snapshotOf(sandWorld) }]).passed).toBe(true);
+    expect(
+      evaluateTutorialGoal(sandLevel, [{ type: 'snapshot', state: snapshotOf(sandWorld) }]).passed,
+    ).toBe(true);
 
     const saltLevel = tutorialLevel('saline')!;
     const saltWorld = createTutorialWorld(saltLevel);
     saltWorld.map[3][3] = { type: TileType.Salt, crop: null };
-    expect(evaluateTutorialGoal(saltLevel, [{ type: 'snapshot', state: snapshotOf(saltWorld) }]).passed).toBe(true);
+    expect(
+      evaluateTutorialGoal(saltLevel, [{ type: 'snapshot', state: snapshotOf(saltWorld) }]).passed,
+    ).toBe(true);
   });
 
   it('收获关初始草莓处于生长中, 成熟后才可收获', () => {
@@ -125,7 +139,16 @@ describe('GameController 自定义世界', () => {
     const level = tutorialLevel('water-collect')!;
     const controller = new GameController({
       mode: 'single',
-      players: [{ name: '玩家', frame: 'normal', program: { runTurn: async () => ({ operation: null, durationMs: 0, logs: [] }), dispose: () => undefined } }],
+      players: [
+        {
+          name: '玩家',
+          frame: 'normal',
+          program: {
+            runTurn: async () => ({ operation: null, durationMs: 0, logs: [] }),
+            dispose: () => undefined,
+          },
+        },
+      ],
       maxTurns: level.maxTurns,
       worldFactory: () => createTutorialWorld(level),
     });
@@ -137,7 +160,6 @@ describe('GameController 自定义世界', () => {
   });
 });
 
-
 const SOLUTIONS: Record<string, (InternalOperation | null)[]> = {
   move: [
     { type: 'move', to: [3, 2] },
@@ -145,10 +167,7 @@ const SOLUTIONS: Record<string, (InternalOperation | null)[]> = {
   ],
   plant: [{ type: 'plant', crop: CropType.Strawberry }],
   harvest: [null, null, null, null, null, { type: 'harvest' }],
-  'water-collect': [
-    { type: 'move', to: [2, 2] },
-    { type: 'collectWater' },
-  ],
+  'water-collect': [{ type: 'move', to: [2, 2] }, { type: 'collectWater' }],
   'water-crop': [
     { type: 'move', to: [2, 2] },
     { type: 'collectWater' },
@@ -157,11 +176,7 @@ const SOLUTIONS: Record<string, (InternalOperation | null)[]> = {
   ],
   'fertility-sand': [{ type: 'harvest' }],
   'energy-charge': [{ type: 'charge' }],
-  'fertility-fertilize': [
-    { type: 'charge' },
-    { type: 'fertilize' },
-    { type: 'harvest' },
-  ],
+  'fertility-fertilize': [{ type: 'charge' }, { type: 'fertilize' }, { type: 'harvest' }],
   intensive: [
     { type: 'charge' },
     { type: 'plantRow', plants: [CropType.Strawberry, CropType.Strawberry, CropType.Strawberry] },
@@ -172,10 +187,7 @@ const SOLUTIONS: Record<string, (InternalOperation | null)[]> = {
     { type: 'charge' },
     { type: 'harvestRow' },
   ],
-  terrain: [
-    { type: 'charge' },
-    { type: 'changeTile', tileType: TileType.Water },
-  ],
+  terrain: [{ type: 'charge' }, { type: 'changeTile', tileType: TileType.Water }],
   windbreak: [
     { type: 'move', to: [3, 2] },
     { type: 'plant', crop: CropType.Cactus },
@@ -278,22 +290,27 @@ async function runSolution(levelId: string): Promise<{ passed: boolean; details:
   let idx = 0;
   const controller = new GameController({
     mode: 'single',
-    players: [{
-      name: '玩家',
-      frame: 'normal',
-      program: {
-        runTurn: async () => ({ operation: ops[idx++] ?? null, durationMs: 1, logs: [] }),
-        dispose: () => undefined,
+    players: [
+      {
+        name: '玩家',
+        frame: 'normal',
+        program: {
+          runTurn: async () => ({ operation: ops[idx++] ?? null, durationMs: 1, logs: [] }),
+          dispose: () => undefined,
+        },
       },
-    }],
+    ],
     maxTurns: level.maxTurns,
     worldFactory: () => createTutorialWorld(level),
   });
   const events: GameEvent[] = [];
-  while (!controller.over) events.push(...await controller.step());
+  while (!controller.over) events.push(...(await controller.step()));
   controller.dispose();
   const result = evaluateTutorialGoal(level, events);
-  return { passed: result.passed, details: result.results.map((r) => `${r.passed ? 'OK' : 'FAIL'}:${r.label}`).join(' | ') };
+  return {
+    passed: result.passed,
+    details: result.results.map((r) => `${r.passed ? 'OK' : 'FAIL'}:${r.label}`).join(' | '),
+  };
 }
 
 describe('教程关卡可解性', () => {
@@ -325,23 +342,25 @@ describe('教程关卡可解性', () => {
     ];
     const controller = new GameController({
       mode: 'single',
-      players: [{
-        name: '玩家',
-        frame: 'normal',
-        program: {
-          runTurn: async (droneId, view) => ({
-            operation: (droneId === 0 ? drone0[view.turn - 1] : drone1[view.turn - 1]) ?? null,
-            durationMs: 1,
-            logs: [],
-          }),
-          dispose: () => undefined,
+      players: [
+        {
+          name: '玩家',
+          frame: 'normal',
+          program: {
+            runTurn: async (droneId, view) => ({
+              operation: (droneId === 0 ? drone0[view.turn - 1] : drone1[view.turn - 1]) ?? null,
+              durationMs: 1,
+              logs: [],
+            }),
+            dispose: () => undefined,
+          },
         },
-      }],
+      ],
       maxTurns: level.maxTurns,
       worldFactory: () => createTutorialWorld(level),
     });
     const events: GameEvent[] = [];
-    while (!controller.over) events.push(...await controller.step());
+    while (!controller.over) events.push(...(await controller.step()));
     controller.dispose();
     expect(controller.world.drones).toHaveLength(2);
     expect(evaluateTutorialGoal(level, events).passed).toBe(true);

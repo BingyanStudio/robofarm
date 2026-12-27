@@ -1,0 +1,10 @@
+node_modules
+dist
+release
+coverage
+bun.lock
+*.md
+*.db
+*.db-shm
+*.db-wal
+packages/frontend/public

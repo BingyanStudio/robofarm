@@ -4,7 +4,9 @@ import { el } from '../ui/ui';
 /** 把文档中的 `code` / **bold** / *italic* / [text](#ref) 渲染为 DOM。
  *  内部链接统一指向完整手册页面 (#/manual?doc=ref)。 */
 export function renderInline(text: string): HTMLElement {
-  const tokens = text.split(/(`[^`]*`|\[[^\]]*\]\(#[^)]*\)|\*\*[^*]+\*\*|\*[^*]+\*)/g).filter(Boolean);
+  const tokens = text
+    .split(/(`[^`]*`|\[[^\]]*\]\(#[^)]*\)|\*\*[^*]+\*\*|\*[^*]+\*)/g)
+    .filter(Boolean);
   const out: (Node | string)[] = [];
   for (const tok of tokens) {
     if (tok.startsWith('`') && tok.endsWith('`')) {
@@ -16,11 +18,13 @@ export function renderInline(text: string): HTMLElement {
     } else if (tok.startsWith('[')) {
       const m = tok.match(/^\[([^\]]*)\]\(#([^)]*)\)$/);
       if (m) {
-        out.push(el('a', {
-          class: 'doc-link',
-          href: `#/manual?doc=${encodeURIComponent(m[2])}`,
-          text: m[1],
-        }));
+        out.push(
+          el('a', {
+            class: 'doc-link',
+            href: `#/manual?doc=${encodeURIComponent(m[2])}`,
+            text: m[1],
+          }),
+        );
       } else {
         out.push(document.createTextNode(tok));
       }
@@ -68,7 +72,10 @@ export function ruleParagraph(text: string): HTMLElement {
   return p;
 }
 
-export function ruleSection(rs: { title: string; paragraphs: string[] }, asPage = false): HTMLElement {
+export function ruleSection(
+  rs: { title: string; paragraphs: string[] },
+  asPage = false,
+): HTMLElement {
   return el('div', { class: 'rule-card' + (asPage ? ' rule-card-page' : '') }, [
     el('h3', { class: 'rule-card-title', text: rs.title }),
     ...rs.paragraphs.map(ruleParagraph),

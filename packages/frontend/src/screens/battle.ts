@@ -30,7 +30,6 @@ export function battleScreen(root: HTMLElement, params: URLSearchParams): (() =>
   let started = false;
   let btnStart: HTMLButtonElement | null = null;
 
-
   const view = new GameView({
     renderer,
     onStatus: (t) => (statusText.textContent = t),
@@ -58,7 +57,7 @@ export function battleScreen(root: HTMLElement, params: URLSearchParams): (() =>
     layout.editorHost.append(
       el('div', { class: 'game-title', text: '我的出战代码 (只读)' }),
       codeHost,
-      el('p', { class: 'hint', text: '对手代码不可见' })
+      el('p', { class: 'hint', text: '对手代码不可见' }),
     );
     void (async () => {
       try {
@@ -124,13 +123,17 @@ export function battleScreen(root: HTMLElement, params: URLSearchParams): (() =>
         case 'match-end': {
           statusText.textContent = '对局结束';
           const r = msg.result;
-          const detail = r.type === 'finished'
-            ? `${r.scores[0].name} ${r.scores[0].money} vs ${r.scores[1].name} ${r.scores[1].money}`
-            : `对局中止: ${r.message}`;
-          modal('对局结束', el('div', {}, [
-            el('p', { text: detail }),
-            el('p', { class: 'hint', text: r.winner ? `胜者: ${r.winner}` : '' }),
-          ]));
+          const detail =
+            r.type === 'finished'
+              ? `${r.scores[0].name} ${r.scores[0].money} vs ${r.scores[1].name} ${r.scores[1].money}`
+              : `对局中止: ${r.message}`;
+          modal(
+            '对局结束',
+            el('div', {}, [
+              el('p', { text: detail }),
+              el('p', { class: 'hint', text: r.winner ? `胜者: ${r.winner}` : '' }),
+            ]),
+          );
           break;
         }
         case 'error':

@@ -48,7 +48,10 @@ export function apiSingleValidateStatus(userId: number | null): ApiResult {
   return ok(single.validationStatus(userId));
 }
 
-export async function apiSingleValidateSubmit(userId: number | null, body: unknown): Promise<ApiResult> {
+export async function apiSingleValidateSubmit(
+  userId: number | null,
+  body: unknown,
+): Promise<ApiResult> {
   if (userId == null) return unauth();
   const code = codeOf(body);
   if (typeof code !== 'string' || !code.trim()) return bad(400, '缺少代码');
@@ -130,7 +133,7 @@ export async function dispatchApi(
   method: string,
   urlPath: string,
   user: AuthUser | null,
-  body?: unknown
+  body?: unknown,
 ): Promise<ApiResult> {
   const userId = user?.id ?? null;
   const m = method.toUpperCase();

@@ -1,5 +1,11 @@
 // 手册示例小场景播放器: 使用 shared 的权威模拟结果 + Renderer/GameView 循环播放。
-import { docSceneById, docSceneCodeFor, simulateDocScene, type DocScene, type SimulatedDocScene } from '@robofarm/shared';
+import {
+  docSceneById,
+  docSceneCodeFor,
+  simulateDocScene,
+  type DocScene,
+  type SimulatedDocScene,
+} from '@robofarm/shared';
 import { Renderer } from '../core/renderer';
 import { GameView } from '../core/game-layout';
 import { el, button } from '../ui/ui';
@@ -36,13 +42,18 @@ export function mountScenePlayer(sceneId: string, docId?: string): ScenePlayerHa
   canvasWrap.style.aspectRatio = `${cols} / ${rows}`;
   const title = el('div', { class: 'doc-scene-title', text: scene.title });
   const caption = el('figcaption', { class: 'doc-scene-caption', text: scene.caption });
-  const reducedMotion = typeof matchMedia !== 'undefined' &&
-    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion =
+    typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let paused = reducedMotion;
-  const playBtn = button(reducedMotion ? '播放' : '暂停', () => togglePlay(), { class: 'btn btn-small doc-scene-toggle' });
+  const playBtn = button(reducedMotion ? '播放' : '暂停', () => togglePlay(), {
+    class: 'btn btn-small doc-scene-toggle',
+  });
   const head = el('div', { class: 'doc-scene-head' }, [title, playBtn]);
   const snippet = docSceneCodeFor(scene, docId);
-  const copyBtn = button('复制', () => copyToClipboard(snippet.code, copyBtn), { class: 'btn btn-small doc-scene-copy', type: 'button' });
+  const copyBtn = button('复制', () => copyToClipboard(snippet.code, copyBtn), {
+    class: 'btn btn-small doc-scene-copy',
+    type: 'button',
+  });
   const code = mountSceneCode(snippet.code, snippet.highlightLines);
   const codePane = el('div', { class: 'doc-scene-code' }, [
     el('div', { class: 'doc-scene-code-head' }, [
@@ -123,12 +134,15 @@ export function mountScenePlayer(sceneId: string, docId?: string): ScenePlayerHa
 
   let io: IntersectionObserver | null = null;
   if (typeof IntersectionObserver !== 'undefined') {
-    io = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        visible = entry.isIntersecting;
-        if (visible) wakeAll();
-      }
-    }, { threshold: 0.05 });
+    io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          visible = entry.isIntersecting;
+          if (visible) wakeAll();
+        }
+      },
+      { threshold: 0.05 },
+    );
     io.observe(root);
   }
 

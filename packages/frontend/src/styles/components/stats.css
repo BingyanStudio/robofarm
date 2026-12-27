@@ -28,7 +28,8 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  transition: border-color var(--dur-med) var(--ease-out-expo),
+  transition:
+    border-color var(--dur-med) var(--ease-out-expo),
     box-shadow var(--dur-med) var(--ease-out-expo),
     opacity var(--dur-med) var(--ease-out-expo);
 }
@@ -162,7 +163,8 @@
   box-shadow:
     0 1px 1px rgba(14, 17, 22, 0.04),
     0 18px 36px -20px rgba(14, 17, 22, 0.48);
-  transition: box-shadow var(--dur-med) var(--ease-out-expo),
+  transition:
+    box-shadow var(--dur-med) var(--ease-out-expo),
     border-color var(--dur-med) var(--ease-out-expo);
 }
 
@@ -234,7 +236,8 @@
   box-shadow:
     0 1px 1px rgba(14, 17, 22, 0.06),
     0 18px 36px -20px rgba(14, 17, 22, 0.48);
-  transition: opacity var(--dur-fast) var(--ease-out-expo),
+  transition:
+    opacity var(--dur-fast) var(--ease-out-expo),
     transform var(--dur-fast) var(--ease-out-expo);
 }
 

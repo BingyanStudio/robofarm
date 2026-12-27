@@ -74,7 +74,7 @@ export function createGameLayout(title: string): GameLayout {
   root.append(
     editorHost,
     vSplitter,
-    el('div', { class: 'game-main' }, [canvasHost, controlsHost, splitter, logHost])
+    el('div', { class: 'game-main' }, [canvasHost, controlsHost, splitter, logHost]),
   );
 
   // Editor width is drag-resizable and persisted (stored as px, applied as px on load).
@@ -177,10 +177,13 @@ export class GameView {
                 el('span', { class: 'money-own', text: ' 我方 ' }),
                 el('span', { text: String(ps[0].money) }),
                 el('span', { text: ' · ' }),
-                el('span', { class: 'money-enemy', text: `对方: ${ps[1].money}` })
+                el('span', { class: 'money-enemy', text: `对方: ${ps[1].money}` }),
               );
             } else {
-              this.cb.moneyEl.replaceChildren(icon('coin', 14), el('span', { text: ` ${ps[0]?.money ?? 0}` }));
+              this.cb.moneyEl.replaceChildren(
+                icon('coin', 14),
+                el('span', { text: ` ${ps[0]?.money ?? 0}` }),
+              );
             }
           }
           break;
@@ -223,6 +226,10 @@ export class GameView {
   }
 }
 
-export function controlButton(label: string, onClick: () => void, opts: Record<string, unknown> = {}): HTMLButtonElement {
+export function controlButton(
+  label: string,
+  onClick: () => void,
+  opts: Record<string, unknown> = {},
+): HTMLButtonElement {
   return button(label, onClick, { class: 'btn', ...opts });
 }

@@ -6,7 +6,9 @@ const CODE_PREFIX = 'robofarm.tutorial.code.';
 export function loadTutorialProgress(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(COMPLETED_KEY) ?? '[]');
-    return new Set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []);
+    return new Set(
+      Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [],
+    );
   } catch {
     return new Set();
   }

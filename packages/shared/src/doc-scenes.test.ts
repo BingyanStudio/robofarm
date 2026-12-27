@@ -66,7 +66,8 @@ describe('doc-scenes: 手册示例场景', () => {
       }
       for (const docId of scene.docIds) {
         const perDoc = docSceneCodeFor(scene, docId);
-        for (const n of perDoc.highlightLines) expect(n).toBeLessThanOrEqual(perDoc.code.split('\n').length);
+        for (const n of perDoc.highlightLines)
+          expect(n).toBeLessThanOrEqual(perDoc.code.split('\n').length);
       }
     }
   });
@@ -95,12 +96,18 @@ describe('doc-scenes: 手册示例场景', () => {
   it('消耗能量的操作按 充能 → 移位 → 执行 的顺序演示', () => {
     const energyOps: [string, number][] = [
       ['teleport', 2],
-      ['water-row', 3], ['water-col', 3],
-      ['plant-row', 3], ['plant-col', 3],
-      ['harvest-row', 4], ['harvest-col', 4],
-      ['intercept-row', 6], ['intercept-col', 6],
-      ['change-tile', 3], ['fertilize', 3],
-      ['fertilize-row', 8], ['fertilize-col', 8],
+      ['water-row', 3],
+      ['water-col', 3],
+      ['plant-row', 3],
+      ['plant-col', 3],
+      ['harvest-row', 4],
+      ['harvest-col', 4],
+      ['intercept-row', 6],
+      ['intercept-col', 6],
+      ['change-tile', 3],
+      ['fertilize', 3],
+      ['fertilize-row', 8],
+      ['fertilize-col', 8],
     ];
     for (const [id, cost] of energyOps) {
       const scene = docSceneById(id)!;
@@ -161,5 +168,4 @@ describe('doc-scenes: 手册示例场景', () => {
       [1, [1, 2]],
     ]);
   });
-
 });

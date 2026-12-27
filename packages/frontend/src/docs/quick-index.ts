@@ -12,13 +12,21 @@ export function openApiDoc(ref: string): void {
   openInSidebar?.(ref);
 }
 
-function quickDocLink(id: string, className: string, children: (Node | string)[]): HTMLAnchorElement {
-  return el('a', {
-    class: className,
-    href: pageHref(id),
-    'data-doc-id': id,
-    'data-ref': id,
-  }, children) as HTMLAnchorElement;
+function quickDocLink(
+  id: string,
+  className: string,
+  children: (Node | string)[],
+): HTMLAnchorElement {
+  return el(
+    'a',
+    {
+      class: className,
+      href: pageHref(id),
+      'data-doc-id': id,
+      'data-ref': id,
+    },
+    children,
+  ) as HTMLAnchorElement;
 }
 
 function buildQuickContent(): HTMLElement {
@@ -27,12 +35,16 @@ function buildQuickContent(): HTMLElement {
 
   const opsSection = el('section', { class: 'quick-section' }, [
     el('h4', { class: 'quick-section-title', text: '无人机操作' }),
-    el('div', { class: 'quick-op-list' }, DOC_OPERATIONS.map((op) =>
-      quickDocLink(op.id, 'quick-op', [
-        el('span', { class: 'quick-op-name', text: op.name }),
-        el('span', { class: 'quick-op-summary', text: op.summary ?? op.desc }),
-      ])
-    )),
+    el(
+      'div',
+      { class: 'quick-op-list' },
+      DOC_OPERATIONS.map((op) =>
+        quickDocLink(op.id, 'quick-op', [
+          el('span', { class: 'quick-op-name', text: op.name }),
+          el('span', { class: 'quick-op-summary', text: op.summary ?? op.desc }),
+        ]),
+      ),
+    ),
   ]);
   scroll.append(opsSection);
 
@@ -59,14 +71,14 @@ function buildQuickContent(): HTMLElement {
           el('span', { class: 'quick-crop-tags' }, tags),
           el('span', { class: 'quick-crop-desc', text: entry.summary ?? entry.desc }),
         ]),
-      ])
+      ]),
     );
   }
   scroll.append(
     el('section', { class: 'quick-section' }, [
       el('h4', { class: 'quick-section-title', text: '作物' }),
       crops,
-    ])
+    ]),
   );
 
   wrap.append(
@@ -74,7 +86,7 @@ function buildQuickContent(): HTMLElement {
     el('div', { class: 'quick-index-foot' }, [
       el('a', { class: 'btn btn-small quick-full-link', href: '#/manual', text: '打开完整手册' }),
       el('a', { class: 'quick-tool-link', href: pageHref('integration'), text: 'MCP 接入' }),
-    ])
+    ]),
   );
   return wrap;
 }
@@ -82,15 +94,16 @@ function buildQuickContent(): HTMLElement {
 /** 挂载右侧快速索引 (折叠状态由右侧 edge 按钮控制) */
 export function mountQuickIndex(): () => void {
   const sidebar = el('div', { class: 'api-sidebar quick-sidebar' });
-  const closeBtn = el('button', {
-    class: 'btn btn-small',
-    title: '关闭',
-    onClick: () => setOpen(false),
-  }, [icon('close', 14)]);
-  const head = el('div', { class: 'api-sidebar-head' }, [
-    el('h3', { text: '快速索引' }),
-    closeBtn,
-  ]);
+  const closeBtn = el(
+    'button',
+    {
+      class: 'btn btn-small',
+      title: '关闭',
+      onClick: () => setOpen(false),
+    },
+    [icon('close', 14)],
+  );
+  const head = el('div', { class: 'api-sidebar-head' }, [el('h3', { text: '快速索引' }), closeBtn]);
   const body = el('div', { class: 'api-sidebar-body quick-index-body' }, [buildQuickContent()]);
   const toggle = el('button', { class: 'api-toggle', title: '快速索引' }, [icon('book', 26)]);
   sidebar.append(toggle, head, body);

@@ -1,14 +1,7 @@
 // 回合编排器: 负责在每回合为每架无人机构建本地视图、调用玩家程序、
 // 汇总操作交给引擎, 并产出完整事件流 (turn / 操作事件 / snapshot / end)。
 // 前端本地模式与后端验证/对战模式共用同一个控制器, 保证行为一致。
-import {
-  InternalOperation,
-  GameEvent,
-  GameMode,
-  PlayerView,
-  WorldState,
-  Frame,
-} from './types';
+import { InternalOperation, GameEvent, GameMode, PlayerView, WorldState, Frame } from './types';
 import { createCombatWorld, createSingleWorld } from './maps';
 import { buildPlayerView, snapshotOf, fromLocal } from './view';
 import { stepTurn } from './engine';
@@ -66,7 +59,11 @@ export interface GameControllerOptions {
  * 玩家在本地坐标系编程 (竞技模式 P2 为 mirror): 所有 kind === 'position'
  * 的操作字段都按操作注册表声明的字段元数据统一映射回绝对坐标。
  */
-function toAbsolute(op: InternalOperation | null, frame: Frame, width: number): InternalOperation | null {
+function toAbsolute(
+  op: InternalOperation | null,
+  frame: Frame,
+  width: number,
+): InternalOperation | null {
   if (!op) return op;
   return mapOpPositions(op, (pos) => fromLocal(pos, width, frame));
 }

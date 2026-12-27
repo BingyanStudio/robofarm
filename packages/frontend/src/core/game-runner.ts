@@ -147,7 +147,13 @@ export class GameRunner {
       this.seek(Math.round(ratio * (this.snapshots.length - 1)));
     });
 
-    this.layout.controlsHost.append(this.btnStartStop, this.btnPause, this.btnStep, this.btnSpeed, this.scrubber.el);
+    this.layout.controlsHost.append(
+      this.btnStartStop,
+      this.btnPause,
+      this.btnStep,
+      this.btnSpeed,
+      this.scrubber.el,
+    );
     this.updatePauseButton();
     this.syncProgress();
   }
@@ -162,7 +168,10 @@ export class GameRunner {
     const snap = this.snapshots[index];
     this.renderer.render(snap);
     this.statusText.textContent = `回合 ${snap.turn} / ${snap.maxTurns}`;
-    this.layout.moneyHost.replaceChildren(icon('coin', 14), el('span', { text: ` ${snap.players[0]?.money ?? 0}` }));
+    this.layout.moneyHost.replaceChildren(
+      icon('coin', 14),
+      el('span', { text: ` ${snap.players[0]?.money ?? 0}` }),
+    );
     this.updatePauseButton();
     this.syncProgress();
   }
@@ -295,7 +304,7 @@ export class GameRunner {
         ? '[系统] 正在编译代码…'
         : st === 'loading'
           ? '[系统] 正在下载编译器…'
-          : '[系统] 首次编译, 正在下载编译器…'
+          : '[系统] 首次编译, 正在下载编译器…',
     );
     const built = await this.opts.buildGame((line) => this.log(line));
     if (this.stale(gen)) {
@@ -420,9 +429,7 @@ export class GameRunner {
     this.updatePauseButton();
     this.opts.onEnd(result);
     // 统计弹窗 (在结算弹窗之上)
-    this.opts.onStats?.(
-      statsFromEvents(this.statsEvents, this.opts.playerNames ?? ['玩家'])
-    );
+    this.opts.onStats?.(statsFromEvents(this.statsEvents, this.opts.playerNames ?? ['玩家']));
   }
 
   /** Step: compile and create a match first if none exists, then advance 1 turn (paused after creation). */

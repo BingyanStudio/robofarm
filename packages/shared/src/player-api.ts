@@ -34,7 +34,10 @@ export {
 } from './ops';
 
 /** 注入沙箱的全部操作类 (按类名供玩家代码直接引用; 由 ops 注册表派生) */
-export const OPS: Record<string, OpClass | typeof DroneOperation> = { DroneOperation, ...OP_CLASS_MAP };
+export const OPS: Record<string, OpClass | typeof DroneOperation> = {
+  DroneOperation,
+  ...OP_CLASS_MAP,
+};
 
 export interface PlayerApi {
   /** 获取当前由 run() 控制的无人机信息 */
@@ -59,9 +62,7 @@ export interface PlayerConsole {
 }
 
 function inView(view: PlayerView, pos: Position): boolean {
-  return (
-    pos[0] >= 0 && pos[0] < view.map.width && pos[1] >= 0 && pos[1] < view.map.height
-  );
+  return pos[0] >= 0 && pos[0] < view.map.width && pos[1] >= 0 && pos[1] < view.map.height;
 }
 
 function fmtArg(arg: unknown): string {
@@ -83,7 +84,7 @@ export function playerApiFactory(getView: () => PlayerView | null): {
   console: PlayerConsole;
   drainLogs: () => string[];
 } {
-  let logs: string[] = [];
+  const logs: string[] = [];
   let turnLogCount = 0;
   let turnTruncated = false;
   let totalTruncated = false;
@@ -124,7 +125,13 @@ export function playerApiFactory(getView: () => PlayerView | null): {
     getGame(): GameInfo {
       const view = getView();
       if (!view) throw new Error('API 调用时机错误: 当前回合视图未就绪');
-      return { mode: view.mode, turn: view.turn, maxTurns: view.maxTurns, money: view.money, droneLimit: DRONE_LIMIT[view.mode] };
+      return {
+        mode: view.mode,
+        turn: view.turn,
+        maxTurns: view.maxTurns,
+        money: view.money,
+        droneLimit: DRONE_LIMIT[view.mode],
+      };
     },
     getMap() {
       const view = getView();

@@ -16,22 +16,55 @@ import {
   rectangularSelection,
   crosshairCursor,
 } from '@codemirror/view';
-import { foldGutter, indentOnInput, syntaxHighlighting, defaultHighlightStyle, bracketMatching, foldKeymap } from '@codemirror/language';
+import {
+  foldGutter,
+  indentOnInput,
+  syntaxHighlighting,
+  defaultHighlightStyle,
+  bracketMatching,
+  foldKeymap,
+} from '@codemirror/language';
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
 import { searchKeymap } from '@codemirror/search';
-import { closeBrackets, autocompletion, closeBracketsKeymap, completionKeymap, CompletionContext, CompletionResult } from '@codemirror/autocomplete';
+import {
+  closeBrackets,
+  autocompletion,
+  closeBracketsKeymap,
+  completionKeymap,
+  CompletionContext,
+  CompletionResult,
+} from '@codemirror/autocomplete';
 import { lintKeymap } from '@codemirror/lint';
 import { javascript } from '@codemirror/lang-javascript';
 import { tokyoNight } from '@uiw/codemirror-theme-tokyo-night';
 import { CROPS } from '@robofarm/shared';
 
 const API_KEYWORDS = [
-  'run', 'getSelf', 'getGame', 'getMap', 'getTile', 'getCrop', 'getDrone',
-  'CropType', 'CropState', 'TileType', 'DroneOperation',
-  'DroneOperation', 'Move', 'Plant', 'CollectWater', 'Water', 'Harvest', 'Clear', 'Intercept',
-  'Fertilize', 'FertilizeRow', 'FertilizeCol',
+  'run',
+  'getSelf',
+  'getGame',
+  'getMap',
+  'getTile',
+  'getCrop',
+  'getDrone',
+  'CropType',
+  'CropState',
+  'TileType',
+  'DroneOperation',
+  'DroneOperation',
+  'Move',
+  'Plant',
+  'CollectWater',
+  'Water',
+  'Harvest',
+  'Clear',
+  'Intercept',
+  'Fertilize',
+  'FertilizeRow',
+  'FertilizeCol',
   ...Object.keys(CROPS), // Crop code names (registry-driven, new crops auto-complete).
-  'soil', 'water',
+  'soil',
+  'water',
 ];
 
 function roboFarmCompletions(context: CompletionContext): CompletionResult | null {
@@ -88,7 +121,7 @@ export interface EditorHandle {
 
 export function createEditor(
   parent: HTMLElement,
-  opts: { initial: string; readonly?: boolean; onChange?: (v: string) => void }
+  opts: { initial: string; readonly?: boolean; onChange?: (v: string) => void },
 ): EditorHandle {
   // Read-only state field: initialized from opts.readonly, then switched dynamically via setReadOnly.
   const readOnlyField = StateField.define<boolean>({
@@ -126,7 +159,8 @@ export function createEditor(
   return {
     getValue: () => view.state.doc.toString(),
     destroy: () => view.destroy(),
-    setValue: (v: string) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } }),
+    setValue: (v: string) =>
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } }),
     setReadOnly: (ro: boolean) => view.dispatch({ effects: readOnlyEffect.of(ro) }),
     dom: view.dom,
   };

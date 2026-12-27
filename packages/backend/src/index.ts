@@ -11,7 +11,11 @@ tryLoadDotEnv();
 
 // 读取代理环境变量, 设置全局 fetch 代理 (Node 原生 fetch 不自动读取 HTTP_PROXY 等变量)
 {
-  const proxyUrl = process.env.HTTPS_PROXY ?? process.env.HTTP_PROXY ?? process.env.https_proxy ?? process.env.http_proxy;
+  const proxyUrl =
+    process.env.HTTPS_PROXY ??
+    process.env.HTTP_PROXY ??
+    process.env.https_proxy ??
+    process.env.http_proxy;
   if (proxyUrl) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { setGlobalDispatcher, ProxyAgent } = require('undici');
@@ -50,18 +54,22 @@ async function loadCompilerWasm(): Promise<void> {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = new Uint8Array(await res.arrayBuffer());
         setWasmModule(new WebAssembly.Module(buf));
-        console.log(`[robofarm] 已从远程服务器加载 esbuild.wasm (${(buf.byteLength / 1024 / 1024).toFixed(1)} MB): ${remote}`);
+        console.log(
+          `[robofarm] 已从远程服务器加载 esbuild.wasm (${(buf.byteLength / 1024 / 1024).toFixed(1)} MB): ${remote}`,
+        );
         return;
       } catch (err) {
         // 回退到本地文件
         console.error(
-          `[robofarm] 从 ${remote} 下载 esbuild.wasm 失败: ${err instanceof Error ? err.message : String(err)}, 回退本地文件`
+          `[robofarm] 从 ${remote} 下载 esbuild.wasm 失败: ${err instanceof Error ? err.message : String(err)}, 回退本地文件`,
         );
       }
     }
     const wasmPath = join(__dirname, 'esbuild.wasm');
     if (!existsSync(wasmPath)) {
-      console.error(`[robofarm] 缺少 ${wasmPath}, 请使用打包脚本生成发布版, 或配置 ESBUILD_WASM_URL 指向远程 esbuild.wasm`);
+      console.error(
+        `[robofarm] 缺少 ${wasmPath}, 请使用打包脚本生成发布版, 或配置 ESBUILD_WASM_URL 指向远程 esbuild.wasm`,
+      );
       process.exit(1);
     }
     setWasmModule(new WebAssembly.Module(readFileSync(wasmPath)));
@@ -77,7 +85,9 @@ async function main(): Promise<void> {
   const onListen = (): void => {
     console.log(`[robofarm-backend] listening on ${host ?? '0.0.0.0'}:${port}`);
     if (!process.env.GITHUB_CLIENT_ID) {
-      console.log('[robofarm-backend] 未配置 GITHUB_CLIENT_ID, 已启用开发模式 (自动登录 local-dev)');
+      console.log(
+        '[robofarm-backend] 未配置 GITHUB_CLIENT_ID, 已启用开发模式 (自动登录 local-dev)',
+      );
     }
   };
   const server = host

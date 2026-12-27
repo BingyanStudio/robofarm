@@ -18,7 +18,12 @@ import { icon } from '../ui/icon';
 import { setTopActions } from '../ui/topbar-state';
 import { api, fetchUser } from '../core/net';
 import { GameRunner } from '../core/game-runner';
-import { showGameStats, statsFromReplay, richestSnapshotFromReplay, warnReplayVersion } from '../core/stats';
+import {
+  showGameStats,
+  statsFromReplay,
+  richestSnapshotFromReplay,
+  warnReplayVersion,
+} from '../core/stats';
 import { openSharePoster } from '../core/share-poster';
 import gsap from 'gsap';
 
@@ -65,7 +70,9 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
       const priority = codeByteLength(code);
       const controller = new GameController({
         mode: 'single',
-        players: [{ name: '玩家', frame: 'normal', priority, program: recorder.wrap(program, 0, priority) }],
+        players: [
+          { name: '玩家', frame: 'normal', priority, program: recorder.wrap(program, 0, priority) },
+        ],
         maxTurns: SINGLE_CHALLENGE.maxTurns,
         worldFactory: () => SINGLE_CHALLENGE.createWorld(),
       });
@@ -123,7 +130,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         actions.push(
           button('保存回放', () => downloadJson(replayFile, `robofarm-replay-single.json`), {
             class: 'btn btn-gold',
-          })
+          }),
         );
       }
       body.append(el('div', { class: 'row' }, actions));
@@ -157,7 +164,12 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
   }
 
   /** Poll /single/validate until busy=false, returning the validation result (up to 120 seconds) */
-  async function pollValidationOnce(): Promise<{ score: number | null; error: string | null; runs: number[]; timeout: boolean }> {
+  async function pollValidationOnce(): Promise<{
+    score: number | null;
+    error: string | null;
+    runs: number[];
+    timeout: boolean;
+  }> {
     for (let i = 0; i < 120; i++) {
       await sleep(1000);
       const { data } = await api.get('/single/validate');
@@ -195,7 +207,11 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         modal('排行榜', body);
         return;
       }
-      const versionOf = (v: string): number[] => v.replace(/^v/i, '').split('.').map((n) => Number(n) || 0);
+      const versionOf = (v: string): number[] =>
+        v
+          .replace(/^v/i, '')
+          .split('.')
+          .map((n) => Number(n) || 0);
       const versionLabel = (v: string): string => (v.startsWith('v') ? v : `v${v}`);
       const orderedTabs = tabs
         .map((t, i) => ({ index: i, version: t.version }))
@@ -241,8 +257,14 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
       function buildVersionDropdown(): HTMLElement {
         const wrap = el('div', { class: 'lb-version' });
         const btn = el('button', { class: 'lb-version__btn', type: 'button' }, [
-          el('span', { class: 'lb-version__label', text: versionLabel(tabs[active]?.version ?? '') }),
-          el('span', { class: 'lb-version__caret', html: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>' }),
+          el('span', {
+            class: 'lb-version__label',
+            text: versionLabel(tabs[active]?.version ?? ''),
+          }),
+          el('span', {
+            class: 'lb-version__caret',
+            html: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>',
+          }),
         ]);
         const menu = el('div', { class: 'lb-version__menu' });
         const itemNodes: HTMLButtonElement[] = [];
@@ -271,16 +293,29 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         function openMenu(): void {
           open = true;
           btn.classList.add('open');
-          gsap.fromTo(menu, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: 0.22, ease: 'power2.out' });
+          gsap.fromTo(
+            menu,
+            { height: 0, opacity: 0 },
+            { height: 'auto', opacity: 1, duration: 0.22, ease: 'power2.out' },
+          );
         }
         function closeMenu(): void {
           open = false;
           btn.classList.remove('open');
-          gsap.to(menu, { height: 0, opacity: 0, duration: 0.16, ease: 'power2.in', onComplete: () => { menu.style.height = '0px'; } });
+          gsap.to(menu, {
+            height: 0,
+            opacity: 0,
+            duration: 0.16,
+            ease: 'power2.in',
+            onComplete: () => {
+              menu.style.height = '0px';
+            },
+          });
         }
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          open ? closeMenu() : openMenu();
+          if (open) closeMenu();
+          else openMenu();
         });
         document.addEventListener('click', (e) => {
           if (open && !wrap.contains(e.target as Node)) closeMenu();
@@ -308,12 +343,16 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
             el('div', { class: 'lb-podium__score', text: String(r.score) }),
           ]);
           podiumHost.append(slot);
-          gsap.fromTo(bar, { height: 0 }, {
-            height: barHeights[r.rank],
-            duration: 0.9,
-            delay: (r.rank - 1) * 0.15,
-            ease: 'power3.out',
-          });
+          gsap.fromTo(
+            bar,
+            { height: 0 },
+            {
+              height: barHeights[r.rank],
+              duration: 0.9,
+              delay: (r.rank - 1) * 0.15,
+              ease: 'power3.out',
+            },
+          );
         });
       }
 
@@ -333,9 +372,12 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
           }
           listHost.append(
             el('div', { class: 'list-row lb-row' + (r.me ? ' mine' : '') }, [
-              el('span', {}, [document.createTextNode(`${rank}. `), document.createTextNode(r.name + (r.me ? ' (我)' : ''))]),
+              el('span', {}, [
+                document.createTextNode(`${rank}. `),
+                document.createTextNode(r.name + (r.me ? ' (我)' : '')),
+              ]),
               el('span', { class: 'muted', text: `${r.score}` }),
-            ])
+            ]),
           );
           prevRank = rank;
         });
@@ -355,7 +397,8 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
           const listRect = listHost.getBoundingClientRect();
           const mineRect = mine.getBoundingClientRect();
           const relative = mineRect.top - listRect.top;
-          let target = listHost.scrollTop + relative - (listHost.clientHeight - mine.offsetHeight) / 2;
+          let target =
+            listHost.scrollTop + relative - (listHost.clientHeight - mine.offsetHeight) / 2;
           target = Math.max(0, Math.min(target, listHost.scrollHeight - listHost.clientHeight));
 
           const distance = Math.abs(target - listHost.scrollTop);
@@ -395,90 +438,132 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         toast('请先登录');
         return;
       }
-      const rows = (data?.entries ?? []) as { id: number; score: number | null; error: string | null; runs: number[] | null; has_replay: boolean; created_at: number }[];
+      const rows = (data?.entries ?? []) as {
+        id: number;
+        score: number | null;
+        error: string | null;
+        runs: number[] | null;
+        has_replay: boolean;
+        created_at: number;
+      }[];
       const list = el('div', { class: 'list' });
       if (rows.length === 0) list.append(el('p', { class: 'hint', text: '暂无成绩记录' }));
       rows.forEach((r) => {
         const runsText = r.runs && r.runs.length > 1 ? r.runs.join('/') : null;
         const row = el('div', { class: 'list-row' }, [
-          el('span', {}, r.error
-            ? [icon('x', 14), document.createTextNode(` ${r.error}`)]
-            : [
-                document.createTextNode(`得分 ${r.score}`),
-                ...(runsText ? [el('span', { class: 'muted', text: ` ${runsText}` })] : []),
-              ]),
+          el(
+            'span',
+            {},
+            r.error
+              ? [icon('x', 14), document.createTextNode(` ${r.error}`)]
+              : [
+                  document.createTextNode(`得分 ${r.score}`),
+                  ...(runsText ? [el('span', { class: 'muted', text: ` ${runsText}` })] : []),
+                ],
+          ),
           el('span', { class: 'muted', text: new Date(r.created_at).toLocaleString() }),
         ]);
         if (r.has_replay) {
           const actions = el('div', { class: 'row-actions' }, [
-            button('统计', () => {
-              void (async () => {
-                const res = await api.get(`/single/replay/${r.id}`);
-                if (res.status === 200) {
-                  warnReplayVersion(res.data); // 版本不匹配时弹出警告
-                  const stats = await statsFromReplay(res.data);
-                  if (stats) showGameStats(stats, '对局统计');
-                  else toast('回放数据无法识别');
-                } else toast(res.data?.error ?? '统计加载失败');
-              })();
-            }, { class: 'btn btn-small' }),
-            button('回放', () => {
-              void (async () => {
-                const runs = r.runs ?? [];
-                // 多局验证: 弹窗让玩家选择观看/下载哪一局的回放; 旧式单局记录只有一行
-                const entries: { label: string; run: number | null }[] = runs.length > 1
-                  ? runs.map((s, i) => ({ label: `第 ${i + 1} 局 (得分 ${s})`, run: i }))
-                  : [{ label: '回放', run: null }];
-                const body = el('div', {}, [
-                  el('p', {
-                    text: runs.length > 1
-                      ? '该次提交在固定的 5 个随机种子下各验证一局, 请选择要观看或下载哪一局的回放:'
-                      : '请选择观看或下载该局回放:',
-                  }),
-                  el('div', { class: 'list' }, entries.map(({ label, run }) =>
-                    el('div', { class: 'list-row' }, [
-                      el('span', { text: label }),
-                      el('span', { class: 'row-actions' }, [
-                        button('观看', () => {
-                          m.close();
-                          location.hash = `#/replay?single=${r.id}${run != null ? `&run=${run}` : ''}&autoplay=1`;
-                        }, { class: 'btn btn-small' }),
-                        button('下载', () => {
-                          void (async () => {
-                            const res = await api.get(`/single/replay/${r.id}${run != null ? `?run=${run}` : ''}`);
-                            if (res.status === 200) {
-                              downloadJson(res.data, `robofarm-replay-single-${r.id}${run != null ? `-run${run + 1}` : ''}.json`);
-                            } else toast(res.data?.error ?? '回放下载失败');
-                          })();
-                        }, { class: 'btn btn-small' }),
-                      ]),
-                    ])
-                  )),
-                ]);
-                const m = modal('回放', body);
-              })();
-            }, { class: 'btn btn-small' }),
-            button('分享', () => {
-              void (async () => {
-                if (r.score == null) {
-                  toast('该次成绩无有效分数');
-                  return;
-                }
-                const res = await api.get(`/single/replay/${r.id}`);
-                if (res.status !== 200) {
-                  toast(res.data?.error ?? '回放加载失败');
-                  return;
-                }
-                const snapshot = await richestSnapshotFromReplay(res.data);
-                const user = await fetchUser();
-                await openSharePoster({
-                  name: user?.name ?? '玩家',
-                  avatar: user?.avatar ?? null,
-                  score: r.score,
-                  snapshot,
-                });
-              })();
-            }, { class: 'btn btn-small btn-gold' }),
+            button(
+              '统计',
+              () => {
+                void (async () => {
+                  const res = await api.get(`/single/replay/${r.id}`);
+                  if (res.status === 200) {
+                    warnReplayVersion(res.data); // 版本不匹配时弹出警告
+                    const stats = await statsFromReplay(res.data);
+                    if (stats) showGameStats(stats, '对局统计');
+                    else toast('回放数据无法识别');
+                  } else toast(res.data?.error ?? '统计加载失败');
+                })();
+              },
+              { class: 'btn btn-small' },
+            ),
+            button(
+              '回放',
+              () => {
+                void (async () => {
+                  const runs = r.runs ?? [];
+                  // 多局验证: 弹窗让玩家选择观看/下载哪一局的回放; 旧式单局记录只有一行
+                  const entries: { label: string; run: number | null }[] =
+                    runs.length > 1
+                      ? runs.map((s, i) => ({ label: `第 ${i + 1} 局 (得分 ${s})`, run: i }))
+                      : [{ label: '回放', run: null }];
+                  const body = el('div', {}, [
+                    el('p', {
+                      text:
+                        runs.length > 1
+                          ? '该次提交在固定的 5 个随机种子下各验证一局, 请选择要观看或下载哪一局的回放:'
+                          : '请选择观看或下载该局回放:',
+                    }),
+                    el(
+                      'div',
+                      { class: 'list' },
+                      entries.map(({ label, run }) =>
+                        el('div', { class: 'list-row' }, [
+                          el('span', { text: label }),
+                          el('span', { class: 'row-actions' }, [
+                            button(
+                              '观看',
+                              () => {
+                                m.close();
+                                location.hash = `#/replay?single=${r.id}${run != null ? `&run=${run}` : ''}&autoplay=1`;
+                              },
+                              { class: 'btn btn-small' },
+                            ),
+                            button(
+                              '下载',
+                              () => {
+                                void (async () => {
+                                  const res = await api.get(
+                                    `/single/replay/${r.id}${run != null ? `?run=${run}` : ''}`,
+                                  );
+                                  if (res.status === 200) {
+                                    downloadJson(
+                                      res.data,
+                                      `robofarm-replay-single-${r.id}${run != null ? `-run${run + 1}` : ''}.json`,
+                                    );
+                                  } else toast(res.data?.error ?? '回放下载失败');
+                                })();
+                              },
+                              { class: 'btn btn-small' },
+                            ),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  ]);
+                  const m = modal('回放', body);
+                })();
+              },
+              { class: 'btn btn-small' },
+            ),
+            button(
+              '分享',
+              () => {
+                void (async () => {
+                  if (r.score == null) {
+                    toast('该次成绩无有效分数');
+                    return;
+                  }
+                  const res = await api.get(`/single/replay/${r.id}`);
+                  if (res.status !== 200) {
+                    toast(res.data?.error ?? '回放加载失败');
+                    return;
+                  }
+                  const snapshot = await richestSnapshotFromReplay(res.data);
+                  const user = await fetchUser();
+                  await openSharePoster({
+                    name: user?.name ?? '玩家',
+                    avatar: user?.avatar ?? null,
+                    score: r.score,
+                    snapshot,
+                  });
+                })();
+              },
+              { class: 'btn btn-small btn-gold' },
+            ),
           ]);
           row.append(actions);
         }
@@ -523,13 +608,23 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
     const confirmed = await new Promise<boolean>((resolve) => {
       const body = el('div', {}, [
         el('p', { text: '确认将代码提交到服务器验证?' }),
-        el('p', { class: 'hint', text: '服务器将运行你的代码并记录成绩, 代码在提交后仍可继续修改。' }),
-        el('p', { class: 'hint', text: '注意: 作物缺水具有随机性, 服务器验证结果可能与本地不同。服务器端使用固定的 5 个随机种子验证, 取平均分作为成绩。' }),
+        el('p', {
+          class: 'hint',
+          text: '服务器将运行你的代码并记录成绩, 代码在提交后仍可继续修改。',
+        }),
+        el('p', {
+          class: 'hint',
+          text: '注意: 作物缺水具有随机性, 服务器验证结果可能与本地不同。服务器端使用固定的 5 个随机种子验证, 取平均分作为成绩。',
+        }),
         el('div', { class: 'row' }, [
-          button('确认提交', () => {
-            m.close();
-            resolve(true);
-          }, { class: 'btn btn-submit' }),
+          button(
+            '确认提交',
+            () => {
+              m.close();
+              resolve(true);
+            },
+            { class: 'btn btn-submit' },
+          ),
         ]),
       ]);
       const m = modal('提交确认', body, { noClose: true });

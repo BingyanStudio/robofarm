@@ -60,7 +60,10 @@
   border-radius: var(--radius-xl);
   cursor: pointer;
   overflow: hidden;
-  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast), box-shadow var(--dur-fast);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast);
 }
 
 .single-card:hover {
@@ -179,10 +182,14 @@
 
 @keyframes single-card-attention {
   from {
-    box-shadow: 0 0 0 1px var(--accent-border), 0 0 16px var(--accent-glow);
+    box-shadow:
+      0 0 0 1px var(--accent-border),
+      0 0 16px var(--accent-glow);
   }
   to {
-    box-shadow: 0 0 0 2px var(--accent), 0 0 30px var(--accent-glow);
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 30px var(--accent-glow);
   }
 }
 
