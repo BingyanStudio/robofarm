@@ -99,10 +99,8 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
   };
 
   // ---- 游戏 ----
-  // "回合制" ~ "肥力" 合并为单个「规则」页面; 模式相关章节保留独立页面。
-  const mergedRuleEnd = DOC_RULES.findIndex((rs) => rs.title === '肥力');
-  const mergedRules = mergedRuleEnd >= 0 ? DOC_RULES.slice(0, mergedRuleEnd + 1) : DOC_RULES;
-  const remainingRules = DOC_RULES.slice(mergedRules.length);
+  // 全部规则章节合并为单个「规则」页面。
+  const mergedRules = DOC_RULES;
   addGroup('overview', 'game', '概览', [
     {
       id: 'overview',
@@ -127,17 +125,6 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
         .toLowerCase(),
       rules: mergedRules,
     },
-    ...remainingRules.map((rs, i) => ({
-      id: `rule-${mergedRules.length + i}`,
-      section: 'game' as const,
-      groupId: 'overview',
-      groupTitle: '概览',
-      kind: 'rule' as const,
-      title: rs.title,
-      summary: rs.paragraphs[0] ?? '',
-      searchText: [rs.title, ...rs.paragraphs].join(' ').toLowerCase(),
-      rule: rs,
-    })),
   ]);
   addGroup(
     'operations',
