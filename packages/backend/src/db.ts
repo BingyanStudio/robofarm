@@ -1,5 +1,6 @@
 // 数据库层。使用 Node 内置的 node:sqlite (DatabaseSync), 无需原生编译。
 import { DatabaseSync } from 'node:sqlite';
+import { GAME_VERSION } from '@robofarm/shared';
 import { mkdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -101,8 +102,8 @@ export interface LeaderboardSnapshotRow {
   created_at: number;
 }
 
-/** 当前大版本的排行榜版本号 (每版冻结一次旧排行榜; 显示为 v2.x 系列标签) */
-export const LEADERBOARD_VERSION = 'v2.x';
+/** 当前大版本的排行榜版本号 (跟随 GAME_VERSION 主版本; 每版冻结一次旧排行榜; 如 v3.x) */
+export const LEADERBOARD_VERSION = `v${GAME_VERSION.replace(/^v/i, '').split('.')[0]}.x`;
 /** 上一个大版本的排行榜标签 (V2.0.0 发布时冻结整个 V1.x 时代) */
 export const PREV_LEADERBOARD_VERSION = 'v1.x';
 

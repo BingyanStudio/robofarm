@@ -299,7 +299,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         responses: [
           {
             code: '200',
-            body: '{ "tabs": [ { "version": "v0.x", "current": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "me": false } ] }, { "version": "v2.x", "current": true, "entries": [ { "name": "bob", "score": 1500, "rank": 1, "me": true } ] } ], "viewer": { "name": "bob", "score": 1500, "rank": 1 } }',
+            body: '{ "tabs": [ { "version": "v0.x", "current": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "me": false } ] }, { "version": "v3.x", "current": true, "entries": [ { "name": "bob", "score": 1500, "rank": 1, "me": true } ] } ], "viewer": { "name": "bob", "score": 1500, "rank": 1 } }',
           },
           { code: '200', body: '{ "user": { "name": "alice", "score": 1200, "rank": 3 } }' },
         ],

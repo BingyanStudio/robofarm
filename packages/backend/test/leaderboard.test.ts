@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { GAME_VERSION } from '@robofarm/shared';
 import { recordSingleSubmission, resetDbForTest, upsertUserByLogin } from '../src/db';
 import { singleLeaderboard } from '../src/services/single';
 
@@ -44,7 +45,7 @@ describe('single leaderboard viewer metadata', () => {
     const top = singleLeaderboard(players[10].user.id);
     expect(top.tabs[top.tabs.length - 1]).toMatchObject({
       current: true,
-      version: 'v2.x',
+      version: `v${GAME_VERSION.split('.')[0]}.x`,
     });
     const live = top.tabs[top.tabs.length - 1].entries;
     expect(live).toHaveLength(50);
