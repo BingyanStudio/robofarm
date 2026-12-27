@@ -116,12 +116,12 @@
 ## 大版本迁移 (db.ts)
 
 - 每次大版本更新在 `getDb()` 首次初始化时执行一次 (meta 表记录, 幂等):
-  1. 清空 `combat_codes` (所有人恢复"未上传代码"状态)
-  2. 冻结当前排行榜为上一大版本快照 (`leaderboard_snapshots` 表,
-     标签见 `PREV_LEADERBOARD_VERSION`), 之后以 Tab 展示
-  3. 清空 `single_submissions` (旧成绩已冻结进快照, 新版本排行榜从空开始;
-     注意快照必须先于清空执行)
-- 迁移步骤集中在 db.ts 的 `VERSION_MIGRATIONS` 表, 由 `applyVersionMigrations()` 按顺序执行。
+  - v1/v2: 清空 `combat_codes` (所有人恢复"未上传代码"状态), 冻结当前排行榜为上一大版本快照
+    (`leaderboard_snapshots` 表, 标签见 `PREV_LEADERBOARD_VERSION`), 再清空 `single_submissions`
+    (旧成绩已冻结进快照, 新版本排行榜从空开始; 注意快照必须先于清空执行)
+  - v3.0.0: 仅清空 2.x 时代的 `combat_codes` (多人对战提交全部重置为未提交), 不删除经典单人成绩/快照
+- 迁移步骤集中在 db.ts 的 `VERSION_MIGRATIONS` 表 (按条目标记 clearCombatCodes / snapshotLabel /
+  clearSingleSubmissions), 由 `applyVersionMigrations()` 按顺序执行。
 - 当前大版本标签: `LEADERBOARD_VERSION` (db.ts), 改版本号时同步改相关常量。
 - 排行榜 (v1.0.2): Tab 按大版本展示前 50 名; 登录玩家排名经 `?user=` 查询
   (db.ts `userRank`) 固定吸附弹窗底端, 在前 50 名内则原位高亮。

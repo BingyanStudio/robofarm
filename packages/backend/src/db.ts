@@ -293,18 +293,37 @@ function migrate(d: DatabaseSync): void {
 
 /**
  * 大版本迁移步骤: 每个版本执行一次 (meta 表记录, 幂等):
- * 1. 清空多人代码匹配池 (所有玩家恢复"未上传代码"状态)
- * 2. 冻结旧版本排行榜为快照 Tab
- * 3. 清空单人提交: 旧成绩已冻结进快照, 新版本的排行榜从空开始
- * 注意快照必须先于清空执行。
+ * - clearCombatCodes: 清空多人代码匹配池 (所有玩家恢复"未上传代码"状态)
+ * - snapshotLabel: 冻结旧版本排行榜为快照 Tab (必须先于清空单人提交)
+ * - clearSingleSubmissions: 清空单人提交 (旧成绩已冻结进快照, 新版本榜单从空开始)
+ * v1/v2 执行全部步骤; v3 仅清空 2.x 时代的多人对战提交。
  */
-const VERSION_MIGRATIONS: { version: string; label: string }[] = [
-  { version: 'v1.0.0', label: PREV_LEADERBOARD_VERSION },
-  { version: 'v2.0.0', label: PREV_LEADERBOARD_VERSION },
+interface VersionMigration {
+  version: string;
+  clearCombatCodes?: boolean;
+  snapshotLabel?: string;
+  clearSingleSubmissions?: boolean;
+}
+
+const VERSION_MIGRATIONS: VersionMigration[] = [
+  {
+    version: 'v1.0.0',
+    clearCombatCodes: true,
+    snapshotLabel: PREV_LEADERBOARD_VERSION,
+    clearSingleSubmissions: true,
+  },
+  {
+    version: 'v2.0.0',
+    clearCombatCodes: true,
+    snapshotLabel: PREV_LEADERBOARD_VERSION,
+    clearSingleSubmissions: true,
+  },
+  { version: 'v3.0.0', clearCombatCodes: true },
 ];
 
 function applyVersionMigrations(d: DatabaseSync): void {
-  for (const { version, label } of VERSION_MIGRATIONS) {
+  for (const migration of VERSION_MIGRATIONS) {
+    const { version, clearCombatCodes, snapshotLabel, clearSingleSubmissions } = migration;
     const applied = (key: string): boolean =>
       d.prepare('SELECT 1 FROM meta WHERE key = ?').get(key) !== undefined;
     const mark = (key: string): void => {
@@ -314,15 +333,15 @@ function applyVersionMigrations(d: DatabaseSync): void {
       );
     };
     const prefix = `${version}.`;
-    if (!applied(`${prefix}clear-combat-codes`)) {
+    if (clearCombatCodes && !applied(`${prefix}clear-combat-codes`)) {
       d.exec('DELETE FROM combat_codes');
       mark(`${prefix}clear-combat-codes`);
     }
-    if (!applied(`${prefix}leaderboard-snapshot`)) {
-      takeLeaderboardSnapshot(d, label);
+    if (snapshotLabel && !applied(`${prefix}leaderboard-snapshot`)) {
+      takeLeaderboardSnapshot(d, snapshotLabel);
       mark(`${prefix}leaderboard-snapshot`);
     }
-    if (!applied(`${prefix}clear-single-submissions`)) {
+    if (clearSingleSubmissions && !applied(`${prefix}clear-single-submissions`)) {
       d.exec('DELETE FROM single_submissions');
       mark(`${prefix}clear-single-submissions`);
     }
