@@ -19,6 +19,16 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: '3.1.2',
+    title: 'v3.1.2',
+    items: [
+      '## Bug 修复',
+      '修复经典农场排行榜当前版本标签仍显示 v2.x 的问题, 现随 GAME_VERSION 主版本显示为 v3.x',
+      '## 数据迁移',
+      '清理 2.x 时代的多人对战提交: 首次启动 v3.1.2 时清空 combat_codes, 将所有玩家重置为未提交状态 (保留经典单人成绩与排行榜快照)',
+    ],
+  },
+  {
     version: '3.1.1',
     title: 'v3.1.1',
     items: [
