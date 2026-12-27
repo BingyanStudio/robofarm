@@ -328,3 +328,66 @@
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* Leaderboard modal layout: fixed podium + only the list scrolls. */
+.leaderboard .list-row {
+  flex: 0 0 40px;
+  min-height: 40px;
+}
+
+.modal.lb-modal {
+  height: min(88vh, 720px);
+  max-height: 88vh;
+}
+
+.lb-modal .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.lb-modal .leaderboard {
+  flex: 1;
+  min-height: 0;
+}
+
+.lb-modal .leaderboard .lb-podium {
+  flex: none;
+}
+
+.lb-list-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.lb-modal .leaderboard .list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+.lb-sticky-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.lb-sticky-row--top {
+  top: 0;
+}
+
+.lb-sticky-row--bottom {
+  bottom: 0;
+}
+
+.lb-me-footer {
+  flex: none;
+  margin-top: 6px;
+}

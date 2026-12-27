@@ -190,15 +190,18 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
   }
 
   type LbEntry = { name: string; score: number; me?: boolean; rank?: number };
+  type LbTab = { version: string; entries: LbEntry[]; current?: boolean };
+  type LbViewer = { name: string; score: number; rank: number };
 
   function showLeaderboard(): void {
     void (async () => {
       const { data } = await api.get('/single/leaderboard');
-      const tabs = (data?.tabs ?? []) as { version: string; entries: LbEntry[] }[];
+      const tabs = (data?.tabs ?? []) as LbTab[];
+      const viewer = (data?.viewer ?? null) as LbViewer | null;
       const body = el('div', { class: 'leaderboard' });
       if (tabs.length === 0) {
         body.append(el('p', { class: 'hint', text: '暂无排行数据' }));
-        modal('排行榜', body);
+        modal('排行榜', body, { modalClass: 'lb-modal' });
         return;
       }
       const versionOf = (v: string): number[] =>
@@ -221,6 +224,32 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
       let active = orderedTabs[0]?.index ?? 0;
       const podiumHost = el('div', { class: 'lb-podium' });
       const listHost = el('div', { class: 'list' });
+      const stickyRow = el('div', {
+        class: 'list-row lb-row mine lb-sticky-row',
+        style: 'display:none',
+      });
+      const meFooter = el('div', {
+        class: 'list-row lb-row mine lb-me-footer',
+        style: 'display:none',
+      });
+      const listWrap = el('div', { class: 'lb-list-wrap' }, [listHost, stickyRow]);
+      let mineRowEl: HTMLElement | null = null;
+
+      function rowContents(rank: number, name: string, score: number, me: boolean): HTMLElement[] {
+        return [
+          el('span', {}, [
+            document.createTextNode(`${rank}. `),
+            document.createTextNode(name + (me ? ' (我)' : '')),
+          ]),
+          el('span', { class: 'muted', text: `${score}` }),
+        ];
+      }
+
+      function fillStickyContent(): void {
+        if (!viewer) return;
+        stickyRow.replaceChildren(...rowContents(viewer.rank, viewer.name, viewer.score, true));
+        meFooter.replaceChildren(...rowContents(viewer.rank, viewer.name, viewer.score, true));
+      }
 
       function avatarTile(name: string, size = 40): HTMLElement {
         let h = 0;
@@ -274,6 +303,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
               itemNodes.forEach((n) => n.classList.remove('active'));
               item.classList.add('active');
               closeMenu();
+              listHost.scrollTop = 0;
               render();
             },
           }) as HTMLButtonElement;
@@ -319,7 +349,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
 
       function renderPodium(rows: LbEntry[]): void {
         podiumHost.replaceChildren();
-        const top3 = rows.slice(0, 3).map((r, i) => ({ ...r, rank: i + 1 }));
+        const top3 = rows.slice(0, 3).map((r, i) => ({ ...r, rank: r.rank ?? i + 1 }));
         const order = [top3[1], top3[0], top3[2]].filter(Boolean);
         const barHeights: Record<number, number> = { 1: 132, 2: 96, 3: 74 };
         order.forEach((r) => {
@@ -352,6 +382,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
 
       function renderList(): void {
         listHost.replaceChildren();
+        mineRowEl = null;
         const rows = tabs[active]?.entries ?? [];
         if (rows.length === 0) {
           listHost.append(el('p', { class: 'hint', text: '暂无排行数据' }));
@@ -364,28 +395,54 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
           if (r.me && rank > prevRank + 1) {
             listHost.append(el('div', { class: 'lb-ellipsis', text: '···' }));
           }
-          listHost.append(
-            el('div', { class: 'list-row lb-row' + (r.me ? ' mine' : '') }, [
-              el('span', {}, [
-                document.createTextNode(`${rank}. `),
-                document.createTextNode(r.name + (r.me ? ' (我)' : '')),
-              ]),
-              el('span', { class: 'muted', text: `${r.score}` }),
-            ]),
+          const row = el(
+            'div',
+            { class: 'list-row lb-row' + (r.me ? ' mine' : '') },
+            rowContents(rank, r.name, r.score, !!r.me),
           );
+          if (r.me) mineRowEl = row;
+          listHost.append(row);
           prevRank = rank;
         });
+      }
+
+      /** 当前登录者的粘性/固定行: 4-50 名在列表中随滚动切换贴边, >50 名固定在列表外底部 */
+      function updateSticky(): void {
+        stickyRow.classList.remove('lb-sticky-row--top', 'lb-sticky-row--bottom');
+        stickyRow.style.display = 'none';
+        const tab = tabs[active];
+        const activeViewer = tab?.current ? viewer : null;
+        if (!activeViewer || activeViewer.rank <= 3) {
+          meFooter.style.display = 'none';
+          return;
+        }
+        if (activeViewer.rank > 50 || !mineRowEl) {
+          meFooter.style.display = '';
+          return;
+        }
+        meFooter.style.display = 'none';
+        const listRect = listHost.getBoundingClientRect();
+        const rowRect = mineRowEl.getBoundingClientRect();
+        if (rowRect.bottom <= listRect.top + 0.5) {
+          stickyRow.classList.add('lb-sticky-row--top');
+          stickyRow.style.display = '';
+        } else if (rowRect.top >= listRect.bottom - 0.5) {
+          stickyRow.classList.add('lb-sticky-row--bottom');
+          stickyRow.style.display = '';
+        }
       }
 
       function render(): void {
         renderPodium(tabs[active]?.entries ?? []);
         renderList();
+        updateListMask();
+        updateSticky();
         scrollToMe();
       }
 
       /** Locate the "me" row and scroll it into view with a decaying ease. */
       function scrollToMe(): void {
-        const mine = listHost.querySelector<HTMLElement>('.list-row.mine');
+        const mine = mineRowEl;
         if (!mine) return;
         requestAnimationFrame(() => {
           const listRect = listHost.getBoundingClientRect();
@@ -397,7 +454,13 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
 
           const distance = Math.abs(target - listHost.scrollTop);
           const duration = Math.min(1.8, Math.max(0.5, distance / 400));
-          gsap.to(listHost, { scrollTop: target, duration, ease: 'power3.out' });
+          gsap.to(listHost, {
+            scrollTop: target,
+            duration,
+            ease: 'power3.out',
+            onUpdate: updateSticky,
+            onComplete: updateSticky,
+          });
         });
       }
 
@@ -416,12 +479,18 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         el.style.maskImage = mask;
       }
 
-      listHost.addEventListener('scroll', updateListMask);
-
-      body.append(podiumHost, listHost);
+      fillStickyContent();
+      listHost.addEventListener('scroll', () => {
+        updateListMask();
+        updateSticky();
+      });
+      body.append(podiumHost, listWrap, meFooter);
+      modal('排行榜', body, { modalClass: 'lb-modal', titleRight: [buildVersionDropdown()] });
       render();
-      modal('排行榜', body, { titleRight: [buildVersionDropdown()] });
-      requestAnimationFrame(updateListMask);
+      requestAnimationFrame(() => {
+        updateListMask();
+        updateSticky();
+      });
     })();
   }
 
