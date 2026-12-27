@@ -272,7 +272,6 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     } else if (page.kind === 'api-conventions') content.append(...renderApiConventions());
     else if (page.kind === 'endpoint' && page.endpoint)
       content.append(...renderEndpoint(page, page.endpoint));
-    else if (page.kind === 'integration') content.append(...renderIntegration());
 
     const { prev, next } = adjacentPages(page.id);
     if (prev || next) {
@@ -419,6 +418,12 @@ function renderOverview(): HTMLElement[] {
     );
   }
   nodes.push(cards);
+  nodes.push(
+    el('section', { class: 'manual-block' }, [
+      el('h2', { class: 'manual-h2', text: 'AI / Agent 接入' }),
+      ...renderIntegration(),
+    ]),
+  );
   return nodes;
 }
 

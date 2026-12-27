@@ -17,7 +17,7 @@ import {
 
 export type ManualSection = 'game' | 'service';
 export type ManualPageKind =
-  'overview' | 'entry' | 'rules' | 'rule' | 'api-conventions' | 'endpoint' | 'integration';
+  'overview' | 'entry' | 'rules' | 'rule' | 'api-conventions' | 'endpoint';
 
 export interface ManualPage {
   id: string;
@@ -201,20 +201,6 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
     addGroup(`api-${g.id}`, 'service', g.title, groupPages);
   }
 
-  // ---- 接入与工具 (归入服务) ----
-  addGroup('integration', 'service', '接入与工具', [
-    {
-      id: 'integration',
-      section: 'service',
-      groupId: 'integration',
-      groupTitle: '接入与工具',
-      kind: 'integration',
-      title: 'AI / Agent 接入',
-      summary: '通过 llms.txt 或 MCP 让 AI 读取文档并直接提交代码。',
-      searchText: 'mcp llms.txt agent 接入 api-docs 工具',
-    },
-  ]);
-
   return { pages, nav };
 }
 
@@ -229,7 +215,7 @@ export function manualPageById(id: string | null | undefined): ManualPage | null
 
 export function defaultManualPageId(section: string | null): string {
   if (section === 'api' || section === 'backend' || section === 'service') return 'api-conventions';
-  if (section === 'tools' || section === 'integration') return 'integration';
+  if (section === 'tools' || section === 'integration') return 'overview';
   return 'overview';
 }
 

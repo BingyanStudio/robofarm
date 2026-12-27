@@ -116,7 +116,7 @@ function buildQuickContent(): { el: HTMLElement; setTab: (tab: QuickTab) => void
     scroll,
     el('div', { class: 'quick-index-foot' }, [
       el('a', { class: 'btn btn-small quick-full-link', href: '#/manual', text: '打开完整手册' }),
-      el('a', { class: 'quick-tool-link', href: pageHref('integration'), text: 'MCP 接入' }),
+      el('a', { class: 'quick-tool-link', href: pageHref('overview'), text: 'MCP 接入' }),
     ]),
   );
   setTab('ops');
