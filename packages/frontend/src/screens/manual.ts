@@ -177,7 +177,6 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
             })
           : el('span'),
       ]),
-      page.summary ? el('p', { class: 'manual-lead', text: page.summary }) : el('span'),
     );
     content.append(pageHeader);
 
