@@ -157,13 +157,12 @@ function generateMap(seed: Buffer, preset: LimitedPreset): string[] {
 }
 
 /**
- * 生成平滑天气: 最多 4 次非晴朗天气事件 (可为 0 次), 每次事件之间保留晴朗缓冲,
+ * 生成平滑天气: 每局 2-4 次非晴朗天气事件, 每次事件之间保留晴朗缓冲,
  * 不会直接雨→烈日。
  */
 export function generateWeatherSchedule(seed: Buffer, maxTurns = DEFAULT_MAX_TURNS): WeatherType[] {
   const rng = new SeededRng(Buffer.concat([seed, Buffer.from('weather')]));
-  const eventCount = rng.int(0, 4);
-  if (eventCount === 0) return Array<WeatherType>(maxTurns).fill('clear');
+  const eventCount = rng.int(2, 4);
   const adverse = WEATHER_TYPES.filter((w) => w !== 'clear');
   const events = Array.from({ length: eventCount }, () => ({
     weather: rng.pick(adverse),
