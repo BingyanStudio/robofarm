@@ -596,10 +596,6 @@
   background: var(--bg-raised);
 }
 
-.quick-full-link {
-  text-decoration: none;
-}
-
 .quick-tool-link {
   font-size: 12px;
   color: var(--link);

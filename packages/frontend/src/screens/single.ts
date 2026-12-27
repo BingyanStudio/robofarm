@@ -94,7 +94,6 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
   });
 
   setTopActions([
-    button('返回单人模式', () => (location.hash = '#/single'), { class: 'btn btn-small' }),
     button('排行榜', () => showLeaderboard(), { class: 'btn btn-gold' }),
     button('我的成绩', () => showHistory()),
   ]);

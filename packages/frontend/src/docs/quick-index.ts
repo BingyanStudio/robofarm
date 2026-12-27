@@ -4,6 +4,7 @@ import { icon } from '../ui/icon';
 import { CROPS, DOC_OPERATIONS, cropDocEntries } from '@robofarm/shared';
 import { loadSprites } from '../core/sprites';
 import { pageHref } from './manual-catalog';
+import { rememberManualOrigin } from '../core/nav-origin';
 
 let openInSidebar: ((ref: string) => void) | null = null;
 
@@ -24,6 +25,7 @@ function quickDocLink(
       href: pageHref(id),
       'data-doc-id': id,
       'data-ref': id,
+      onClick: () => rememberManualOrigin(),
     },
     children,
   ) as HTMLAnchorElement;
@@ -115,8 +117,12 @@ function buildQuickContent(): { el: HTMLElement; setTab: (tab: QuickTab) => void
     tabs,
     scroll,
     el('div', { class: 'quick-index-foot' }, [
-      el('a', { class: 'btn btn-small quick-full-link', href: '#/manual', text: '打开完整手册' }),
-      el('a', { class: 'quick-tool-link', href: pageHref('overview'), text: 'MCP 接入' }),
+      el('a', {
+        class: 'quick-tool-link',
+        href: pageHref('overview'),
+        text: 'MCP 接入',
+        onClick: () => rememberManualOrigin(),
+      }),
     ]),
   );
   setTab('ops');
@@ -170,6 +176,7 @@ export function mountQuickIndex(): () => void {
     const target = candidates.find((node) => node.getAttribute('data-doc-id') === ref);
     if (!target) {
       // 索引不含函数/类型等条目时直接进入完整手册
+      rememberManualOrigin();
       location.hash = pageHref(ref);
       return;
     }

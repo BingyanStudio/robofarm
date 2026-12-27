@@ -32,6 +32,7 @@ import {
 } from '../docs/doc-format';
 import { mcpGuide } from '../docs/mcp-guide';
 import { mountScenePlayer } from '../docs/scene-player';
+import { takePendingManualBack } from '../core/nav-origin';
 import { loadSprites } from '../core/sprites';
 import { methodColor } from '../core/theme';
 import gsap from 'gsap';
@@ -51,7 +52,12 @@ function resolvePage(params: URLSearchParams): ManualPage {
 
 export function manualScreen(root: HTMLElement, params: URLSearchParams): ManualScreenHandle {
   root.replaceChildren();
-  setTopbarBack('#/menu', '返回菜单');
+  const backTarget = takePendingManualBack();
+  if (backTarget && backTarget !== '#/menu') {
+    setTopbarBack(backTarget, '返回上一页');
+  } else {
+    setTopbarBack('#/menu', '返回菜单');
+  }
 
   let currentPage = resolvePage(params);
   let activeSection = currentPage.section;
