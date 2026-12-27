@@ -19,6 +19,17 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: '3.1.1',
+    title: 'v3.1.1',
+    items: [
+      '## MCP 与 API',
+      'MCP 新增 HUSTAPP 登录支持: login_start 支持 provider=github|hustapp, HUSTAPP OIDC 回调支持无 Cookie 事务, login_finish 通用领取 token',
+      'MCP 新增 login_status 工具, 并根据后端 GitHub 连通性探测状态在 login_start 工具描述与返回结果中提示 GitHub 是否可用及改用 HUSTAPP',
+      '新增限时挑战/每周挑战提交历史与回放下载: GET /limited/history、GET /limited/replay/:id, 以及 MCP limited_current / limited_validate / limited_validate_status / limited_leaderboard / limited_history / limited_replay 工具',
+      'GET /auth/providers 接入统一 API 调度; 后端 API 文档与 /llms.txt 同步更新',
+    ],
+  },
+  {
     version: '3.1.0',
     title: 'v3.1.0',
     items: [
