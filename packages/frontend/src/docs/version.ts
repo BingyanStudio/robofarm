@@ -19,6 +19,15 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: '3.1.3',
+    title: 'v3.1.3',
+    items: [
+      '## Bug 修复',
+      '修复 v3.x 排行榜只是重命名 v2.x 榜单的问题: 升级时将 2.x 经典单人成绩冻结为 v2.x 历史快照, 开启全新的 v3.x 排行榜 (从空开始)',
+      'v3.0.0 数据迁移同时清空 2.x 多人对战提交, 所有玩家重置为未提交状态',
+    ],
+  },
+  {
     version: '3.1.2',
     title: 'v3.1.2',
     items: [

@@ -6,7 +6,7 @@ const newReplay: ReplayFile = {
   mode: 'combat',
   maxTurns: 300,
   players: ['alice', 'bob'],
-  version: '3.1.2',
+  version: '3.1.3',
   seed: 123,
   result: { type: 'finished', money: [100, 80] },
   rounds: [],
