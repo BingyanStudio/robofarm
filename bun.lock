@@ -19,7 +19,7 @@
     },
     "packages/backend": {
       "name": "@robofarm/backend",
-      "version": "2.4.1",
+      "version": "3.0.0",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.30.0",
         "@robofarm/shared": "*",
@@ -39,7 +39,7 @@
     },
     "packages/frontend": {
       "name": "@robofarm/frontend",
-      "version": "2.4.1",
+      "version": "3.0.0",
       "dependencies": {
         "@codemirror/autocomplete": "^6.18.0",
         "@codemirror/commands": "^6.7.0",
@@ -62,7 +62,7 @@
     },
     "packages/shared": {
       "name": "@robofarm/shared",
-      "version": "2.4.1",
+      "version": "3.0.0",
       "dependencies": {
         "esbuild-wasm": "^0.25.0",
       },
