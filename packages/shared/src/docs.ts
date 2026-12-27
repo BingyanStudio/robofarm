@@ -616,6 +616,16 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
       });
     }
   }
+  if (cfg.harvestEnergyGain > 0) {
+    facts.push({
+      key: 'harvestEnergy',
+      group: 'economy',
+      label: '每次收获回能',
+      value: `${cfg.harvestEnergyGain} 能量`,
+      icon: 'bolt',
+      tone: 'gold',
+    });
+  }
   const plantableDesc = cfg.canPlantDesc.split('/').map((part) => part.trim());
   facts.push({
     key: 'tiles',
