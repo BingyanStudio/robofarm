@@ -137,7 +137,7 @@
   并高亮定位, 其它条目 (函数/类型) 直接跳转完整手册。
 - **完整手册** (`screens/manual.ts` + `docs/manual-catalog.ts`): `#/manual`
   左侧「游戏 / 服务」两个 Tab 切换章节列表, Tab 与搜索框固定在滚动区上方,
-  右侧渲染文档;
+  分组标题可折叠/展开; 右侧渲染文档 (含作物与 4 种土地的图鉴页);
   `MAIN` 路由调用 screen 的 `update(params)` 实现同路由 query 切换仅刷新正文。
   旧 `#/api-docs` 重定向到 `#/manual?doc=api-conventions`。
 - **示例场景**: `shared/src/doc-scenes.ts` 定义每个操作的小地图与脚本操作, 用真实

@@ -8,6 +8,8 @@ import {
   API_DOC_GROUPS,
   CROPS,
   DOC_OVERVIEW,
+  TILES,
+  TileType,
   type ApiDocEndpoint,
 } from '@robofarm/shared';
 import {
@@ -108,10 +110,28 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
 
   const navEl = el('nav', { class: 'manual-nav', 'aria-label': '文档目录' });
   const pageEls = new Map<string, HTMLAnchorElement>();
-  const groupEls: { group: HTMLElement; pageIds: string[]; section: ManualPage['section'] }[] = [];
+  const collapsedGroups = new Set<string>();
+  const groupEls: {
+    id: string;
+    group: HTMLElement;
+    body: HTMLElement;
+    toggle: HTMLButtonElement;
+    pageIds: string[];
+    section: ManualPage['section'];
+  }[] = [];
   for (const g of MANUAL_NAV_GROUPS) {
     const group = el('section', { class: 'manual-nav-group' });
-    group.append(el('h4', { class: 'manual-nav-title', text: g.title }));
+    const toggle = el('button', {
+      class: 'manual-nav-title',
+      type: 'button',
+      text: g.title,
+      'aria-expanded': 'true',
+      onClick: () => {
+        if (collapsedGroups.has(g.id)) collapsedGroups.delete(g.id);
+        else collapsedGroups.add(g.id);
+        applyNavFilter();
+      },
+    }) as HTMLButtonElement;
     const list = el('div', { class: 'manual-nav-items' });
     for (const p of g.pages) {
       const a = el('a', {
@@ -123,23 +143,35 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
       pageEls.set(p.id, a);
       list.append(a);
     }
-    group.append(list);
+    group.append(toggle, list);
     navEl.append(group);
-    groupEls.push({ group, pageIds: g.pages.map((p) => p.id), section: g.section });
+    groupEls.push({
+      id: g.id,
+      group,
+      body: list,
+      toggle,
+      pageIds: g.pages.map((p) => p.id),
+      section: g.section,
+    });
   }
 
   function applyNavFilter(): void {
     const q = searchInput.value.trim().toLowerCase();
-    for (const { group, pageIds, section } of groupEls) {
+    for (const { id, group, body, toggle, pageIds, section } of groupEls) {
       let visibleCount = 0;
-      for (const id of pageIds) {
-        const p = MANUAL_PAGES.find((x) => x.id === id);
+      for (const pageId of pageIds) {
+        const p = MANUAL_PAGES.find((x) => x.id === pageId);
         const show = !q || (p?.searchText.includes(q) ?? false);
-        const a = pageEls.get(id);
+        const a = pageEls.get(pageId);
         if (a) a.style.display = show ? '' : 'none';
         if (show) visibleCount++;
       }
-      group.style.display = section === activeSection && visibleCount > 0 ? '' : 'none';
+      const inSection = section === activeSection && visibleCount > 0;
+      const expanded = inSection && (q ? true : !collapsedGroups.has(id));
+      group.style.display = inSection ? '' : 'none';
+      body.style.display = expanded ? '' : 'none';
+      group.classList.toggle('collapsed', !expanded);
+      toggle.setAttribute('aria-expanded', String(expanded));
     }
   }
 
@@ -250,6 +282,17 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
         });
       }
       nodes.push(el('div', { class: 'manual-crop-head' }, [img, renderMarkdown(entry.desc)]));
+    } else if (page.groupId === 'tiles') {
+      const type = entry.id.replace(/^tile-/, '') as TileType;
+      const cfg = TILES[type];
+      const img = el('img', { class: 'manual-crop-icon', alt: '' });
+      if (cfg) {
+        void loadSprites().then((s) => {
+          const tile = s.tiles[cfg.sprite];
+          if (tile) img.src = tile.src;
+        });
+      }
+      nodes.push(el('div', { class: 'manual-crop-head' }, [img, renderMarkdown(entry.desc)]));
     } else {
       nodes.push(renderMarkdown(entry.desc));
     }
@@ -334,7 +377,6 @@ function renderOverview(): HTMLElement[] {
       desc: 'getSelf / getTile / getCrop / getDrone 等读取接口',
     },
     { id: 'crop-strawberry', title: '作物图鉴', desc: '成本、收益、生长周期、需水与可种地块' },
-    { id: 'api-conventions', title: '后端 API', desc: 'HTTP / WebSocket / MCP 接口与认证约定' },
   ];
   for (const s of sections) {
     cards.append(

@@ -93,11 +93,40 @@
 }
 
 .manual-nav-title {
-  margin: 0 6px 4px;
+  width: 100%;
+  appearance: none;
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--text-faint);
+  text-align: left;
+}
+
+.manual-nav-title:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.manual-nav-title::after {
+  content: '▾';
+  font-size: 12px;
+  line-height: 1;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.manual-nav-group.collapsed .manual-nav-title::after {
+  transform: rotate(-90deg);
 }
 
 .manual-nav-items {

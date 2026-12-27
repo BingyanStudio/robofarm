@@ -9,6 +9,7 @@ import {
   DOC_RULES,
   DOC_TYPES,
   cropDocEntries,
+  tileDocEntries,
   type ApiDocEndpoint,
   type DocEntry,
   type DocParagraphSection,
@@ -98,8 +99,8 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
   };
 
   // ---- 游戏 ----
-  // "回合制" ~ "施肥机制" 合并为单个「规则」页面; 模式相关章节保留独立页面。
-  const mergedRuleEnd = DOC_RULES.findIndex((rs) => rs.title === '施肥机制');
+  // "回合制" ~ "肥力" 合并为单个「规则」页面; 模式相关章节保留独立页面。
+  const mergedRuleEnd = DOC_RULES.findIndex((rs) => rs.title === '肥力');
   const mergedRules = mergedRuleEnd >= 0 ? DOC_RULES.slice(0, mergedRuleEnd + 1) : DOC_RULES;
   const remainingRules = DOC_RULES.slice(mergedRules.length);
   addGroup('overview', 'game', '概览', [
@@ -120,7 +121,7 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
       groupTitle: '概览',
       kind: 'rules',
       title: '规则',
-      summary: '回合制、无人机、作物、地块、灌溉、能量与施肥机制。',
+      summary: '回合制、无人机、灌溉、能量与肥力。',
       searchText: ['规则', ...mergedRules.flatMap((rs) => [rs.title, ...rs.paragraphs])]
         .join(' ')
         .toLowerCase(),
@@ -149,6 +150,12 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
     'game',
     '作物',
     cropDocEntries().map((e) => makeEntryPage(e, 'crops', '作物')),
+  );
+  addGroup(
+    'tiles',
+    'game',
+    '土地',
+    tileDocEntries().map((e) => makeEntryPage(e, 'tiles', '土地')),
   );
   addGroup(
     'functions',
