@@ -14,7 +14,7 @@ import {
   type DocParagraphSection,
 } from '@robofarm/shared';
 
-export type ManualSection = 'game' | 'backend' | 'tools';
+export type ManualSection = 'game' | 'service';
 export type ManualPageKind =
   'overview' | 'entry' | 'rule' | 'api-conventions' | 'endpoint' | 'integration';
 
@@ -41,9 +41,8 @@ export interface ManualNavGroup {
 }
 
 export const MANUAL_SECTIONS: { id: ManualSection; title: string; entryPageId: string }[] = [
-  { id: 'game', title: '游戏内 API', entryPageId: 'overview' },
-  { id: 'backend', title: '后端 API', entryPageId: 'api-conventions' },
-  { id: 'tools', title: '接入与工具', entryPageId: 'integration' },
+  { id: 'game', title: '游戏', entryPageId: 'overview' },
+  { id: 'service', title: '服务', entryPageId: 'api-conventions' },
 ];
 
 function entrySearchText(e: DocEntry): string {
@@ -151,11 +150,11 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
     })),
   );
 
-  // ---- 后端 API ----
-  addGroup('api-conventions', 'backend', '接口约定', [
+  // ---- 服务 (后端 API) ----
+  addGroup('api-conventions', 'service', '接口约定', [
     {
       id: 'api-conventions',
-      section: 'backend',
+      section: 'service',
       groupId: 'api-conventions',
       groupTitle: '接口约定',
       kind: 'api-conventions',
@@ -169,7 +168,7 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
       const id = endpointPageId(g.id, e);
       return {
         id,
-        section: 'backend' as const,
+        section: 'service' as const,
         groupId: `api-${g.id}`,
         groupTitle: g.title,
         kind: 'endpoint' as const,
@@ -190,14 +189,14 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
         endpointGroup: { title: g.title, description: g.description },
       };
     });
-    addGroup(`api-${g.id}`, 'backend', g.title, groupPages);
+    addGroup(`api-${g.id}`, 'service', g.title, groupPages);
   }
 
-  // ---- 接入与工具 ----
-  addGroup('integration', 'tools', '接入与工具', [
+  // ---- 接入与工具 (归入服务) ----
+  addGroup('integration', 'service', '接入与工具', [
     {
       id: 'integration',
-      section: 'tools',
+      section: 'service',
       groupId: 'integration',
       groupTitle: '接入与工具',
       kind: 'integration',
@@ -220,7 +219,7 @@ export function manualPageById(id: string | null | undefined): ManualPage | null
 }
 
 export function defaultManualPageId(section: string | null): string {
-  if (section === 'api' || section === 'backend') return 'api-conventions';
+  if (section === 'api' || section === 'backend' || section === 'service') return 'api-conventions';
   if (section === 'tools' || section === 'integration') return 'integration';
   return 'overview';
 }

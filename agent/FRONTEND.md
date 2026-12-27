@@ -136,7 +136,8 @@
   `#/manual?doc=<id>`; 教程里的 API 链接调用 `openApiDoc(ref)`: 操作/作物打开快速索引
   并高亮定位, 其它条目 (函数/类型) 直接跳转完整手册。
 - **完整手册** (`screens/manual.ts` + `docs/manual-catalog.ts`): `#/manual`
-  左侧目录 + 搜索 + 游戏内 API / 后端 API / 接入与工具分区, 右侧渲染文档;
+  左侧「游戏 / 服务」两个 Tab 切换章节列表, Tab 与搜索框固定在滚动区上方,
+  右侧渲染文档;
   `MAIN` 路由调用 screen 的 `update(params)` 实现同路由 query 切换仅刷新正文。
   旧 `#/api-docs` 重定向到 `#/manual?doc=api-conventions`。
 - **示例场景**: `shared/src/doc-scenes.ts` 定义每个操作的小地图与脚本操作, 用真实

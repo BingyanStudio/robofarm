@@ -1,4 +1,4 @@
-// 完整文档前端 (#/manual): 左侧目录 + 搜索, 右侧渲染游戏内 API / 后端 API / 接入文档,
+// 完整文档前端 (#/manual): 左侧目录 + 搜索 (游戏 / 服务两个分区), 右侧渲染文档,
 // 操作文档页内嵌可循环播放的小场景。
 // 同一路由下切换文档时通过句柄 update() 只刷新右侧内容, 侧边栏 DOM 与滚动位置保持不变。
 import { el, button, setTopbarBack } from '../ui/ui';
@@ -45,6 +45,7 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
   setTopbarBack('#/menu', '返回菜单');
 
   let currentPage = resolvePage(params);
+  let activeSection = currentPage.section;
   let pageCleanups: (() => void)[] = [];
 
   function cleanupPage(): void {
@@ -72,24 +73,36 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     'aria-label': '搜索文档',
   }) as HTMLInputElement;
 
-  const sectionTabEls = new Map<string, HTMLAnchorElement>();
+  function switchSection(sectionId: ManualPage['section']): void {
+    const entry = MANUAL_SECTIONS.find((s) => s.id === sectionId);
+    if (!entry) return;
+    activeSection = sectionId;
+    for (const [sid, btn] of sectionTabEls) btn.classList.toggle('active', sid === sectionId);
+    applyNavFilter();
+    if (currentPage.section !== sectionId) {
+      location.hash = pageHref(entry.entryPageId);
+    }
+  }
+
+  const sectionTabEls = new Map<string, HTMLButtonElement>();
   const sectionTabs = el(
     'div',
     { class: 'manual-section-tabs' },
     MANUAL_SECTIONS.map((s) => {
-      const a = el('a', {
+      const btn = el('button', {
         class: 'manual-section-tab' + (currentPage.section === s.id ? ' active' : ''),
-        href: pageHref(s.entryPageId),
+        type: 'button',
         text: s.title,
-      }) as HTMLAnchorElement;
-      sectionTabEls.set(s.id, a);
-      return a;
+        onClick: () => switchSection(s.id),
+      }) as HTMLButtonElement;
+      sectionTabEls.set(s.id, btn);
+      return btn;
     }),
   );
 
   const navEl = el('nav', { class: 'manual-nav', 'aria-label': '文档目录' });
   const pageEls = new Map<string, HTMLAnchorElement>();
-  const groupEls: { group: HTMLElement; pageIds: string[] }[] = [];
+  const groupEls: { group: HTMLElement; pageIds: string[]; section: ManualPage['section'] }[] = [];
   for (const g of MANUAL_NAV_GROUPS) {
     const group = el('section', { class: 'manual-nav-group' });
     group.append(el('h4', { class: 'manual-nav-title', text: g.title }));
@@ -106,12 +119,12 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     }
     group.append(list);
     navEl.append(group);
-    groupEls.push({ group, pageIds: g.pages.map((p) => p.id) });
+    groupEls.push({ group, pageIds: g.pages.map((p) => p.id), section: g.section });
   }
 
-  searchInput.addEventListener('input', () => {
+  function applyNavFilter(): void {
     const q = searchInput.value.trim().toLowerCase();
-    for (const { group, pageIds } of groupEls) {
+    for (const { group, pageIds, section } of groupEls) {
       let visibleCount = 0;
       for (const id of pageIds) {
         const p = MANUAL_PAGES.find((x) => x.id === id);
@@ -120,21 +133,18 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
         if (a) a.style.display = show ? '' : 'none';
         if (show) visibleCount++;
       }
-      group.style.display = visibleCount > 0 ? '' : 'none';
+      group.style.display = section === activeSection && visibleCount > 0 ? '' : 'none';
     }
-  });
+  }
 
-  sidebar.append(
-    el('div', { class: 'manual-sidebar-head' }, [
-      el('div', {}, [
-        el('h2', { class: 'manual-brand', text: 'RoboFarm 手册' }),
-        el('p', { class: 'manual-brand-sub', text: '玩法、API 与服务器接口文档' }),
-      ]),
-    ]),
+  searchInput.addEventListener('input', () => applyNavFilter());
+
+  // 顶部 Tab + 搜索框固定在导航滚动区上方; 仅下方章节列表滚动。
+  const sidebarTop = el('div', { class: 'manual-sidebar-top' }, [
     sectionTabs,
     el('div', { class: 'manual-search-wrap' }, [searchInput]),
-    navEl,
-  );
+  ]);
+  sidebar.append(sidebarTop, navEl);
 
   // ---- Main content (rebuilt per page) ----
   const mobileToggle = button('目录', () => sidebar.classList.toggle('open'), {
@@ -143,8 +153,10 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
   main.append(el('div', { class: 'manual-main-top' }, [mobileToggle]), content);
 
   function updateActiveNav(page: ManualPage): void {
+    activeSection = page.section;
     for (const [id, a] of pageEls) a.classList.toggle('active', id === page.id);
-    for (const [sid, a] of sectionTabEls) a.classList.toggle('active', sid === page.section);
+    for (const [sid, btn] of sectionTabEls) btn.classList.toggle('active', sid === page.section);
+    applyNavFilter();
   }
 
   function renderPage(page: ManualPage): void {
@@ -277,7 +289,7 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
   // Initial page render + scroll the active nav item into view once.
   renderPage(currentPage);
   requestAnimationFrame(() => {
-    const active = sidebar.querySelector<HTMLElement>('.manual-nav-item.active');
+    const active = navEl.querySelector<HTMLElement>('.manual-nav-item.active');
     active?.scrollIntoView({ block: 'nearest' });
   });
 
