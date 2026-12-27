@@ -19,24 +19,48 @@ export function createWeatherBar(schedule: WeatherType[], maxTurns: number): Wea
     if (last && last.weather === w) last.turns += 1;
     else segments.push({ weather: w, turns: 1 });
   }
+  const segEls: { el: HTMLElement; start: number; end: number }[] = [];
   let startTurn = 1;
   for (const seg of segments) {
     const endTurn = startTurn + seg.turns - 1;
     const width = (seg.turns / maxTurns) * 100;
-    track.append(
-      el('div', {
-        class: `weather-seg weather-${seg.weather}`,
-        style: `width:${width}%`,
-        title: `${WEATHER_LABELS[seg.weather]} · 第 ${startTurn}-${endTurn} 回合`,
-      }),
-    );
+    const segEl = el('div', {
+      class: `weather-seg weather-${seg.weather}`,
+      style: `width:${width}%`,
+      'aria-label': `${WEATHER_LABELS[seg.weather]} · 第 ${startTurn}-${endTurn} 回合`,
+    });
+    segEls.push({ el: segEl, start: startTurn, end: endTurn });
+    track.append(segEl);
     startTurn = endTurn + 1;
   }
   track.append(cursor);
+  const tooltip = el('div', { class: 'weather-tooltip' });
   const wrap = el('div', { class: 'weather-bar' }, [
     el('div', { class: 'weather-bar-head' }, [currentLabel, turnLabel]),
     track,
+    tooltip,
   ]);
+
+  function clearHover(): void {
+    for (const s of segEls) s.el.classList.remove('is-hovered');
+    tooltip.classList.remove('show');
+  }
+
+  track.addEventListener('mousemove', (e) => {
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(0.999999, (e.clientX - rect.left) / rect.width));
+    const turn = Math.min(maxTurns, Math.floor(ratio * maxTurns) + 1);
+    const weather = weatherAt(schedule, turn);
+    for (const s of segEls) s.el.classList.toggle('is-hovered', turn >= s.start && turn <= s.end);
+    tooltip.textContent = `第 ${turn} 回合 · ${WEATHER_LABELS[weather]}`;
+    const wrapRect = wrap.getBoundingClientRect();
+    const half = 78;
+    const left = Math.max(half, Math.min(wrapRect.width - half, e.clientX - wrapRect.left));
+    tooltip.style.left = `${left}px`;
+    tooltip.classList.add('show');
+  });
+  track.addEventListener('mouseleave', clearHover);
 
   function setTurn(turn: number): void {
     const clamped = Math.max(0, Math.min(maxTurns, turn));

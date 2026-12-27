@@ -97,6 +97,18 @@ describe('限时挑战生成器与调度', () => {
       if (prev !== 'clear' && cur !== 'clear') expect(cur).toBe(prev);
     }
     expect(generateWeatherSchedule(seed)).toEqual(a.weather);
+    // 一局 0-4 次恶劣天气, 且可出现 0 次
+    const eventCounts: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      const sched = generateWeatherSchedule(Buffer.from([i, i + 1, i + 2]));
+      let events = 0;
+      for (let j = 0; j < sched.length; j++) {
+        if (sched[j] !== 'clear' && (j === 0 || sched[j - 1] === 'clear')) events += 1;
+      }
+      expect(events).toBeLessThanOrEqual(4);
+      eventCounts.push(events);
+    }
+    expect(eventCounts.some((c) => c === 0)).toBe(true);
   });
 
   it('周日 23:55 边界计算正确 (Asia/Shanghai)', () => {

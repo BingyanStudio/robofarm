@@ -116,19 +116,44 @@ function generateMap(seed: Buffer, preset: LimitedPreset): string[] {
   return rows;
 }
 
-/** 生成平滑天气: 晴朗开场, 恶劣天气片段之间至少隔一段晴朗, 不会直接雨→烈日 */
+/**
+ * 生成平滑天气: 最多 4 次非晴朗天气事件 (可为 0 次), 每次事件之间保留晴朗缓冲,
+ * 不会直接雨→烈日。
+ */
 export function generateWeatherSchedule(seed: Buffer, maxTurns = DEFAULT_MAX_TURNS): WeatherType[] {
   const rng = new SeededRng(Buffer.concat([seed, Buffer.from('weather')]));
+  const eventCount = rng.int(0, 4);
+  if (eventCount === 0) return Array<WeatherType>(maxTurns).fill('clear');
+  const adverse = WEATHER_TYPES.filter((w) => w !== 'clear');
+  const events = Array.from({ length: eventCount }, () => ({
+    weather: rng.pick(adverse),
+    turns: rng.int(20, 55),
+  }));
+  let remainingClear = maxTurns - events.reduce((sum, e) => sum + e.turns, 0);
+  // 事件之间至少 6 回合晴朗; 剩余晴朗回合随机分配到首尾与各间隔
+  const gaps = Array<number>(eventCount + 1).fill(0);
+  for (let i = 1; i < eventCount; i++) gaps[i] = 6;
+  remainingClear -= 6 * Math.max(0, eventCount - 1);
+  const weights = gaps.map(() => rng.next() + 0.15);
+  const weightSum = weights.reduce((a, b) => a + b, 0);
+  let assigned = 0;
+  for (let i = 0; i < gaps.length; i++) {
+    const add = Math.floor((remainingClear * weights[i]) / weightSum);
+    gaps[i] += add;
+    assigned += add;
+  }
+  gaps[gaps.length - 1] += remainingClear - assigned;
+
   const out: WeatherType[] = [];
   const push = (weather: WeatherType, turns: number): void => {
     for (let i = 0; i < turns && out.length < maxTurns; i++) out.push(weather);
   };
-  push('clear', rng.int(8, 18));
-  const adverse = WEATHER_TYPES.filter((w) => w !== 'clear');
-  while (out.length < maxTurns) {
-    push(rng.pick(adverse), rng.int(20, 50));
-    push('clear', rng.int(6, 16));
+  push('clear', gaps[0]);
+  for (let i = 0; i < events.length; i++) {
+    push(events[i].weather, events[i].turns);
+    push('clear', gaps[i + 1]);
   }
+  while (out.length < maxTurns) out.push('clear');
   return out.slice(0, maxTurns);
 }
 

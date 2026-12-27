@@ -1,5 +1,6 @@
 /* Weather timeline shown at the top of limited-challenge game canvas. */
 .weather-bar {
+  position: relative;
   flex: none;
   padding: 8px 12px 10px;
   background: var(--bg-raised);
@@ -52,6 +53,38 @@
 .weather-seg {
   height: 100%;
   min-width: 1px;
+  transition:
+    filter 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.weather-seg.is-hovered {
+  filter: brightness(1.55) saturate(1.25);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+  position: relative;
+  z-index: 1;
+}
+
+.weather-tooltip {
+  position: absolute;
+  top: calc(100% - 2px);
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: rgba(10, 14, 12, 0.96);
+  color: var(--text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 20;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.weather-tooltip.show {
+  opacity: 1;
 }
 
 .weather-seg.weather-clear {
