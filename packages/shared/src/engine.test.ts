@@ -684,7 +684,7 @@ describe('engine: 缺水次数动态计算', () => {
   });
 
   it('小麦: 缺水 2 次, 时机在种植时确定性随机选取 (回放可复现)', () => {
-    const w = single();
+    const w = createSingleWorld(300, 0x5eed1234);
     w.players[0].money = 100;
     stepTurn(w, actions([0, { type: 'plant', crop: CropType.Wheat }]));
     const crop = w.map[3][3].crop!;
