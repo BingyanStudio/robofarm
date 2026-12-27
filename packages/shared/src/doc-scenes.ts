@@ -866,15 +866,15 @@ export const DOC_SCENES: DocScene[] = [
     id: 'fertility-cycle',
     title: '肥力: 西瓜耗尽土地，紫云英使土地盐碱化',
     caption:
-      '左侧西瓜所在的土地初始肥力 5，收获后肥力 -1 变为沙地；右侧紫云英所在的土地初始肥力 7，收获后 +4 超过上限变为盐碱地。',
+      '两架无人机从上方移动到作物上后收割：左侧西瓜初始肥力 5，收获后 -1 变为沙地；右侧紫云英初始肥力 7，收获后 +4 超过上限变为盐碱地。',
     docIds: ['rule:肥力'],
-    maxTurns: 1,
+    maxTurns: 2,
     world: {
       mode: 'single',
       map: ['...', '...', '...'],
       drones: [
-        { player: 0, pos: [0, 1] },
-        { player: 0, pos: [2, 1] },
+        { player: 0, pos: [0, 0] },
+        { player: 0, pos: [2, 0] },
       ],
       crops: [
         { pos: [0, 1], type: CropType.Melon, state: CropState.Grown },
@@ -883,7 +883,13 @@ export const DOC_SCENES: DocScene[] = [
       fertility: { '0,1': 5, '2,1': 7 },
     },
     scripts: {
-      1: { 0: [{ type: 'harvest' }, { type: 'harvest' }] },
+      1: {
+        0: [
+          { type: 'move', to: [0, 1] },
+          { type: 'move', to: [2, 1] },
+        ],
+      },
+      2: { 0: [{ type: 'harvest' }, { type: 'harvest' }] },
     },
   },
 ];

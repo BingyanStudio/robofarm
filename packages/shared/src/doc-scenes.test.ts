@@ -217,12 +217,19 @@ describe('doc-scenes: 手册示例场景', () => {
     expect(tile?.type).toBe('soil');
     expect(tile?.fertility).toBe(2);
   });
-  it('肥力规则场景: 西瓜收获后变沙地, 紫云英收获后变盐碱地', async () => {
-    const sim = await simulateDocScene(docSceneById('fertility-cycle')!);
-    const last = sim.turns
-      .flat()
-      .filter((e) => e.type === 'snapshot')
-      .pop();
+  it('肥力规则场景: 无人机先向下移动到作物上再收割, 西瓜变沙地/紫云英变盐碱地', async () => {
+    const scene = docSceneById('fertility-cycle')!;
+    expect(scene.world.drones.map((d) => d.pos)).toEqual([
+      [0, 0],
+      [2, 0],
+    ]);
+    const sim = await simulateDocScene(scene);
+    const flat = sim.turns.flat();
+    expect(flat.filter((e) => e.type === 'move').map((e) => e.to)).toEqual([
+      [0, 1],
+      [2, 1],
+    ]);
+    const last = flat.filter((e) => e.type === 'snapshot').pop();
     const state = last?.type === 'snapshot' ? last.state : null;
     expect(state?.map[1][0].type).toBe('sand');
     expect(state?.map[1][2].type).toBe('salt');
