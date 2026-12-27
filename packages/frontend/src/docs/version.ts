@@ -19,6 +19,21 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: '3.1.0',
+    title: 'v3.1.0',
+    items: [
+      '## Bug 修复',
+      '修复新版本更新日志弹窗未自动弹出的问题: 版本检查改为等待初始路由挂载完成后再执行',
+      '## 封面演示',
+      '新增封面演示生成脚本: 可通过 bun run showcase 重新生成主菜单演示回放',
+      '主菜单封面演示改为经典农场地图, 种植草莓、葡萄和小麦, 展示浇水、施肥、充能、范围收割/种植等经典玩法',
+      '## 依赖升级',
+      'Bun 升级至 1.5.0, packageManager 同步更新',
+      'Express 升级至 5.3、Zod 升级至 4.6, 并适配 Express 5 的 SPA 回退路由',
+      'Vite 升级至 8.4, TypeScript 编译器升级至 7.1, esbuild / esbuild-wasm 升级至 0.28, @types/node 升级至 26',
+    ],
+  },
+  {
     version: '3.0.0',
     title: 'v3.0.0',
     items: [
