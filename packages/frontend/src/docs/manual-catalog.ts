@@ -96,7 +96,7 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
     nav.push({ id, section, title, pages: groupPages });
   };
 
-  // ---- 游戏内 API ----
+  // ---- 游戏 ----
   addGroup('overview', 'game', '概览', [
     {
       id: 'overview',
@@ -108,12 +108,29 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
       summary: DOC_OVERVIEW.paragraphs[0] ?? '',
       searchText: [DOC_OVERVIEW.title, ...DOC_OVERVIEW.paragraphs].join(' ').toLowerCase(),
     },
+    ...DOC_RULES.map((rs, i) => ({
+      id: `rule-${i}`,
+      section: 'game' as const,
+      groupId: 'overview',
+      groupTitle: '概览',
+      kind: 'rule' as const,
+      title: rs.title,
+      summary: rs.paragraphs[0] ?? '',
+      searchText: [rs.title, ...rs.paragraphs].join(' ').toLowerCase(),
+      rule: rs,
+    })),
   ]);
   addGroup(
     'operations',
     'game',
     '无人机操作',
     DOC_OPERATIONS.map((e) => makeEntryPage(e, 'operations', '无人机操作')),
+  );
+  addGroup(
+    'crops',
+    'game',
+    '作物',
+    cropDocEntries().map((e) => makeEntryPage(e, 'crops', '作物')),
   );
   addGroup(
     'functions',
@@ -126,28 +143,6 @@ function buildPages(): { pages: ManualPage[]; nav: ManualNavGroup[] } {
     'game',
     '数据类型',
     DOC_TYPES.map((e) => makeEntryPage(e, 'types', '数据类型')),
-  );
-  addGroup(
-    'crops',
-    'game',
-    '作物',
-    cropDocEntries().map((e) => makeEntryPage(e, 'crops', '作物')),
-  );
-  addGroup(
-    'rules',
-    'game',
-    '规则',
-    DOC_RULES.map((rs, i) => ({
-      id: `rule-${i}`,
-      section: 'game' as const,
-      groupId: 'rules',
-      groupTitle: '规则',
-      kind: 'rule' as const,
-      title: rs.title,
-      summary: rs.paragraphs[0] ?? '',
-      searchText: [rs.title, ...rs.paragraphs].join(' ').toLowerCase(),
-      rule: rs,
-    })),
   );
 
   // ---- 服务 (后端 API) ----
