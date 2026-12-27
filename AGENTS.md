@@ -295,8 +295,12 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 ## MCP 服务器 (游戏 API 文档)
 
 - **内容单一来源**: `shared/src/docs.ts` 存放全部 API 文档数据
-  (操作类/函数/类型/作物/规则), 前端右侧手册 (`api-manual.ts`) 与
-  后端 MCP 服务器 (`backend/src/mcp/server.ts`) 都从它生成, 改文档只改一处。
+  (操作类/函数/类型/作物/规则), 前端完整手册 (`docs/manual-catalog.ts` +
+  `screens/manual.ts`)、右侧快速索引 (`docs/quick-index.ts`) 与后端 MCP 服务器
+  (`backend/src/mcp/server.ts`) 都从它生成, 改文档只改一处。
+- **示例场景**: `shared/src/doc-scenes.ts` 定义手册内嵌小场景, 用真实 GameController
+  确定性模拟; 前端 `docs/scene-player.ts` 循环播放。改场景/新增场景需与
+  `DocEntry.sceneId` / `DOC_SCENES` 双向对应 (有测试校验)。
 - **传输 (仅 HTTP)**: streamable HTTP, Express `POST /mcp`
   (app.ts 的 mountMcp, 会话按 `Mcp-Session-Id` 管理,
   `onsessioninitialized` 时注册到 map —— 改会话逻辑小心)。

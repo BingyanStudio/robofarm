@@ -31,7 +31,7 @@
 
 你需要编写 `Typescript` 控制农业无人机，在限定的场地和回合数内，通过合理种植农作物，并利用农作物的布局与自身特殊性质来实现最大化收益。
 
-你可以在游戏内 ***右侧边栏*** 看到全部的无人机 API, 作物信息与规则。
+你可以在游戏内 ***右侧边栏*** 看到无人机操作与作物的快速索引；完整玩法、API 与后端接口文档在菜单的「文档」页 (`#/manual`)。
 
 游戏也提供全部的 **MCP** 功能与 **后端API**, 允许通过 Agent 或自动程序快速迭代农业策略。
 
@@ -213,7 +213,8 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 | `#/battle?roomId=:id&spectate=1` | 观战指定房间 |
 | `#/replay?id=:matchId` | 对局回放 |
 | `#/spectate` | 观战房间列表 |
-| `#/api-docs` | API 文档 |
+| `#/manual` | 完整文档（游戏内 API / 后端 API / 接入） |
+| `#/api-docs` | 兼容旧链接，重定向到 `#/manual` 后端 API 分区 |
 
 ### 后端 HTTP（默认 http://localhost:3001）
 
