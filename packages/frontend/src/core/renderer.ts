@@ -777,25 +777,6 @@ export class Renderer {
       // 整体变暗 (冷色调)
       ctx.fillStyle = 'rgba(4, 12, 26, 0.32)';
       ctx.fillRect(0, 0, w, h);
-      // 无人机发光
-      const s = TILE * this.scale;
-      for (const d of this.state.drones) {
-        const pos = this.animatedPosition(d.id, d.position);
-        const dx = this.rx(pos[0]);
-        const cx = this.ox + dx * s + s / 2;
-        const cy = this.oy + pos[1] * s + s / 2;
-        const pulse = 0.3 + 0.08 * Math.sin(t * 3 + d.id);
-        const glow = ctx.createRadialGradient(cx, cy, s * 0.05, cx, cy, s * 1.55);
-        glow.addColorStop(0, `rgba(235, 248, 255, ${(0.55 + pulse * 0.4).toFixed(3)})`);
-        glow.addColorStop(0.35, `rgba(160, 215, 255, ${(pulse * 0.75).toFixed(3)})`);
-        glow.addColorStop(1, 'rgba(120, 190, 255, 0)');
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(cx, cy, s * 1.55, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'source-over';
       // 雨滴粒子下落
       const count = Math.max(70, Math.round((w * h) / 9000));
       ctx.strokeStyle = 'rgba(190, 225, 255, 0.55)';
