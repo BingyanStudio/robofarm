@@ -20,6 +20,9 @@ scripts/          verify-browser-sandbox.js 等开发辅助脚本
 - 工具链完全使用 Bun: 唯一锁文件 `bun.lock`; 工作区脚本统一用
   `bun run --filter <pkg> <script>` 派发, CLI 用 `bun x --bun tsc/vite` 强制运行在
   Bun 上; 不要重新引入 npm/package-lock 或 Node 运行时依赖。
+- TypeScript 编译器为 TS 7 (`@typescript/native` 别名, `bun x --bun tsc` 实际调用
+  TS 7.1.2); `typescript` 依赖保留 6.0.x 仅作为 typescript-eslint 所需的经典 API,
+  不要在 typescript-eslint 支持 TS 7 前将其直接升级到 7。
 
 
 ## 命令
