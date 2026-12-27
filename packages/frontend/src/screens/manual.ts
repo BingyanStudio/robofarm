@@ -331,7 +331,11 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     const nodes: HTMLElement[] = [];
     if (page.groupId === 'crops') {
       const cfg = Object.values(CROPS).find((c) => c.name === entry.name);
-      const img = el('img', { class: 'manual-crop-icon', alt: '' });
+      const img = el('img', {
+        class: 'manual-crop-icon',
+        alt: '',
+        src: '/sprites/crop_placeholder.svg',
+      });
       if (cfg) {
         void loadSprites().then((s) => {
           const stages = s.crops[cfg.type];

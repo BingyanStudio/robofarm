@@ -63,7 +63,11 @@ function buildQuickContent(): { el: HTMLElement; setTab: (tab: QuickTab) => void
   const crops = el('div', { class: 'quick-crop-list' });
   for (const entry of cropDocEntries()) {
     const cfg = Object.values(CROPS).find((c) => c.name === entry.name);
-    const iconEl = el('img', { class: 'quick-crop-icon', alt: '' });
+    const iconEl = el('img', {
+      class: 'quick-crop-icon',
+      alt: '',
+      src: '/sprites/crop_placeholder.svg',
+    });
     if (cfg) {
       void loadSprites().then((s) => {
         const stages = s.crops[cfg.type];
