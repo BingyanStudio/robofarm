@@ -10,9 +10,11 @@
 
 ## 1. 登录鉴权
 
-根据 Github Oauth2 进行鉴权，以 Github 用户名为玩家名称记录玩家账号与数据
+支持 GitHub OAuth2 与 HUSTAPP OIDC 两种登录方式; 两者均未配置时进入开发模式 (自动登录 local-dev)。
+账号按 provider + subject 独立建号 (不自动合并), 登录成功后写入统一会话 Cookie (`robofarm_session`)。
+`GET /auth/providers` 返回各登录方式配置与可用性; GitHub 可用性来自后台连通性探测,
+不可达时前端禁用 GitHub 登录、MCP 提示改用 HUSTAPP。MCP 通过无状态 token (`login_finish`) 鉴权。
 
-API 根据实际情况确定即可
 
 
 ## 2. 单人排行榜
@@ -61,11 +63,19 @@ API 根据实际情况确定即可
   `VITE_MCP_BASE` 覆盖。
 - **内容**: 资源 `robofarm://docs/{overview|operations|functions|types|crops|rules|all}`;
   文档工具 `list_docs` / `get_doc(section)` / `get_crop(crop)` / `get_map(mode)`;
-  认证 `login_start` / `login_finish` (**无状态**: login_finish 返回 token,
-  需要鉴权的工具每次调用以 `token` 参数携带, 不绑定会话, 服务端不存会话态);
+  认证 `login_status` / `login_start(provider=github|hustapp)` / `login_finish`
+  (**无状态**: login_finish 返回 token, 需要鉴权的工具每次调用以 `token` 参数携带,
+  不绑定会话, 服务端不存会话态)。`ListTools` 的 `login_start` 描述与 `login_start`
+  返回结果会根据 `githubHealthStatus()` 实时给出 GitHub 是否可用 (检测中/不可用原因),
+  并提示在不可用时改用 HUSTAPP; `login_status` 返回 `getAuthProviders()` 的完整状态。
+  HUSTAPP 的 MCP 登录使用数据库 `hustapp_login_transactions` 暂存 PKCE 事务,
+  `/auth/hustapp/callback` 无 Cookie 时也能取回 verifier/nonce 并 `setLoginToken`。
   通用代理 `api_call` (同样以 `token` 参数鉴权);
   后端 API 封装工具 (按路由逐个添加): 单人 `single_validate` / `single_validate_status` /
   `single_history` / `single_leaderboard` (公开, token 可选标记 me) / `single_replay(id)`,
+  限时挑战 `limited_current` / `limited_validate(code)` / `limited_validate_status(season?)` /
+  `limited_leaderboard(season?, token?)` / `limited_history(season?, token)` /
+  `limited_replay(id, run?)`,
   竞技 `combat_state` / `combat_upload` / `combat_list` / `combat_start(opponentId)` /
   `combat_room` (公开) / `combat_history` / `combat_replay(id)`; Prompt `write_player_code`。
 - **HTTP 与 MCP 共用调度**: `services/api.ts` 的 `dispatchApi(method, path, user, body)`
@@ -78,11 +88,13 @@ API 根据实际情况确定即可
 
 ## 后端 API 速览
 
-- `GET /limited/current`, `POST/GET /limited/validate`, `GET /limited/leaderboard` — 限时挑战 (每周挑战/特殊活动, 统一抽象; 调度/事件导入/结算见 services/limited-*.ts)
+- `GET /limited/current`, `POST/GET /limited/validate`, `GET /limited/leaderboard`, `GET /limited/history?season=` (本人限时提交历史含记录 id), `GET /limited/replay/:id?run=` (仅本人且 challenge_id=limited) — 限时挑战 (每周挑战/特殊活动, 统一抽象; 调度/事件导入/结算见 services/limited-*.ts)
 - `GET /profile` (个人信息: 用户资料、单人挑战当前最佳/排名/奖牌/历史归档、多人胜负与胜率; 需登录)
 - `GET /auth/me`, `GET /auth/providers`, `GET /auth/github[/callback]`, `GET /auth/hustapp[/callback]`
   (GitHub OAuth + HUSTAPP OIDC; 两者均未配置时 dev 模式)。GitHub 后台定期探测可达性, `/auth/providers`
-  暴露状态; 不可达时前端禁用 GitHub 登录。登录身份按 provider + subject 独立建号, GitHub/HUSTAPP 不合并。
+  暴露状态; 不可达时前端禁用 GitHub 登录, MCP `login_start` 描述/返回与 `login_status` 同步提示。
+  登录身份按 provider + subject 独立建号, GitHub/HUSTAPP 不合并。MCP HUSTAPP 登录不依赖 Cookie:
+  `hustapp_login_transactions` 表按 state 暂存 PKCE 事务供回调领取, 回调后仍写入 `login_tokens` 供 `login_finish`。
 - 单人: `GET/POST /single/validate` (busy/progress/score/error/runs; 规则完全确定,
   服务器只完整执行一局, score 即该局得分, runs 只有 1 项, 回放一份入库; 沿用
   scores/replays 数组载荷兼容排行榜筛选与历史多局记录; 全局并发上限

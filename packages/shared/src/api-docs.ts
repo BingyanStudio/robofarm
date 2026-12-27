@@ -39,7 +39,7 @@ export interface ApiDocGroup {
 /** 通用约定 (页面顶部展示; Base URL 由接入方动态补充) */
 export const API_DOC_CONVENTIONS: string[] = [
   '请求与响应均为 application/json (除特殊说明外)',
-  '认证: Cookie 会话 (robofarm_session); GitHub 与 HUSTAPP 均未配置时为开发模式, 自动登录本地账号',
+  '认证: HTTP 使用 Cookie 会话 (robofarm_session); MCP 使用 login_finish 返回的 token 参数; GitHub 与 HUSTAPP 均未配置时为开发模式, 自动登录本地账号',
   '需要登录的接口在未登录时返回 401 {"error":"unauthorized"}',
   '非 2xx 响应体统一为 {"error": string}',
 ];
@@ -70,7 +70,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/auth/providers',
         title: '登录方式状态',
         description:
-          '返回各登录方式的配置与可用性: devMode、providers.github (configured/available/checking/lastCheckedAt/error)、providers.hustapp。GitHub 不可达时 available=false, 前端据此禁用 GitHub 登录。',
+          '返回各登录方式的配置与可用性: devMode、providers.github (configured/available/checking/lastCheckedAt/error)、providers.hustapp。GitHub 可用性来自后端最近的连通性探测, 不可达时 available=false, 前端与 MCP 据此提示/禁用 GitHub 登录。',
         responses: [
           {
             code: '200',
@@ -152,7 +152,8 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
   {
     id: 'limited',
     title: '限时挑战 Limited',
-    description: '每周挑战与特殊活动共用的限时挑战接口 (地图/天气/验证/排行榜)。',
+    description:
+      '每周挑战与特殊活动共用的限时挑战接口 (地图/天气/验证/排行榜/提交历史与回放下载)。',
     endpoints: [
       {
         method: 'GET',
@@ -170,6 +171,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       {
         method: 'POST',
         path: '/limited/validate',
+        auth: true,
         title: '提交限时挑战验证',
         description:
           '提交代码到当前开放的限时挑战; 23:55 关闭后返回 409。成功返回 seasonId, 用 GET /limited/validate?season=<id> 查询进度。',
@@ -183,9 +185,10 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       {
         method: 'GET',
         path: '/limited/validate',
+        auth: true,
         title: '查询限时挑战验证状态',
         description:
-          '查询当前用户指定 season 的验证进度与结果: busy/progress/score/error/runs/seasonId。',
+          '查询当前用户指定 season 的验证进度与结果: busy/progress/score/error/runs/seasonId; 不传 season 时查询当前活动/结算中的挑战。',
         responses: [
           {
             code: '200',
@@ -204,6 +207,37 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
             code: '200',
             body: '{ "seasonId": "weekly-2026-12-27", "title": "每周挑战", "ended": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "me": false } ] }',
           },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/limited/history',
+        auth: true,
+        title: '限时挑战提交历史',
+        description:
+          '当前用户的限时挑战提交历史 (含每周挑战/特殊活动): id / seasonId / score / error / runs / has_replay / created_at; 可传 ?season=<id> 过滤赛期, 缺省返回最近全部限时挑战提交。记录 id 可用于 /limited/replay/:id。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "entries": [ { "id": 12, "seasonId": "weekly-2026-12-27", "score": 1200, "error": null, "runs": [1200], "has_replay": true, "created_at": 1720000000000 } ] }',
+          },
+          { code: '401', body: '{ "error": "unauthorized" }' },
+        ],
+      },
+      {
+        method: 'GET',
+        path: '/limited/replay/:id',
+        auth: true,
+        title: '下载限时挑战回放',
+        description:
+          '下载某条限时挑战提交的回放文件 (ReplayFile JSON, 仅本人且必须为 challenge_id=limited 的记录)。新提交保存 1 份回放 (run 缺省 0); 多局记录可携带 ?run=N 取第 N 局 (0 起)。',
+        responses: [
+          {
+            code: '200',
+            body: '回放文件 (JSON, ReplayFile 格式, 含 challenge/season 快照)',
+            note: 'id: 限时挑战提交记录 id (见 GET /limited/history), run: 局序号 (从 0 起, 缺省 0)',
+          },
+          { code: '404', body: '{ "error": "记录不存在" }' },
         ],
       },
     ],
@@ -414,7 +448,7 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/mcp',
         title: 'MCP 接入',
         description:
-          '向任意 AI Agent 提供游戏 API 文档、GitHub 登录与后端 API 代理。工具: list_docs / get_doc / get_crop / get_map / login_start / login_finish / api_call。GET 返回 405 提示, DELETE 关闭会话。',
+          '向任意 AI Agent 提供游戏文档与后端 API 工具。工具: 文档 list_docs / get_doc / get_crop / get_map; 登录 login_status / login_start / login_finish; 通用代理 api_call; 单人 single_validate / single_validate_status / single_history / single_leaderboard / single_replay; 限时挑战 limited_current / limited_validate / limited_validate_status / limited_leaderboard / limited_history / limited_replay; 竞技 combat_state / combat_upload / combat_list / combat_start / combat_room / combat_history / combat_replay; Prompt write_player_code。login_start 的工具描述与返回结果会实时反映后端 GitHub 连通性探测状态。GET 返回 405 提示, DELETE 关闭会话。',
         headers: [
           'Content-Type: application/json',
           'MCP-Protocol-Version',
@@ -425,14 +459,44 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
       },
       {
         method: 'TOOL',
-        path: 'mcp: login_start / login_finish',
-        title: 'MCP GitHub 登录',
+        path: 'mcp: login_status',
+        title: 'MCP 登录方式状态',
         description:
-          'login_start 返回 GitHub 授权地址与 state (开发模式 dev: true); 浏览器完成授权后 login_finish(state) 领取会话令牌, 之后 api_call 自动携带认证。',
+          '返回 devMode 与 providers.github / providers.hustapp (configured / available / checking / lastCheckedAt / error)。GitHub 是否可用以后端最近的连通性探测结果为准; Agent 应先调用此工具或读取 login_start 描述, 在 GitHub 不可用时改用 HUSTAPP。',
         responses: [
           {
             code: 'ok',
-            body: 'login_start: { authorizeUrl, state, dev } | login_finish: 登录成功',
+            body: '{ "devMode": false, "providers": { "github": { "configured": true, "available": false, "checking": false, "lastCheckedAt": 1720000000000, "error": "https://github.com 请求超时" }, "hustapp": { "configured": true, "available": true, "checking": false, "lastCheckedAt": null, "error": null } } }',
+          },
+        ],
+      },
+      {
+        method: 'TOOL',
+        path: 'mcp: login_start / login_finish',
+        title: 'MCP 登录 (GitHub / HUSTAPP)',
+        description:
+          'login_start({ provider?: "github" | "hustapp" }) 返回对应授权地址与 state (缺省 github; 开发模式返回 dev: true)。login_start 的返回结果包含当前 providers 状态; 若 GitHub 连通性探测失败会返回错误并提示改用 provider=hustapp。浏览器完成授权后调用 login_finish(state) 领取 token (10 分钟内有效), 之后需要鉴权的工具调用以 token 参数传入 (不绑定会话)。',
+        responses: [
+          {
+            code: 'ok',
+            body: 'login_start: { provider, authorizeUrl, state, dev, providers } | login_finish: { ok: true, token }',
+          },
+          {
+            code: 'error',
+            body: '{ "provider": "github", "error": "GitHub 暂时不可用: ...", "providers": { ... }, "hint": "..." }',
+          },
+        ],
+      },
+      {
+        method: 'TOOL',
+        path: 'mcp: limited_*',
+        title: 'MCP 限时挑战工具',
+        description:
+          '限时挑战/每周挑战专用工具: limited_current() 获取当前挑战; limited_validate(code, token) 提交代码; limited_validate_status(token, season?) 查询进度; limited_leaderboard(token?, season?) 查看排行榜; limited_history(token, season?) 列出提交历史 (含记录 id 与 has_replay); limited_replay(id, token, run?) 下载回放。也可用 api_call 访问对应 HTTP 路径。',
+        responses: [
+          {
+            code: 'ok',
+            body: '提交: { ok: true, seasonId } | 历史: { entries: [ { id, seasonId, score, runs, has_replay, ... } ] } | 回放: ReplayFile JSON',
           },
         ],
       },
@@ -441,9 +505,12 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: 'mcp: api_call',
         title: 'MCP 后端 API 代理',
         description:
-          '通用代理: 任意 method + 相对路径 + JSON body 调用后端全部 HTTP API, 返回 { status, data }。已登录会话自动携带会话 Cookie。',
-        headers: ['参数: method (GET/POST/PUT/DELETE), path (相对路径), body (JSON, 可选)'],
-        request: '{ "method": "POST", "path": "/single/validate", "body": { "code": "..." } }',
+          '通用代理: 任意 method + 相对路径 + JSON body 调用与 HTTP 共用调度的后端 API, 返回 { status, data }。访问需鉴权接口时以 token 参数携带登录凭证 (login_finish 返回); 不会自动携带会话 Cookie。',
+        headers: [
+          '参数: method (GET/POST/PUT/DELETE), path (相对路径), body (JSON, 可选), token (登录凭证, 可选)',
+        ],
+        request:
+          '{ "method": "POST", "path": "/limited/validate", "body": { "code": "..." }, "token": "..." }',
         responses: [{ code: 'ok', body: '{ "status": 200, "data": { ... } }' }],
       },
     ],
@@ -548,7 +615,8 @@ export function llmTxt(baseUrl?: string): string {
 本文件由游戏内全部文档章节与后端 API 文档拼接而成, 供 AI / 机器人直接读取。
 
 - 网页版 API 文档: GET {BASE_URL}/api-docs (Markdown) 或前端 /#/api-docs
-- MCP (streamable HTTP): POST {BASE_URL}/mcp
+- MCP (streamable HTTP): POST {BASE_URL}/mcp; 登录前先调用 login_status 查看 GitHub / HUSTAPP 可用性, 再用 login_start(provider=github|hustapp) → 浏览器授权 → login_finish(state) 领取 token
+- 限时挑战: GET /limited/current, POST/GET /limited/validate, GET /limited/leaderboard, GET /limited/history, GET /limited/replay/:id
 - 玩家 API 文档章节: overview / operations / functions / types / crops / rules
 
 ---
