@@ -366,6 +366,23 @@ export function userRank(
   return { name: row.name, score: row.score, rank };
 }
 
+/** 按用户 id 查询其最佳成绩与竞争排名 (当前登录者排行榜粘性行使用) */
+export function userRankById(
+  userId: number,
+  challengeId = 'classic',
+  seasonId = 'all-time',
+): { name: string; score: number; rank: number } | null {
+  const best = getSingleBest(userId, challengeId, seasonId);
+  if (!best) return null;
+  const user = getUserById(userId);
+  if (!user) return null;
+  return {
+    name: userDisplayName(user),
+    score: best.bestScore,
+    rank: singleRankForScore(best.bestScore, challengeId, seasonId),
+  };
+}
+
 export function upsertUserByLogin(login: string, githubId: number | null = null): UserRow {
   const d = getDb();
   const existing = d.prepare('SELECT * FROM users WHERE github_login = ?').get(login) as unknown as

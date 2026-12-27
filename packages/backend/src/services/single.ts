@@ -9,6 +9,7 @@ import {
   getSingleSubmission,
   ensureCwd,
   userRank,
+  userRankById,
   listLeaderboardSnapshots,
   LEADERBOARD_VERSION,
 } from '../db';
@@ -174,20 +175,32 @@ export function singleHistory(userId: number) {
 
 export function singleLeaderboard(userId: number | null) {
   // 历次大版本的冻结排行榜 + 当前版本的实时榜 (前端以 Tab 展示)
-  const live = leaderboard(50).map((e) => ({
-    name: e.name,
-    score: e.score,
-    me: e.user_id === userId,
-  }));
+  const raw = leaderboard(50);
+  let prevScore: number | null = null;
+  let prevRank = 0;
+  const live = raw.map((e, i) => {
+    const rank = prevScore !== null && e.score === prevScore ? prevRank : i + 1;
+    prevScore = e.score;
+    prevRank = rank;
+    return {
+      name: e.name,
+      score: e.score,
+      rank,
+      me: e.user_id === userId,
+    };
+  });
   const tabs = listLeaderboardSnapshots().map((s) => ({
     version: s.version,
-    entries: (JSON.parse(s.payload) as { name: string; score: number }[]).map((e) => ({
+    current: false,
+    entries: (JSON.parse(s.payload) as { name: string; score: number }[]).map((e, i) => ({
       ...e,
+      rank: i + 1,
       me: false,
     })),
   }));
-  tabs.push({ version: LEADERBOARD_VERSION, entries: live });
-  return { tabs };
+  tabs.push({ version: LEADERBOARD_VERSION, current: true, entries: live });
+  const viewer = userId != null ? userRankById(userId) : null;
+  return { tabs, viewer };
 }
 
 /** 指定玩家在当前版本的得分与全榜名次 */
