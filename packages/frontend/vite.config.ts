@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: {
         '/auth': backendTarget,
+        '/profile': backendTarget,
         '/single': backendTarget,
         '/combat': backendTarget,
         '/mcp': backendTarget,

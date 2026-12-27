@@ -93,7 +93,7 @@
 }
 
 .user-card.user-on {
-  cursor: default;
+  cursor: pointer;
 }
 
 .user-avatar {

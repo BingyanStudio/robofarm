@@ -27,6 +27,7 @@
 @import './styles/screens/game.css';
 @import './styles/screens/match.css';
 @import './styles/screens/api-docs.css';
+@import './styles/screens/profile.css';
 @import './styles/screens/manual.css';
 @import './styles/screens/replay.css';
 @import './styles/screens/single-menu.css';

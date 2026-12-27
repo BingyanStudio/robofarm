@@ -3,33 +3,36 @@
 import { el } from './ui';
 import { fetchUser } from '../core/net';
 import { openLoginModal } from './login-modal';
-
-/** Deterministic hue from a username, so the same user always gets the same avatar color. */
-function hueOf(name: string): number {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
-  return h;
-}
+import { avatarNode } from './avatar';
 
 /** Build a signed-in avatar card (GitHub avatar or initial tile + name + optional dev badge). */
 function signedIn(name: string, dev: boolean, avatar: string | null | undefined): HTMLElement {
-  const avatarNode = avatar
-    ? el('img', {
-        class: 'user-avatar user-avatar-img',
-        src: avatar,
-        alt: name,
-        referrerpolicy: 'no-referrer',
-      })
-    : el('span', {
-        class: 'user-avatar',
-        text: (name[0] ?? '?').toUpperCase(),
-        style: `background: hsl(${hueOf(name)} 42% 38%)`,
-      });
+  const avatarEl = avatarNode(name, avatar);
   const info = el('span', { class: 'user-card-meta' }, [
     el('span', { class: 'user-name', text: name }),
   ]);
   if (dev) info.append(el('span', { class: 'user-dev', text: '本地' }));
-  return el('span', { class: 'user-card user-on' }, [avatarNode, info]);
+  const card = el(
+    'span',
+    {
+      class: 'user-card user-on',
+      title: '查看个人信息',
+      role: 'button',
+      tabindex: '0',
+    },
+    [avatarEl, info],
+  );
+  const openProfile = (): void => {
+    location.hash = '#/profile';
+  };
+  card.addEventListener('click', openProfile);
+  card.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openProfile();
+    }
+  });
+  return card;
 }
 
 /** Build a signed-out card that opens the login provider chooser. */

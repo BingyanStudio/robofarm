@@ -72,6 +72,7 @@ const NAVIGATE: Record<string, ScreenLoader> = {
     const { battleScreen } = await import('./screens/battle');
     return (root) => battleScreen(root, p);
   },
+  profile: async () => (await import('./screens/profile')).profileScreen,
   replay: async (p) => {
     const { replayScreen } = await import('./screens/replay');
     return (root) => replayScreen(root, p);

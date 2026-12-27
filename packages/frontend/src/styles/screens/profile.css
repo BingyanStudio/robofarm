@@ -1,0 +1,457 @@
+/* Profile page: user header, single challenge cards with medals, combat stats. */
+
+.profile-page {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.profile-loading {
+  padding: 32px 20px;
+}
+
+.profile-header-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--bg-surface), var(--bg-raised));
+}
+
+.profile-avatar {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  font-weight: 700;
+  color: #fff7e6;
+  flex: none;
+  border: 3px solid var(--border-strong);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.profile-avatar-img {
+  object-fit: cover;
+  background: var(--border-strong);
+}
+
+.profile-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-name {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.profile-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-chip);
+  color: var(--text-muted);
+}
+
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.profile-section-title {
+  margin: 0;
+  font-size: 19px;
+  color: var(--text-primary);
+}
+
+.profile-section-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.profile-card {
+  padding: 18px 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-card-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.profile-card-kind {
+  font-size: 11px;
+  color: var(--text-faint);
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+.profile-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.profile-score-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.profile-score-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-score-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 36px;
+  line-height: 1.05;
+  font-weight: 700;
+  color: var(--accent-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-score-unit {
+  font-size: 20px;
+  color: var(--text-muted);
+}
+
+.profile-score-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.profile-empty p {
+  margin: 0;
+}
+
+.profile-empty-inline {
+  margin-top: -2px;
+}
+
+.profile-history {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-history-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.profile-history-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+
+.profile-history-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profile-history-label {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.profile-history-period {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.profile-history-score {
+  color: var(--accent-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-history-rank {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.profile-combat-card {
+  gap: 18px;
+}
+
+.profile-combat-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.profile-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+.profile-stat-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profile-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-stat-win .profile-stat-value {
+  color: var(--accent-border);
+}
+
+.profile-stat-loss .profile-stat-value {
+  color: var(--danger-text);
+}
+
+.profile-winrate-bar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-log);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.profile-winrate-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-border));
+}
+
+.profile-login-prompt {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.profile-login-prompt p {
+  margin: 0;
+}
+
+/* ---------- Medal badge ---------- */
+
+.medal {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 72px;
+  flex: none;
+}
+
+.medal-gold {
+  --medal-light: #fff4b8;
+  --medal-main: #f5c542;
+  --medal-dark: #9c6b0a;
+  --medal-ink: #7a4d00;
+  --medal-glow: rgba(245, 197, 66, 0.35);
+}
+
+.medal-silver {
+  --medal-light: #f5f7fa;
+  --medal-main: #b9c3cc;
+  --medal-dark: #636f7a;
+  --medal-ink: #47515a;
+  --medal-glow: rgba(185, 195, 204, 0.32);
+}
+
+.medal-bronze {
+  --medal-light: #ffd6aa;
+  --medal-main: #cc7a36;
+  --medal-dark: #7f4014;
+  --medal-ink: #64300d;
+  --medal-glow: rgba(204, 122, 54, 0.32);
+}
+
+.medal-ribbon {
+  width: 28px;
+  height: 22px;
+  margin-bottom: -12px;
+  background: linear-gradient(90deg, var(--medal-dark), var(--medal-main), var(--medal-dark));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3));
+}
+
+.medal-disc {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--medal-light);
+  background: radial-gradient(
+    circle at 35% 28%,
+    var(--medal-light),
+    var(--medal-main) 55%,
+    var(--medal-dark)
+  );
+  box-shadow:
+    0 4px 14px var(--medal-glow),
+    inset 0 0 0 3px color-mix(in srgb, var(--medal-dark) 35%, transparent);
+  position: relative;
+  z-index: 1;
+}
+
+.medal-star {
+  font-size: 25px;
+  line-height: 1;
+  color: var(--medal-ink);
+  text-shadow: 0 1px 0 var(--medal-light);
+}
+
+.medal-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--medal-main);
+  letter-spacing: 0.04em;
+}
+
+.medal-small {
+  min-width: auto;
+}
+
+.medal-small .medal-ribbon {
+  width: 16px;
+  height: 13px;
+  margin-bottom: -8px;
+}
+
+.medal-small .medal-disc {
+  width: 30px;
+  height: 30px;
+  border-width: 2px;
+}
+
+.medal-small .medal-star {
+  font-size: 14px;
+}
+
+.medal-small .medal-label {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .profile-page {
+    padding: 16px 12px 36px;
+  }
+
+  .profile-header-card {
+    padding: 16px;
+  }
+
+  .profile-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 26px;
+  }
+
+  .profile-name {
+    font-size: 21px;
+  }
+
+  .profile-score-value {
+    font-size: 30px;
+  }
+
+  .profile-combat-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .profile-stat {
+    padding: 9px;
+  }
+
+  .profile-stat-value {
+    font-size: 20px;
+  }
+
+  .profile-history-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .profile-history-rank {
+    grid-column: 1 / -1;
+    padding-left: 0;
+  }
+}
