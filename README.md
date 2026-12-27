@@ -233,6 +233,7 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 | `GET /auth/hustapp` | 跳转 HUSTAPP OIDC 授权页（授权码 + PKCE） |
 | `GET /auth/hustapp/callback` | HUSTAPP OIDC 回调，建立会话并跳回前端 |
 | `GET /auth/me` | 当前登录用户 `{ user: { id, name, dev, avatar } }`；未登录返回 401 |
+| `GET /profile` | 个人信息页数据：用户资料、单人挑战当前最佳成绩/奖牌/历史赛期、多人胜负与胜率（需登录） |
 
 **单人种植**（除排行榜与配置外均需登录）
 

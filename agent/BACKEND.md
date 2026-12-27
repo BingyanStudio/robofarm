@@ -78,6 +78,7 @@ API 根据实际情况确定即可
 
 ## 后端 API 速览
 
+- `GET /profile` (个人信息: 用户资料、单人挑战当前最佳/排名/奖牌/历史归档、多人胜负与胜率; 需登录)
 - `GET /auth/me`, `GET /auth/providers`, `GET /auth/github[/callback]`, `GET /auth/hustapp[/callback]`
   (GitHub OAuth + HUSTAPP OIDC; 两者均未配置时 dev 模式)。GitHub 后台定期探测可达性, `/auth/providers`
   暴露状态; 不可达时前端禁用 GitHub 登录。登录身份按 provider + subject 独立建号, GitHub/HUSTAPP 不合并。

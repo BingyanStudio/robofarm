@@ -128,6 +128,28 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
     ],
   },
   {
+    id: 'profile',
+    title: '个人信息 Profile',
+    description: '个人信息页数据: 用户资料、单人挑战成绩与奖牌、多人战绩。',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/profile',
+        auth: true,
+        title: '个人信息',
+        description:
+          '返回当前登录用户的头像昵称、单人各挑战当前最佳成绩/排名/奖牌及历史赛期记录、多人胜负与胜率。current 无成绩时为 null; history 预留给每周挑战等已结束赛期。',
+        responses: [
+          {
+            code: '200',
+            body: '{ "user": { "id": 1, "name": "alice", "avatar": null, "dev": false }, "single": { "challenges": [ { "id": "classic", "title": "种植挑战", "kind": "classic", "current": { "seasonId": "all-time", "bestScore": 1200, "rank": 2, "medal": "silver", "submissions": 4, "updatedAt": 1720000000000 }, "history": [] } ] }, "combat": { "wins": 5, "losses": 3, "total": 8, "winRate": 0.625 } }',
+          },
+          { code: '401', body: '{ "error": "unauthorized" }' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'single',
     title: '单人种植 Single',
     description: '代码提交、验证状态、历史、排行榜与回放下载。',
