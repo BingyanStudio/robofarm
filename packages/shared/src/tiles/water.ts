@@ -4,6 +4,7 @@ import { BaseTile } from './base';
 
 export class Water extends BaseTile {
   readonly type = TileType.Water;
+  readonly description = '含水的地块，无人机可以在这里取水；适合种植荷花、水仙等水生作物。';
   readonly name = '水池';
   readonly canCollectWater = true;
   readonly sprite = 'water';

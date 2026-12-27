@@ -1,13 +1,18 @@
 // 游戏 API 文档的单一事实来源 (shared)。
 // 前端右侧手册与后端 MCP 服务器都从这里生成内容, 保证两边一致。
-import { CROPS, CHANGEABLE_TILE_TYPES, TILES } from './registry';
+import { CROPS, CHANGEABLE_TILE_TYPES, TILES, plantableTiles } from './registry';
+import { TileType } from './types';
 import {
   DRONE_LIMIT,
   MAX_ENERGY,
   MAX_WATER,
+  CHARGE_GAIN,
+  FERTILIZE_GAIN,
   NEW_DRONE_COST,
   START_MONEY,
   CHANGE_TILE_COST,
+  INITIAL_TILE_FERTILITY,
+  MAX_TILE_FERTILITY,
 } from './config';
 
 export interface DocEntry {
@@ -390,28 +395,70 @@ export const DOC_TYPES: DocEntry[] = [
   },
 ];
 
+/** 拥有特殊机制的作物 → 示例场景 id */
+const CROP_SCENES: Record<string, string> = {
+  shiitake: 'crop-shiitake',
+  milk_vetch: 'crop-milk_vetch',
+  daffodil: 'crop-daffodil',
+  cactus: 'crop-cactus',
+};
+
 /** 作物图鉴条目 (数据来自注册表, 供前端手册与 MCP 共用) */
 export function cropDocEntries(): DocEntry[] {
-  return Object.values(CROPS).map((cfg) => ({
-    id: `crop-${cfg.type}`,
-    name: cfg.name,
-    summary: cfg.description,
-    def: `代码名: \`${cfg.type}\``,
-    desc: cfg.description,
-    params: [
-      `成本: ${cfg.plantCost}`,
-      `收获: ${cfg.value}`,
-      `成熟: ${cfg.growCyclesBase} 回合`,
-      cfg.thirstCountBase === 0 ? '需水: 无需浇水' : `需水: ${cfg.thirstCountBase} 次`,
-      `可种在: ${cfg.canPlantDesc}`,
-      // 肥力消耗: 0 不显示; 负数 = 恢复肥力
-      cfg.fertilityCost === 0
-        ? null
-        : cfg.fertilityCost < 0
-          ? `肥力: 恢复 ${-cfg.fertilityCost}`
-          : `肥力: 消耗 ${cfg.fertilityCost}`,
-    ].filter((p): p is string => p !== null),
-  }));
+  return Object.values(CROPS).map((cfg) => {
+    const sceneId = CROP_SCENES[cfg.type];
+    return {
+      id: `crop-${cfg.type}`,
+      name: cfg.name,
+      summary: cfg.description,
+      ...(sceneId ? { sceneId } : {}),
+      def: `代码名: \`${cfg.type}\``,
+      desc: cfg.description,
+      params: [
+        `成本: ${cfg.plantCost}`,
+        `收获: ${cfg.value}`,
+        `成熟: ${cfg.growCyclesBase} 回合`,
+        cfg.thirstCountBase === 0 ? '需水: 无需浇水' : `需水: ${cfg.thirstCountBase} 次`,
+        `可种在: ${cfg.canPlantDesc}`,
+        // 肥力消耗: 0 不显示; 负数 = 恢复肥力
+        cfg.fertilityCost === 0
+          ? null
+          : cfg.fertilityCost < 0
+            ? `肥力: 恢复 ${-cfg.fertilityCost}`
+            : `肥力: 消耗 ${cfg.fertilityCost}`,
+      ].filter((p): p is string => p !== null),
+    };
+  });
+}
+
+/** 地块图鉴条目 (类似作物图鉴; 供前端手册共用) */
+export function tileDocEntries(): DocEntry[] {
+  const crops = Object.values(CROPS);
+  return Object.values(TILES).map((cfg) => {
+    const plantable = crops.filter((c) => plantableTiles(c).includes(cfg.type)).map((c) => c.name);
+    const params = [
+      `生长周期倍率: ×${cfg.growthFactor}`,
+      `浇水次数倍率: ×${cfg.thirstFactor}`,
+      cfg.canCollectWater ? '可取水: 可以' : '可取水: 不可以',
+      `可种作物: ${plantable.length > 0 ? plantable.join(' / ') : '无'}`,
+    ];
+    if (cfg.type === TileType.Soil) {
+      params.push(
+        `肥力: 初始 ${INITIAL_TILE_FERTILITY} / 上限 ${MAX_TILE_FERTILITY}`,
+        '转化: 肥力 < 0 → 沙地；肥力 > 上限 → 盐碱地',
+      );
+    }
+    if (cfg.type === TileType.Sand) params.push('来源: 土地肥力过低时沙漠化形成');
+    if (cfg.type === TileType.Salt) params.push('来源: 土地肥力过高时盐碱化形成');
+    return {
+      id: `tile-${cfg.type}`,
+      name: cfg.name,
+      summary: cfg.description,
+      def: `地块代码: \`${cfg.type}\``,
+      desc: cfg.description,
+      params,
+    };
+  });
 }
 
 export interface DocParagraphSection {
@@ -419,107 +466,67 @@ export interface DocParagraphSection {
   paragraphs: string[];
 }
 
-/** 规则/机制说明 (Markdown 段落) */
+/** 规则/机制说明 (Markdown 段落, 面向玩家) */
 export const DOC_RULES: DocParagraphSection[] = [
   {
     title: '回合制',
     paragraphs: [
-      '游戏按 *回合* 推进。每一回合, 所有场上的无人机同时执行代码, 通过函数返回值来执行指定操作。',
-      '代码的执行时间被限制在 `0.4s` 内。超时、报错或内存超出限制时, 将跳过该回合。',
-      '如果两台无人机的操作有冲突 (例如, 尝试移动到同一个格子上), 则 run() 执行耗时更短的无人机优先; 耗时相同则按全局无人机 id 升序。实时结果受运行环境影响, 回放按文件记录的每回合抢先顺序确定性重演。',
+      '游戏按 *回合* 推进：每个回合，你会为场上的每架无人机各执行一次 `run(droneId)`，它返回本回合要执行的一个操作。',
+      '所有无人机的操作在回合结束时同时生效，你需要提前规划好走位与行动顺序。',
+      '如果多架无人机争抢同一格，则执行耗时更短的无人机抢先；耗时相同则按无人机编号决定。回放会按当时的抢先顺序重演。',
+      '每回合的代码需要在 **0.4 秒** 内完成。超时、报错或内存超限都会导致本局提前结束。',
     ],
   },
   {
     title: '无人机',
     paragraphs: [
-      '无人机是玩家通过编程控制的 **主要单位**。场上同时可存在**多个**无人机。',
-      '无人机通过 **API函数** 访问当前游戏内的各个信息, 包括 **地块，作物，其他无人机，回合数，金钱** 等, 具体请查询 **API函数** 章节',
-      '无人机在 `run` 函数返回 **操作**, 来决定本回合自己执行的动作，具体请查询 **操作** 章节',
+      '无人机是你通过代码控制的农业单位，可以移动、种植、浇水、收获、施肥和改造地块，具体操作见「无人机操作」章节。',
+      `单人模式初始拥有 1 架无人机，竞技模式初始拥有 2 架。花费 ${NEW_DRONE_COST} 金钱可以部署一架新无人机（单人最多 ${DRONE_LIMIT.single} 架，竞技最多 ${DRONE_LIMIT.combat} 架），新无人机下一回合开始行动。`,
+      '每架无人机都有自己的位置、储水量和能量。你可以用 `droneId` 区分当前正在控制的无人机，为它们编写不同的分工。',
     ],
   },
   {
-    title: '作物',
+    title: '灌溉',
     paragraphs: [
-      '作物有 **生长中 / 缺水 / 成熟** 三种状态，一般而言会经过 [生长 → 多次缺水 → 多次被浇水 → 成熟] 的过程。',
-      '作物缺水时, 会在右上角显示 💧 图标，**生长将会停滞**。',
-      '一种作物在生长中，需要浇水的次数是**固定**的，浇水回合大致**均匀分布**在整个生长阶段 (每个浇水回合带有 **2 回合以内**的随机偏移)。',
-      '当前版本存在如下特殊机制',
-      '肥力与土地转化:',
-      '收获作物时按作物的肥力消耗扣除脚下土地肥力: 肥力 < 0 时沙漠化为沙地, 肥力超过上限时盐碱化为盐碱地。',
-      '间作: ',
-      '若作物的四方向邻格至少有 2 个不同于自己种类的作物, 收获收益 +20%。',
+      '作物在生长过程中会随机遇到缺水期（大致均匀分布，前后有 2 回合以内的浮动）。缺水时作物停止生长，但不会枯萎。',
+      '发现作物缺水后，用 `Water` 系操作给它浇水：每次消耗 1 格水，作物会从暂停时的进度继续生长。',
+      `无人机最多储存 ${MAX_WATER} 格水，初始为 0；停在水池上时可以执行 \`CollectWater\` 一次补满。`,
+      '缺水时机是随机的，建议通过 `getCrop` 查看作物状态，随时决定是否浇水，不要写死浇水回合。',
+      '服务器验证会在固定地图上运行多次并取平均分，结果可复现；本地试玩的结果可能略有差异。',
     ],
   },
   {
-    title: '地块',
+    title: '能量',
     paragraphs: [
-      '当前版本存在 4 种地块 - **土地，沙地，水池，盐碱地**',
-      '土地:',
-      '基础地块，能种植绝大多数作物',
-      '沙地:',
-      '营养较少的地块, 部分作物无法种植; 在上面种植的作物, 生长周期为正常的 3 倍。土地肥力低于 0 时沙漠化为沙地',
-      '水池:',
-      '含水地块，无人机可在上方蓄水。部分水生作物可以在上面种植',
-      '盐碱地:',
-      '营养过多而不适宜农业的地块，部分作物无法种植; 在上面种植的作物, 生长周期为正常的 1.5 倍，浇水次数为正常的 2 倍。土地肥力高于上限时盐碱化为盐碱地',
+      `无人机能量上限为 ${MAX_ENERGY}，初始为 0。执行 \`Charge\` 可以原地获得 ${CHARGE_GAIN} 点能量。`,
+      '行/列范围操作和部分特殊操作会消耗能量：行/列收割 4、行/列浇水 3、行/列种植 3、行/列拦截 6、行/列施肥 8；单格施肥 3，`ChangeTile` 3，`Teleport` 按传送距离消耗。',
+      '能量不足时操作会失败。部分操作（例如传送、改造地块）在尝试时就会消耗能量，规划时要留出余量。',
+      '合理利用充能，可以一次处理多格地块，大幅提高每回合的效率。',
     ],
   },
   {
-    title: '灌溉机制',
+    title: '肥力',
     paragraphs: [
-      '农作物会在生长的特定阶段需求浇水。如果没有浇水，则农作物停止生长。',
-      '**农作物的缺水时机是随机的** (非固定回合), 最佳实践是通过游戏内 API 动态判定是否需要浇水, **不要硬编码浇水回合**。',
-      '因此, 服务器验证结果可能与本地试玩 (随机种子) **不完全一致**; 服务器端使用**固定的 5 个随机种子**验证, 对同一份代码结果**可复现**。',
-      '无人机拥有储水能力，储水上限为 5, 初始为 0。',
-      '获取: ',
-      '当位于 *水池* 上时，无人机可执行 `CollectWater` 操作，获得 5 格水量。',
-      '使用: ',
-      '当位于 *缺水农作物* 上时，无人机可通过 `Water` 系操作，消耗 1 格水量，使作物恢复生长。',
-    ],
-  },
-  {
-    title: '能量机制',
-    paragraphs: [
-      '无人机拥有能量 (上限 10, 初始 0)。能量多用于执行一些 **特殊的无人机操作**。',
-      '获取: ',
-      '无人机可执行 `Charge` 操作获得 5 点能量。',
-      '使用: ',
-      '无人机可消耗能量，执行',
-      '- **单回合对多地块执行操作**。例如, `HarvestRow` 操作会收割以无人机为中心，横向 3 格的成熟作物。',
-      '- **特殊操作**。例如, `Teleport` 操作允许无人机无视距离传送到指定位置',
-      '合理利用能量，能 **批量种植作物以取得更高收益**',
-    ],
-  },
-  {
-    title: '施肥机制',
-    paragraphs: [
-      '**土地** 地块拥有 "肥力" 属性。游戏开始时，地图中的土地肥力均为 5 (上限 10)',
-      '无人机: ',
-      '无人机可执行 `Fertilize` 等操作对土地主动施肥，该操作会消耗能量。',
-      '农作物: ',
-      '- 多数农作物会消耗土地的肥力, 如西瓜、南瓜等。',
-      '- 少数农作物会给土地增加肥力, 如紫云英、香菇等。',
-      '转化: ',
-      '土地的肥力上限为 10。',
-      '- 若土地肥力下降至 0 以下, 则土地转化为沙地。',
-      '- 若土地肥力提升至 10 以上, 则土地转化为盐碱地。',
+      `**土地** 拥有肥力，初始为 ${INITIAL_TILE_FERTILITY}，上限为 ${MAX_TILE_FERTILITY}。用 \`Fertilize\` / \`FertilizeRow\` / \`FertilizeCol\` 可以主动施肥，每次增加 ${FERTILIZE_GAIN} 点肥力。`,
+      '多数作物在收获时会消耗土地肥力，如西瓜、南瓜；紫云英、香菇等少数作物反而会恢复肥力。',
+      '当土地肥力降到 0 以下时，会沙漠化为 **沙地**；当肥力超过上限时，会盐碱化为 **盐碱地**。可以用 `ChangeTile` 改造地块（需要相邻有同类型地块，且地块上没有作物）。',
+      '间作：如果一株作物的上下左右至少有 2 个不同种类的作物，收获收益会提高 20%。',
+      '沙地和盐碱地会拖慢作物生长、增加浇水次数，具体差异见「土地」章节。',
     ],
   },
   {
     title: '单人种植模式',
     paragraphs: [
-      '在该模式下，你初始获得 1 架无人机和一个固定的地图。你需要通过编程, 在 **500 个回合** 内尽可能多地种植作物赚取金钱。',
-      '地图固定，尺寸为 7 x 7.',
-      '**服务器验证**: 提交代码后, 服务器使用**固定的 5 个随机种子**各完整执行一局, 取**平均分 (向上取整)** 作为成绩; 缺水时机随机, 服务器得分可能与本地试玩略有不同, 但服务器端结果可复现。',
+      '单人模式下，你初始拥有 1 架无人机和固定的 7×7 地图，需要在 500 回合内赚取尽可能多的金钱。',
+      '提交成绩后，服务器会在同一张地图上完整运行 5 次（每次作物的缺水时机不同），取平均分作为最终成绩；服务器端结果可复现，本地试玩可能略有差异。',
     ],
   },
   {
     title: '多人竞技模式',
     paragraphs: [
-      '在该模式下，你初始获得 2 架无人机和一个对称的固定地图。',
-      '除了尽可能挣得更多金钱，你还可以悄悄光顾对方的田地，摘下其播种的果实; 亦或是种植作物，干扰对方的运营体系。',
-      '但对方并非赤手空拳, **"拦截"** 操作会将你的非法所得悉数回收。',
-      '地图固定，尺寸为 14 x 7, 两侧地图对称。你所在的半边区域为 **己方半场**, 另一半为 **对方半场**, 部分机制只能在特定场地发挥效果。',
+      '竞技模式下，你初始拥有 2 架无人机和对称的 14×7 地图。双方各自在自己的半场经营，也可以进入对方半场偷取成熟作物。',
+      '偷菜所得会先存入无人机的临时资金池，回到己方半场后入账；对方可以预判位置并使用拦截，把赃款收回去。',
+      '部分操作只能在己方半场使用，而种植和走位可以进入对方半场，具体限制见各操作说明。',
     ],
   },
 ];

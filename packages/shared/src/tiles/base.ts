@@ -11,6 +11,7 @@ import type { TileTypeConfig } from '../registry';
 export abstract class BaseTile implements TileTypeConfig {
   abstract readonly type: TileType;
   abstract readonly name: string;
+  abstract readonly description: string;
   /** 无人机能否在该地块取水 (默认否, 水池重写为 true) */
   readonly canCollectWater: boolean = false;
   /** 种植在该地块上的生长周期倍率 (默认 ×1, 沙地重写为 ×3 / 盐碱地 ×1.5; BaseCrop.growCycles() 消费) */

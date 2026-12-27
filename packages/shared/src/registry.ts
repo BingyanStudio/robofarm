@@ -38,6 +38,8 @@ export { BaseCrop } from './crops/base';
 export interface TileTypeConfig {
   type: TileType;
   name: string;
+  /** 地块简介 (手册/文档展示用) */
+  description: string;
   /** 无人机能否在该地块取水 */
   canCollectWater: boolean;
   /** 种植在该地块上时的生长周期倍率 (沙地 ×3 / 盐碱地 ×1.5, 由 BaseCrop.growCycles() 消费) */

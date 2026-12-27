@@ -160,6 +160,7 @@ export {
   DOC_OVERVIEW,
   DOC_SECTIONS,
   cropDocEntries,
+  tileDocEntries,
   sectionMarkdown,
 } from './docs';
 export { DOC_SCENES, docSceneById, docSceneCodeFor, simulateDocScene } from './doc-scenes';

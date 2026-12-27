@@ -5,6 +5,8 @@ import { BaseTile } from './base';
 
 export class Salt extends BaseTile {
   readonly type = TileType.Salt;
+  readonly description =
+    '盐分过高的地块，只能种植少数耐盐作物；作物在这里的生长周期变为 1.5 倍，浇水次数变为 2 倍。';
   readonly name = '盐碱地';
   readonly growthFactor = 1.5;
   readonly thirstFactor = 2;

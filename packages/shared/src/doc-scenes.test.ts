@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { DOC_SCENES, docSceneById, docSceneCodeFor, simulateDocScene } from './doc-scenes';
-import { DOC_OPERATIONS } from './docs';
+import { DOC_OPERATIONS, cropDocEntries } from './docs';
 
 describe('doc-scenes: 手册示例场景', () => {
   it('场景 id 唯一, 且与文档条目双向引用一致', () => {
     const ids = DOC_SCENES.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const ops = new Map(DOC_OPERATIONS.map((e) => [e.id, e]));
+    const allDocs = [...DOC_OPERATIONS, ...cropDocEntries()];
+    const ops = new Map(allDocs.map((e) => [e.id, e]));
     for (const scene of DOC_SCENES) {
       expect(scene.docIds.length).toBeGreaterThan(0);
       for (const id of scene.docIds) {
@@ -15,7 +16,7 @@ describe('doc-scenes: 手册示例场景', () => {
         expect(entry?.sceneId).toBe(scene.id);
       }
     }
-    for (const entry of DOC_OPERATIONS) {
+    for (const entry of allDocs) {
       if (!entry.sceneId) continue;
       const scene = docSceneById(entry.sceneId);
       expect(scene).not.toBeNull();
@@ -167,5 +168,29 @@ describe('doc-scenes: 手册示例场景', () => {
       [0, [1, 0]],
       [1, [1, 2]],
     ]);
+  });
+  it('特殊作物示例场景演示其机制', async () => {
+    const shiitake = await simulateDocScene(docSceneById('crop-shiitake')!);
+    expect(shiitake.turns.flat().filter((e) => e.type === 'plant')).toHaveLength(4);
+
+    const daffodil = await simulateDocScene(docSceneById('crop-daffodil')!);
+    expect(daffodil.turns.flat().some((e) => e.type === 'water')).toBe(true);
+
+    const milk = await simulateDocScene(docSceneById('crop-milk_vetch')!);
+    const milkLast = milk.turns
+      .flat()
+      .filter((e) => e.type === 'snapshot')
+      .pop();
+    const milkCrop = milkLast?.type === 'snapshot' ? milkLast.state.map[0][1].crop : null;
+    expect(milkCrop?.state).toBe('grown');
+
+    const cactus = await simulateDocScene(docSceneById('crop-cactus')!);
+    const cactusLast = cactus.turns
+      .flat()
+      .filter((e) => e.type === 'snapshot')
+      .pop();
+    const tile = cactusLast?.type === 'snapshot' ? cactusLast.state.map[1][1] : null;
+    expect(tile?.type).toBe('soil');
+    expect(tile?.fertility).toBe(2);
   });
 });

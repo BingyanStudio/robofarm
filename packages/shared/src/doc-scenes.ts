@@ -25,6 +25,8 @@ export interface DocSceneCrop {
   growthRemaining?: number;
   thirstAt?: number[];
   thirstsDone?: number;
+  /** 香菇: 成熟后剩余扩散次数 */
+  spreadLeft?: number;
 }
 
 export interface DocSceneDrone {
@@ -111,6 +113,7 @@ function buildWorld(scene: DocScene): WorldState {
       growthRemaining: grown ? 0 : (c.growthRemaining ?? 1),
       thirstAt: c.thirstAt ?? [],
       thirstsDone: c.thirstsDone ?? (c.state === CropState.Thirsty ? 1 : 0),
+      ...(c.spreadLeft !== undefined ? { spreadLeft: c.spreadLeft } : {}),
     };
   }
   const drones: DroneState[] = spec.drones.map((d, i) => ({
@@ -795,6 +798,86 @@ export const DOC_SCENES: DocScene[] = [
       2: { 0: [{ type: 'charge' }] },
       3: { 0: [{ type: 'move', to: [1, 1] }] },
       4: { 0: [{ type: 'fertilizeCol' }] },
+    },
+  },
+  {
+    id: 'crop-shiitake',
+    title: '香菇: 成熟后自动扩散',
+    caption: '成熟的香菇每回合按 上→右→下→左 顺序向邻格扩散 1 株，共扩散 4 回合。',
+    docIds: ['crop-shiitake'],
+    code: `function run(droneId: number) {
+  // 成熟香菇会自动向四周扩散
+  return null;
+}`,
+    highlightLines: [3],
+    maxTurns: 4,
+    world: {
+      mode: 'single',
+      map: ['...', '...', '...'],
+      drones: [],
+      crops: [{ pos: [1, 1], type: CropType.Shiitake, state: CropState.Grown, spreadLeft: 4 }],
+    },
+  },
+  {
+    id: 'crop-milk_vetch',
+    title: '紫云英: 加速邻格作物生长',
+    caption: '紫云英生长时每回合加速 1 株邻格作物（不缺水且距成熟至少 2 周期）；小麦因此提前成熟。',
+    docIds: ['crop-milk_vetch'],
+    code: `function run(droneId: number) {
+  // 紫云英会为相邻作物加速生长
+  return null;
+}`,
+    highlightLines: [3],
+    maxTurns: 2,
+    world: {
+      mode: 'single',
+      map: ['...', '...', '...'],
+      drones: [],
+      crops: [
+        { pos: [1, 1], type: CropType.MilkVetch, state: CropState.Growing, growthRemaining: 30 },
+        { pos: [1, 0], type: CropType.Strawberry, state: CropState.Growing, growthRemaining: 3 },
+      ],
+    },
+  },
+  {
+    id: 'crop-daffodil',
+    title: '水仙: 自动为邻格作物浇水',
+    caption: '水仙生长时会按 上→右→下→左 检查周围，若邻格作物缺水则自动浇水一次。',
+    docIds: ['crop-daffodil'],
+    code: `function run(droneId: number) {
+  // 水仙会自动给缺水的邻格作物浇水
+  return null;
+}`,
+    highlightLines: [3],
+    maxTurns: 2,
+    world: {
+      mode: 'single',
+      map: ['...', '.~.', '...'],
+      drones: [],
+      crops: [
+        { pos: [1, 1], type: CropType.Daffodil, state: CropState.Growing, growthRemaining: 80 },
+        { pos: [1, 0], type: CropType.Wheat, state: CropState.Thirsty, growthRemaining: 2 },
+      ],
+    },
+  },
+  {
+    id: 'crop-cactus',
+    title: '仙人掌: 收获后改良土地',
+    caption: '仙人掌可以种在沙地或盐碱地上；收获后会把脚下地块变成土地（肥力 2）。',
+    docIds: ['crop-cactus'],
+    code: `function run(droneId: number) {
+  return new Harvest();
+}`,
+    highlightLines: [2],
+    maxTurns: 1,
+    world: {
+      mode: 'single',
+      map: ['...', '.s.', '...'],
+      drones: [{ player: 0, pos: [1, 1] }],
+      crops: [{ pos: [1, 1], type: CropType.Cactus, state: CropState.Grown }],
+    },
+    scripts: {
+      1: { 0: [{ type: 'harvest' }] },
     },
   },
 ];

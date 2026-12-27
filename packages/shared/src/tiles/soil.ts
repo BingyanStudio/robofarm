@@ -11,6 +11,8 @@ import { BaseTile } from './base';
 
 export class Soil extends BaseTile {
   readonly type = TileType.Soil;
+  readonly description =
+    '最基础的耕地，可以种植大多数作物；拥有肥力，肥力过低会沙漠化为沙地，过高会盐碱化。';
   readonly name = '土地';
   readonly sprite = 'grass';
   readonly spriteWithCrop = 'field';
