@@ -15,6 +15,7 @@ import {
   getSingleBest,
   leaderboard,
   listLimitedChallenges,
+  listLimitedHistory,
   recordSingleSubmission,
   setLimitedChallengeStatus,
   setMetaValue,
@@ -39,6 +40,7 @@ import {
   weeklyTimezone,
   type WeeklySlot,
 } from './limited-time';
+import { submissionRuns } from './single';
 import { runCodeOnChallenge } from './validation';
 
 const stamp = () => new Date().toISOString();
@@ -287,6 +289,19 @@ export function limitedLeaderboardData(userId: number | null, seasonId?: string 
     ended: !active || active.id !== id,
     entries,
   };
+}
+
+/** 当前用户的限时挑战提交历史 (可按 season 过滤), 含可下载回放标记 */
+export function limitedHistory(userId: number, seasonId?: string | null) {
+  return listLimitedHistory(userId, seasonId).map((r) => ({
+    id: r.id,
+    seasonId: r.season_id,
+    score: r.score,
+    error: r.error,
+    runs: submissionRuns(r),
+    has_replay: !!r.replay,
+    created_at: r.created_at,
+  }));
 }
 
 // ---------------------------------------------------------------------------

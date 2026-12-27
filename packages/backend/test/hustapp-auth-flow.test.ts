@@ -4,8 +4,11 @@ import { createHash, createSign, generateKeyPairSync } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAuthRouter } from '../src/auth';
+import { createAuthRouter, mcpLoginFinish, mcpLoginStart, userFromToken } from '../src/auth';
 import { resetHustappOidcCacheForTest } from '../src/hustapp-oidc';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createMcpServer } from '../src/mcp/server';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const publicJwk = {
@@ -159,6 +162,75 @@ describe('HUSTAPP OIDC 登录路由', () => {
       dev: false,
       avatar: 'https://example.com/flow.png',
     });
+  });
+
+  it('MCP HUSTAPP 登录: 无 Cookie 回调 -> login_finish 领取 token', async () => {
+    const start = await mcpLoginStart('http://api.test', 'hustapp');
+    expect(start.provider).toBe('hustapp');
+    expect(start.dev).toBe(false);
+    expect(start.state).toBeTruthy();
+    const authorizeUrl = new URL(start.authorizeUrl ?? '');
+    expect(`${authorizeUrl.origin}${authorizeUrl.pathname}`).toBe(`${oidcOrigin}/authorize`);
+    expect(authorizeUrl.searchParams.get('state')).toBe(start.state!);
+    expect(authorizeUrl.searchParams.get('redirect_uri')).toBe(
+      'http://api.test/auth/hustapp/callback',
+    );
+    (globalThis as { __nonce?: string }).__nonce = authorizeUrl.searchParams.get('nonce') ?? '';
+
+    const cb = await fetch(
+      `${apiOrigin}/auth/hustapp/callback?code=mcp-code&state=${start.state}`,
+      { redirect: 'manual' },
+    );
+    expect(cb.status).toBe(302);
+    expect(cb.headers.get('location')).toBe('http://farm.test/#/menu');
+
+    const finished = mcpLoginFinish(start.state!);
+    expect('token' in finished).toBe(true);
+    if ('token' in finished) {
+      expect(userFromToken(finished.token)).toMatchObject({ name: 'flow-user', dev: false });
+    }
+  });
+
+  it('MCP 工具 login_start(provider=hustapp) -> 无 Cookie 回调 -> login_finish', async () => {
+    const server = createMcpServer({ baseUrl: 'http://api.test' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'hustapp-flow-test', version: '1.0.0' });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    try {
+      const startResult = await client.callTool({
+        name: 'login_start',
+        arguments: { provider: 'hustapp' },
+      });
+      expect(startResult.isError).not.toBe(true);
+      const start = JSON.parse((startResult.content as { text: string }[])[0].text);
+      expect(start).toMatchObject({ provider: 'hustapp', dev: false });
+      expect(start.providers.providers.hustapp).toMatchObject({
+        configured: true,
+        available: true,
+      });
+      const authorizeUrl = new URL(start.authorizeUrl);
+      expect(`${authorizeUrl.origin}${authorizeUrl.pathname}`).toBe(`${oidcOrigin}/authorize`);
+      (globalThis as { __nonce?: string }).__nonce = authorizeUrl.searchParams.get('nonce') ?? '';
+
+      const cb = await fetch(
+        `${apiOrigin}/auth/hustapp/callback?code=tool-code&state=${start.state}`,
+        {
+          redirect: 'manual',
+        },
+      );
+      expect(cb.status).toBe(302);
+
+      const finishResult = await client.callTool({
+        name: 'login_finish',
+        arguments: { state: start.state },
+      });
+      expect(finishResult.isError).not.toBe(true);
+      const finish = JSON.parse((finishResult.content as { text: string }[])[0].text);
+      expect(userFromToken(finish.token)).toMatchObject({ name: 'flow-user', dev: false });
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 
   it('state 无效时回退 hustapp_state 错误', async () => {

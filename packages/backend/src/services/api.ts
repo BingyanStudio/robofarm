@@ -1,6 +1,6 @@
 // 后端 API 处理函数 —— 全局唯一实现, 由 HTTP 路由 (app.ts) 与 MCP (mcp/server.ts)
 // 直接调用, 返回与 HTTP 语义一致的 { status, data }。改接口行为只改这一处。
-import type { AuthUser } from '../auth';
+import { getAuthProviders, type AuthUser } from '../auth';
 import { getCombatCode, upsertCombatCode } from '../db';
 import { checkRateLimit } from './ratelimit';
 import * as single from './single';
@@ -30,6 +30,10 @@ function idOf(body: unknown): unknown {
 // ---- 登录 ----
 export function apiAuthMe(user: AuthUser | null): ApiResult {
   return user ? ok({ user }) : unauth();
+}
+
+export function apiAuthProviders(): ApiResult {
+  return ok(getAuthProviders());
 }
 
 // ---- 个人信息 ----
@@ -70,6 +74,19 @@ export async function apiLimitedValidateSubmit(
 
 export function apiLimitedLeaderboard(userId: number | null, seasonId?: string | null): ApiResult {
   return ok(limited.limitedLeaderboardData(userId, seasonId));
+}
+
+export function apiLimitedHistory(userId: number | null, seasonId?: string | null): ApiResult {
+  if (userId == null) return unauth();
+  return ok({ entries: limited.limitedHistory(userId, seasonId) });
+}
+
+export function apiLimitedReplay(userId: number | null, id: number, run?: number): ApiResult {
+  if (userId == null) return unauth();
+  if (!Number.isInteger(id)) return bad(400, '缺少 id 参数');
+  const result = single.limitedReplay(id, userId, run ?? 0);
+  if ('error' in result) return bad(404, result.error);
+  return ok(result.file);
 }
 
 // ---- 运行时配置 ----
@@ -184,6 +201,7 @@ export async function dispatchApi(
   const path = seg ?? '';
 
   if (m === 'GET' && path === '/auth/me') return apiAuthMe(user);
+  if (m === 'GET' && path === '/auth/providers') return apiAuthProviders();
   if (m === 'GET' && path === '/profile') return apiProfile(user);
   if (m === 'GET' && path === '/limited/current') return apiLimitedCurrent();
   if (path === '/limited/validate') {
@@ -192,6 +210,14 @@ export async function dispatchApi(
   }
   if (m === 'GET' && path === '/limited/leaderboard') {
     return apiLimitedLeaderboard(userId, q.get('season'));
+  }
+  if (m === 'GET' && path === '/limited/history') {
+    return apiLimitedHistory(userId, q.get('season'));
+  }
+  const limitedReplay = /^\/limited\/replay\/(\d+)$/.exec(path);
+  if (m === 'GET' && limitedReplay) {
+    const run = q.get('run') === null ? undefined : Number(q.get('run'));
+    return apiLimitedReplay(userId, Number(limitedReplay[1]), run);
   }
   if (m === 'GET' && path === '/config') return apiConfig();
   if (m === 'GET' && path === '/single/leaderboard') {

@@ -10,6 +10,8 @@ import {
   userDisplayName,
   setLoginToken,
   takeLoginToken,
+  setHustappLoginTransaction,
+  takeHustappLoginTransaction,
 } from './db';
 import { githubConfigured, githubHealthStatus } from './github-health';
 import { getHustappMetadata, hustappConfigured, resolveHustappProfile } from './hustapp-oidc';
@@ -110,6 +112,79 @@ function parseHustappTransaction(
   }
 }
 
+function parseStoredHustappTransaction(state: string): HustappTransaction | null {
+  if (!state) return null;
+  const payload = takeHustappLoginTransaction(state, STATE_TTL_MS);
+  if (!payload) return null;
+  try {
+    const tx = JSON.parse(payload) as HustappTransaction;
+    if (!tx.state || tx.state !== state) return null;
+    if (!tx.nonce || !tx.verifier || typeof tx.exp !== 'number' || tx.exp < Date.now()) return null;
+    return tx;
+  } catch {
+    return null;
+  }
+}
+
+function buildHustappAuthorizeUrl(
+  authorizationEndpoint: string,
+  redirectUri: string,
+  tx: HustappTransaction,
+): string {
+  const challenge = createHash('sha256').update(tx.verifier).digest('base64url');
+  const url = new URL(authorizationEndpoint);
+  url.searchParams.set('client_id', process.env.HUSTAPP_CLIENT_ID?.trim() ?? '');
+  url.searchParams.set('redirect_uri', redirectUri);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', 'openid profile');
+  url.searchParams.set('state', tx.state);
+  url.searchParams.set('nonce', tx.nonce);
+  url.searchParams.set('code_challenge', challenge);
+  url.searchParams.set('code_challenge_method', 'S256');
+  return url.toString();
+}
+
+export interface AuthProviderState {
+  configured: boolean;
+  available: boolean;
+  checking: boolean;
+  lastCheckedAt: number | null;
+  error: string | null;
+}
+
+export interface AuthProviders {
+  devMode: boolean;
+  providers: {
+    github: AuthProviderState;
+    hustapp: AuthProviderState;
+  };
+}
+
+export function getAuthProviders(): AuthProviders {
+  const gh = githubHealthStatus();
+  const ghReady = githubConfigured();
+  const hustappReady = hustappConfigured();
+  return {
+    devMode: devMode(),
+    providers: {
+      github: {
+        configured: ghReady,
+        available: ghReady && gh.available,
+        checking: ghReady && gh.lastCheckedAt === null,
+        lastCheckedAt: gh.lastCheckedAt,
+        error: ghReady ? gh.lastError : null,
+      },
+      hustapp: {
+        configured: hustappReady,
+        available: hustappReady,
+        checking: false,
+        lastCheckedAt: null,
+        error: null,
+      },
+    },
+  };
+}
+
 export interface AuthUser {
   id: number;
   name: string;
@@ -194,27 +269,63 @@ function redirectLoginError(req: Request, res: Response, code: string): void {
   res.redirect(`${frontendOrigin(req)}/#/menu?login_error=${encodeURIComponent(code)}`);
 }
 
-/** MCP 登录第一步: 返回 GitHub 授权地址 (含 state); 开发模式直接返回 dev 标记 */
-export function mcpLoginStart(baseUrl: string): {
+export type LoginProvider = 'github' | 'hustapp';
+
+export interface McpLoginStartResult {
+  provider?: LoginProvider;
   authorizeUrl?: string;
   state?: string;
   dev: boolean;
   error?: string;
-} {
-  if (devMode()) return { dev: true };
-  if (!githubConfigured()) return { error: 'GitHub 登录未配置', dev: false };
-  if (!githubHealthStatus().available) return { error: 'GitHub 暂时不可用', dev: false };
-  // 自包含签名 state (state:exp:sig): 回调直接校验签名, 不依赖进程内存,
-  // 浏览器完成授权 (可能跨进程/重启) 后仍可通过 stateOk 校验
-  const { cookieValue } = makeSignedState();
-  pendingStates.set(cookieValue, { state: cookieValue, createdAt: Date.now() });
-  const callback = resolveCallbackUrl(baseUrl);
-  // 最小权限: 不申请任何 scope —— 只用 GET /user 取用户名 (login), 零 scope 的令牌即可
-  const url =
-    `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId())}` +
-    `&redirect_uri=${encodeURIComponent(callback)}` +
-    `&state=${cookieValue}`;
-  return { authorizeUrl: url, state: cookieValue, dev: false };
+}
+
+function githubUnavailableMessage(): string | null {
+  if (!githubConfigured()) return 'GitHub 登录未配置';
+  const health = githubHealthStatus();
+  if (health.available) return null;
+  if (health.lastCheckedAt === null) return 'GitHub 连通性检测中，暂不可用';
+  return `GitHub 暂时不可用${health.lastError ? `: ${health.lastError}` : ''}`;
+}
+
+/** MCP 登录第一步: 返回指定 provider 的授权地址 (含 state); 开发模式直接返回 dev 标记 */
+export async function mcpLoginStart(
+  baseUrl: string,
+  provider: LoginProvider = 'github',
+): Promise<McpLoginStartResult> {
+  if (devMode()) return { dev: true, provider };
+  if (provider === 'github') {
+    const unavailable = githubUnavailableMessage();
+    if (unavailable) return { provider, error: unavailable, dev: false };
+    // 自包含签名 state (state:exp:sig): 回调直接校验签名, 不依赖进程内存,
+    // 浏览器完成授权 (可能跨进程/重启) 后仍可通过 stateOk 校验
+    const { cookieValue } = makeSignedState();
+    pendingStates.set(cookieValue, { state: cookieValue, createdAt: Date.now() });
+    const callback = resolveCallbackUrl(baseUrl);
+    // 最小权限: 不申请任何 scope —— 只用 GET /user 取用户名 (login), 零 scope 的令牌即可
+    const url =
+      `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(clientId())}` +
+      `&redirect_uri=${encodeURIComponent(callback)}` +
+      `&state=${cookieValue}`;
+    return { provider, authorizeUrl: url, state: cookieValue, dev: false };
+  }
+  if (!hustappConfigured()) return { provider, error: 'HUSTAPP 登录未配置', dev: false };
+  try {
+    const meta = await getHustappMetadata();
+    const { tx } = makeHustappTransaction();
+    setHustappLoginTransaction(tx.state, JSON.stringify(tx));
+    const url = buildHustappAuthorizeUrl(
+      meta.authorization_endpoint,
+      resolveHustappCallbackUrl(baseUrl),
+      tx,
+    );
+    return { provider, authorizeUrl: url, state: tx.state, dev: false };
+  } catch (err) {
+    return {
+      provider,
+      error: `HUSTAPP 登录初始化失败: ${err instanceof Error ? err.message : String(err)}`,
+      dev: false,
+    };
+  }
 }
 
 /** MCP 登录第二步: 用 OAuth state 领取会话令牌 (一次性, 10 分钟内有效, 落库不受重启影响) */
@@ -294,27 +405,7 @@ export function createAuthRouter(): Router {
 
   router.get('/providers', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const gh = githubHealthStatus();
-    const ghReady = githubConfigured();
-    res.json({
-      devMode: devMode(),
-      providers: {
-        github: {
-          configured: ghReady,
-          available: ghReady && gh.available,
-          checking: ghReady && gh.lastCheckedAt === null,
-          lastCheckedAt: gh.lastCheckedAt,
-          error: ghReady ? gh.lastError : null,
-        },
-        hustapp: {
-          configured: hustappConfigured(),
-          available: hustappConfigured(),
-          checking: false,
-          lastCheckedAt: null,
-          error: null,
-        },
-      },
-    });
+    res.json(getAuthProviders());
   });
 
   router.get('/github', (req, res) => {
@@ -410,18 +501,10 @@ export function createAuthRouter(): Router {
     try {
       const meta = await getHustappMetadata();
       const { tx, cookieValue } = makeHustappTransaction();
-      const challenge = createHash('sha256').update(tx.verifier).digest('base64url');
       res.setHeader('Set-Cookie', cookie(HUSTAPP_TX_COOKIE, cookieValue, STATE_TTL_MS / 1000));
-      const url = new URL(meta.authorization_endpoint);
-      url.searchParams.set('client_id', process.env.HUSTAPP_CLIENT_ID?.trim() ?? '');
-      url.searchParams.set('redirect_uri', hustappRedirectUri(req));
-      url.searchParams.set('response_type', 'code');
-      url.searchParams.set('scope', 'openid profile');
-      url.searchParams.set('state', tx.state);
-      url.searchParams.set('nonce', tx.nonce);
-      url.searchParams.set('code_challenge', challenge);
-      url.searchParams.set('code_challenge_method', 'S256');
-      res.redirect(url.toString());
+      res.redirect(
+        buildHustappAuthorizeUrl(meta.authorization_endpoint, hustappRedirectUri(req), tx),
+      );
     } catch (err) {
       console.warn(
         `[auth] HUSTAPP 登录初始化失败: ${err instanceof Error ? err.message : String(err)}`,
@@ -445,7 +528,9 @@ export function createAuthRouter(): Router {
     }
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const code = typeof req.query.code === 'string' ? req.query.code : '';
-    const tx = parseHustappTransaction(parseCookies(req)[HUSTAPP_TX_COOKIE], state);
+    const tx =
+      parseHustappTransaction(parseCookies(req)[HUSTAPP_TX_COOKIE], state) ??
+      parseStoredHustappTransaction(state);
     if (!tx || !code) {
       console.warn(
         `[auth] HUSTAPP 回调校验失败 (code=${code ? '有' : '缺失'}, tx=${tx ? '有效' : '无效'})`,

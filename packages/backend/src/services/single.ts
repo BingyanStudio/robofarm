@@ -123,13 +123,10 @@ async function runValidation(userId: number, code: string): Promise<void> {
   }
 }
 
-/** 下载某条单人提交的回放文件; run 指定取第几局 (0 起), 旧记录 (单局) 忽略该参数 */
-export function singleReplay(
-  submissionId: number,
-  userId: number,
-  run = 0,
+function replayFromSubmission(
+  row: ReturnType<typeof getSingleSubmission>,
+  run: number,
 ): { file: unknown } | { error: string } {
-  const row = getSingleSubmission(submissionId, userId);
   if (!row) return { error: '记录不存在' };
   if (!row.replay) return { error: '该记录没有回放' };
   try {
@@ -146,8 +143,28 @@ export function singleReplay(
   }
 }
 
+/** 下载某条单人提交的回放文件; run 指定取第几局 (0 起), 旧记录 (单局) 忽略该参数 */
+export function singleReplay(
+  submissionId: number,
+  userId: number,
+  run = 0,
+): { file: unknown } | { error: string } {
+  return replayFromSubmission(getSingleSubmission(submissionId, userId), run);
+}
+
+/** 下载某条限时挑战提交的回放文件 (仅限 challenge_id='limited' 的记录) */
+export function limitedReplay(
+  submissionId: number,
+  userId: number,
+  run = 0,
+): { file: unknown } | { error: string } {
+  const row = getSingleSubmission(submissionId, userId);
+  if (!row || row.challenge_id !== 'limited') return { error: '记录不存在' };
+  return replayFromSubmission(row, run);
+}
+
 /** 各局得分 (解析多局回放载荷; 旧记录返回 null) */
-function runsOf(row: { replay: string | null }): number[] | null {
+export function submissionRuns(row: { replay: string | null }): number[] | null {
   if (!row.replay) return null;
   try {
     const parsed = JSON.parse(row.replay) as Record<string, unknown>;
@@ -167,7 +184,7 @@ export function singleHistory(userId: number) {
     id: r.id,
     score: r.score,
     error: r.error,
-    runs: runsOf(r),
+    runs: submissionRuns(r),
     has_replay: !!r.replay,
     created_at: r.created_at,
   }));

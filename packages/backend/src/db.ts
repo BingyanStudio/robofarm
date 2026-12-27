@@ -174,6 +174,11 @@ function migrate(d: DatabaseSync): void {
       token TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS hustapp_login_transactions (
+      state TEXT PRIMARY KEY,
+      payload TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS single_submissions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),
@@ -501,6 +506,29 @@ export function takeLoginToken(state: string, ttlMs: number): string | null {
   return row.token;
 }
 
+/** 暂存 MCP HUSTAPP 登录事务 (按 state), 供无 Cookie 回调时取回 PKCE verifier/nonce */
+export function setHustappLoginTransaction(state: string, payload: string): void {
+  getDb()
+    .prepare(
+      'INSERT INTO hustapp_login_transactions (state, payload, created_at) VALUES (?, ?, ?) ON CONFLICT(state) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at',
+    )
+    .run(state, payload, Date.now());
+}
+
+/** 领取 (并删除) MCP HUSTAPP 登录事务; 过期或不存在返回 null */
+export function takeHustappLoginTransaction(state: string, ttlMs: number): string | null {
+  const d = getDb();
+  const row = d
+    .prepare('SELECT payload, created_at FROM hustapp_login_transactions WHERE state = ?')
+    .get(state) as { payload: string; created_at: number } | undefined;
+  if (!row || Date.now() - row.created_at > ttlMs) {
+    d.prepare('DELETE FROM hustapp_login_transactions WHERE state = ?').run(state);
+    return null;
+  }
+  d.prepare('DELETE FROM hustapp_login_transactions WHERE state = ?').run(state);
+  return row.payload;
+}
+
 /**
  * 排行榜只统计新式验证载荷 (scores/replays 数组; 新提交单局, 历史提交多局) 的提交: 此类提交的 replay 列为
  * `{"scores": [...], "replays": [...]}` 载荷; 旧式单局验证的 replay 为单个
@@ -547,6 +575,30 @@ export function listSingleHistory(
        ORDER BY id DESC LIMIT ?`,
     )
     .all(userId, challengeId, seasonId, limit) as unknown as SingleSubmissionRow[];
+}
+
+/** 限时挑战提交历史 (可按 season 过滤; 不传则返回该用户全部限时挑战提交) */
+export function listLimitedHistory(
+  userId: number,
+  seasonId?: string | null,
+  limit = 50,
+): SingleSubmissionRow[] {
+  if (seasonId) {
+    return getDb()
+      .prepare(
+        `SELECT * FROM single_submissions
+         WHERE user_id = ? AND challenge_id = 'limited' AND season_id = ?
+         ORDER BY id DESC LIMIT ?`,
+      )
+      .all(userId, seasonId, limit) as unknown as SingleSubmissionRow[];
+  }
+  return getDb()
+    .prepare(
+      `SELECT * FROM single_submissions
+       WHERE user_id = ? AND challenge_id = 'limited'
+       ORDER BY id DESC LIMIT ?`,
+    )
+    .all(userId, limit) as unknown as SingleSubmissionRow[];
 }
 
 export function leaderboard(

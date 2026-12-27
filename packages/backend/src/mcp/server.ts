@@ -27,7 +27,14 @@ import {
   plantableTiles,
   SINGLE_CHALLENGE,
 } from '@robofarm/shared';
-import { mcpLoginStart, mcpLoginFinish, userFromToken, AuthUser } from '../auth';
+import {
+  mcpLoginStart,
+  mcpLoginFinish,
+  userFromToken,
+  getAuthProviders,
+  type AuthUser,
+  type LoginProvider,
+} from '../auth';
 import * as api from '../services/api';
 
 const DOC_TITLES: Record<string, string> = {
@@ -55,6 +62,33 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
   // 无状态设计: 不保存任何会话内登录状态。需要鉴权的工具每次调用都通过
   // token 参数携带登录凭证 (login_finish 返回), 现场解析用户。
 
+  const authStatus = () => {
+    const data = getAuthProviders();
+    const gh = data.providers.github;
+    const hustapp = data.providers.hustapp;
+    const githubText = data.devMode
+      ? '开发模式（无需登录）'
+      : !gh.configured
+        ? '未配置'
+        : gh.available
+          ? '可用'
+          : gh.checking || gh.lastCheckedAt === null
+            ? '连通性检测中（暂不可用）'
+            : `不可用（${gh.error ?? '探测失败'}）`;
+    const hustappText = data.devMode
+      ? '开发模式（无需登录）'
+      : !hustapp.configured
+        ? '未配置'
+        : hustapp.available
+          ? '可用'
+          : '不可用';
+    return {
+      data,
+      text: `GitHub=${githubText}，HUSTAPP=${hustappText}`,
+      githubUsable: !data.devMode && gh.configured && gh.available,
+    };
+  };
+
   // ---- 资源列表 / 读取 ----
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: ALL_SECTIONS.map((s) => ({
@@ -81,224 +115,320 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
   });
 
   // ---- 工具 ----
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [
-      {
-        name: 'list_docs',
-        description: '列出 RoboFarm 游戏 API 文档的全部章节',
-        inputSchema: { type: 'object', properties: {} },
-      },
-      {
-        name: 'get_doc',
-        description:
-          '获取 RoboFarm 游戏 API 文档的指定章节 (Markdown, AI 友好格式): 操作类、API 函数、数据类型、作物、规则',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            section: {
-              type: 'string',
-              enum: ALL_SECTIONS,
-              description: '章节 id',
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    const status = authStatus();
+    return {
+      tools: [
+        {
+          name: 'list_docs',
+          description: '列出 RoboFarm 游戏 API 文档的全部章节',
+          inputSchema: { type: 'object', properties: {} },
+        },
+        {
+          name: 'get_doc',
+          description:
+            '获取 RoboFarm 游戏 API 文档的指定章节 (Markdown, AI 友好格式): 操作类、API 函数、数据类型、作物、规则',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              section: {
+                type: 'string',
+                enum: ALL_SECTIONS,
+                description: '章节 id',
+              },
+            },
+            required: ['section'],
+          },
+        },
+        {
+          name: 'get_crop',
+          description:
+            '获取指定作物的完整参数 (成本/收获/成熟回合/需水/可种地块) 与描述, 返回 JSON',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              crop: { type: 'string', description: '作物代码名, 如 strawberry' },
+            },
+            required: ['crop'],
+          },
+        },
+        {
+          name: 'get_map',
+          description:
+            '获取指定游戏模式的地图: 尺寸、地块布局 (soil/water)、无人机出生点, 返回 JSON',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              mode: {
+                type: 'string',
+                enum: ['single', 'combat'],
+                description: '游戏模式: single 单人 / combat 竞技',
+              },
+            },
+            required: ['mode'],
+          },
+        },
+        {
+          name: 'login_status',
+          description:
+            '查询当前登录方式状态: 返回 devMode 与 providers.github / providers.hustapp (configured / available / checking / lastCheckedAt / error)。GitHub 是否可用以后端最近的连通性探测结果为准; 不可用时请改用 HUSTAPP 登录。',
+          inputSchema: { type: 'object', properties: {} },
+        },
+        {
+          name: 'login_start',
+          description: `登录第一步: provider 可选 github (默认) 或 hustapp, 返回对应授权地址与 state。当前后端状态: ${status.text}。开发模式下无需登录 (dev: true); 若 GitHub 当前不可用, 请改用 provider=hustapp (若 HUSTAPP 可用)。浏览器完成授权后, 用返回的 state 调用 login_finish 领取登录凭证 token。`,
+          inputSchema: {
+            type: 'object',
+            properties: {
+              provider: {
+                type: 'string',
+                enum: ['github', 'hustapp'],
+                description:
+                  '登录方式: github (默认) 或 hustapp; 以 login_status 返回的当前可用性为准',
+              },
             },
           },
-          required: ['section'],
         },
-      },
-      {
-        name: 'get_crop',
-        description: '获取指定作物的完整参数 (成本/收获/成熟回合/需水/可种地块) 与描述, 返回 JSON',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            crop: { type: 'string', description: '作物代码名, 如 strawberry' },
+        {
+          name: 'login_finish',
+          description:
+            '登录第二步 (GitHub / HUSTAPP 通用): 用 login_start 返回的 state 领取登录凭证 token (浏览器授权完成后, 10 分钟内有效)。返回的 token 需保存, 之后调用需要鉴权的工具时作为 token 参数传入 (无状态凭证, 不绑定会话)。',
+          inputSchema: {
+            type: 'object',
+            properties: { state: { type: 'string', description: 'login_start 返回的 state' } },
+            required: ['state'],
           },
-          required: ['crop'],
         },
-      },
-      {
-        name: 'get_map',
-        description: '获取指定游戏模式的地图: 尺寸、地块布局 (soil/water)、无人机出生点, 返回 JSON',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            mode: {
-              type: 'string',
-              enum: ['single', 'combat'],
-              description: '游戏模式: single 单人 / combat 竞技',
+        {
+          name: 'api_call',
+          description:
+            '调用后端 API: 任意 method + 相对路径 + JSON body, 返回 { status, data }。进程内直调; 访问需鉴权接口时以 token 参数携带登录凭证 (login_finish 返回)。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              method: {
+                type: 'string',
+                enum: ['GET', 'POST', 'PUT', 'DELETE'],
+                description: 'HTTP 方法 (默认 GET)',
+              },
+              path: {
+                type: 'string',
+                description: '相对路径, 如 /single/validate 或 /single/replay/1',
+              },
+              body: { type: 'object', description: 'JSON 请求体 (POST/PUT 时)' },
+              token: {
+                type: 'string',
+                description: '登录凭证 (login_finish 返回; 访问需鉴权接口时必填)',
+              },
+            },
+            required: ['path'],
+          },
+        },
+        // ---- 单人种植 (需登录, 除排行榜) ----
+        {
+          name: 'single_validate',
+          description: `提交玩家代码并启动服务器端单人验证 (最多 ${SINGLE_CHALLENGE.maxTurns} 回合), 同一用户同时只能运行一个。之后用 single_validate_status 查询进度与分数。`,
+          inputSchema: {
+            type: 'object',
+            properties: {
+              code: { type: 'string', description: '玩家 TypeScript 代码 (含入口函数 run)' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['code', 'token'],
+          },
+        },
+        {
+          name: 'single_validate_status',
+          description: '查询当前用户的单人验证状态: busy / progress (0-1) / score / error。',
+          inputSchema: {
+            type: 'object',
+            properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
+            required: ['token'],
+          },
+        },
+        {
+          name: 'single_history',
+          description:
+            '当前用户的经典农场 (classic) 提交历史 (id / score / error / runs 各局得分 / has_replay / created_at)。限时挑战/每周挑战历史请用 limited_history。',
+          inputSchema: {
+            type: 'object',
+            properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
+            required: ['token'],
+          },
+        },
+        {
+          name: 'single_leaderboard',
+          description:
+            '单人种植公开排行榜 (name / score / me)。无需登录; 传 token 时自己的条目标记 me。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              token: { type: 'string', description: '登录凭证 (可选, 用于标记自己的条目)' },
             },
           },
-          required: ['mode'],
         },
-      },
-      {
-        name: 'login_start',
-        description:
-          'GitHub 登录第一步: 返回授权地址与 state。开发模式下无需登录 (dev: true)。浏览器完成授权后, 用返回的 state 调用 login_finish 领取登录凭证 token。',
-        inputSchema: { type: 'object', properties: {} },
-      },
-      {
-        name: 'login_finish',
-        description:
-          'GitHub 登录第二步: 用 login_start 返回的 state 领取登录凭证 token (浏览器授权完成后, 10 分钟内有效)。返回的 token 需保存, 之后调用需要鉴权的工具时作为 token 参数传入 (无状态凭证, 不绑定会话)。',
-        inputSchema: {
-          type: 'object',
-          properties: { state: { type: 'string', description: 'login_start 返回的 state' } },
-          required: ['state'],
-        },
-      },
-      {
-        name: 'api_call',
-        description:
-          '调用后端 API: 任意 method + 相对路径 + JSON body, 返回 { status, data }。进程内直调; 访问需鉴权接口时以 token 参数携带登录凭证。',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            method: {
-              type: 'string',
-              enum: ['GET', 'POST', 'PUT', 'DELETE'],
-              description: 'HTTP 方法 (默认 GET)',
+        {
+          name: 'single_replay',
+          description:
+            '下载某条经典农场提交的回放文件 (ReplayFile JSON, 仅本人可见)。新提交仅包含 1 局回放 (run 缺省 0); 历史多局提交可用 run 参数选择局序号 (0 起)。限时挑战回放请用 limited_replay。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              id: { type: 'number', description: '提交记录 id (见 single_history)' },
+              run: { type: 'number', description: '局序号 0-4 (缺省 0)' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
             },
-            path: {
-              type: 'string',
-              description: '相对路径, 如 /single/validate 或 /single/replay/1',
+            required: ['id', 'token'],
+          },
+        },
+        // ---- 限时挑战 / 每周挑战 (当前挑战与排行榜公开, 其余需登录) ----
+        {
+          name: 'limited_current',
+          description:
+            '获取当前限时挑战 (每周挑战 / 特殊活动): challenge 快照 (id / kind / title / startAt / endAt / map / weather) 与 status (active/closing/waiting)、nextStartAt、serverNow。',
+          inputSchema: { type: 'object', properties: {} },
+        },
+        {
+          name: 'limited_validate',
+          description:
+            '提交玩家代码到当前开放的限时挑战并启动服务器端验证; 成功后返回 seasonId, 再用 limited_validate_status(season) 查询进度与分数。同一用户同时只能运行一个验证, 23:55 关闭后返回 409。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              code: { type: 'string', description: '玩家 TypeScript 代码 (含入口函数 run)' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
             },
-            body: { type: 'object', description: 'JSON 请求体 (POST/PUT 时)' },
-            token: {
-              type: 'string',
-              description: '登录凭证 (login_finish 返回; 访问需鉴权接口时必填)',
+            required: ['code', 'token'],
+          },
+        },
+        {
+          name: 'limited_validate_status',
+          description:
+            '查询当前用户限时挑战验证状态: busy / progress (0-1) / score / error / runs / seasonId。不传 season 时查询当前活动/结算中的挑战。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              season: {
+                type: 'string',
+                description: '挑战 season id (如 weekly-2026-12-27), 可选',
+              },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['token'],
+          },
+        },
+        {
+          name: 'limited_leaderboard',
+          description:
+            '限时挑战公开排行榜 (entries: name / score / rank / me) 与 ended 状态; 传 season 查询指定赛期, 缺省为当前赛期。无需登录; 传 token 时自己的条目标记 me。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              season: { type: 'string', description: '挑战 season id, 可选 (缺省当前赛期)' },
+              token: { type: 'string', description: '登录凭证 (可选, 用于标记自己的条目)' },
             },
           },
-          required: ['path'],
         },
-      },
-      // ---- 单人种植 (需登录, 除排行榜) ----
-      {
-        name: 'single_validate',
-        description: `提交玩家代码并启动服务器端单人验证 (最多 ${SINGLE_CHALLENGE.maxTurns} 回合), 同一用户同时只能运行一个。之后用 single_validate_status 查询进度与分数。`,
-        inputSchema: {
-          type: 'object',
-          properties: {
-            code: { type: 'string', description: '玩家 TypeScript 代码 (含入口函数 run)' },
-            token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
-          },
-          required: ['code', 'token'],
-        },
-      },
-      {
-        name: 'single_validate_status',
-        description: '查询当前用户的单人验证状态: busy / progress (0-1) / score / error。',
-        inputSchema: {
-          type: 'object',
-          properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
-          required: ['token'],
-        },
-      },
-      {
-        name: 'single_history',
-        description:
-          '当前用户的单人提交历史 (id / score 总得分 / error / runs 各局得分 / has_replay / created_at)。',
-        inputSchema: {
-          type: 'object',
-          properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
-          required: ['token'],
-        },
-      },
-      {
-        name: 'single_leaderboard',
-        description:
-          '单人种植公开排行榜 (name / score / me)。无需登录; 传 token 时自己的条目标记 me。',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            token: { type: 'string', description: '登录凭证 (可选, 用于标记自己的条目)' },
+        {
+          name: 'limited_history',
+          description:
+            '当前用户的限时挑战提交历史 (id / seasonId / score / error / runs / has_replay / created_at); 可按 season 过滤, 缺省返回最近全部限时挑战提交。记录 id 可用于 limited_replay。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              season: { type: 'string', description: '挑战 season id, 可选' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['token'],
           },
         },
-      },
-      {
-        name: 'single_replay',
-        description:
-          '下载某条单人提交的回放文件 (ReplayFile JSON, 仅本人可见)。新提交仅包含 1 局回放 (run 缺省 0); 历史多局提交可用 run 参数选择局序号 (0 起)。',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            id: { type: 'number', description: '提交记录 id (见 single_history)' },
-            run: { type: 'number', description: '局序号 0-4 (缺省 0)' },
-            token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+        {
+          name: 'limited_replay',
+          description:
+            '下载某条限时挑战提交的回放文件 (ReplayFile JSON, 仅本人可见)。run 缺省 0; 历史多局提交可用 run 选择局序号 (0 起)。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              id: { type: 'number', description: '限时挑战提交记录 id (见 limited_history)' },
+              run: { type: 'number', description: '局序号 (缺省 0)' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['id', 'token'],
           },
-          required: ['id', 'token'],
         },
-      },
-      // ---- 竞技模式 (需登录, 除观战房间) ----
-      {
-        name: 'combat_state',
-        description: '当前用户的出战代码与战绩 (code / wins / losses), 未上传过返回 null。',
-        inputSchema: {
-          type: 'object',
-          properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
-          required: ['token'],
-        },
-      },
-      {
-        name: 'combat_upload',
-        description: '上传竞技出战代码 (上传后胜败清零)。',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            code: { type: 'string', description: '出战 TypeScript 代码' },
-            token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+        // ---- 竞技模式 (需登录, 除观战房间) ----
+        {
+          name: 'combat_state',
+          description: '当前用户的出战代码与战绩 (code / wins / losses), 未上传过返回 null。',
+          inputSchema: {
+            type: 'object',
+            properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
+            required: ['token'],
           },
-          required: ['code', 'token'],
         },
-      },
-      {
-        name: 'combat_list',
-        description: '可挑战的玩家列表 (id / name / wins / losses, 排除自己)。',
-        inputSchema: {
-          type: 'object',
-          properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
-          required: ['token'],
-        },
-      },
-      {
-        name: 'combat_start',
-        description: '向指定玩家发起竞技对战, 返回 roomId。每个玩家同时最多主动发起 1 场。',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            opponentId: { type: 'number', description: '对手用户 id (见 combat_list)' },
-            token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+        {
+          name: 'combat_upload',
+          description: '上传竞技出战代码 (上传后胜败清零)。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              code: { type: 'string', description: '出战 TypeScript 代码' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['code', 'token'],
           },
-          required: ['opponentId', 'token'],
         },
-      },
-      {
-        name: 'combat_room',
-        description: '进行中的对战房间列表 (观战用, 无需登录): id / players / status。',
-        inputSchema: { type: 'object', properties: {} },
-      },
-      {
-        name: 'combat_history',
-        description: '当前用户的历史对局列表 (id / opponent / opponentId / result / created_at)。',
-        inputSchema: {
-          type: 'object',
-          properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
-          required: ['token'],
-        },
-      },
-      {
-        name: 'combat_replay',
-        description: '下载某场对战回放 (ReplayFile JSON, 兼容旧版格式; 仅对局双方可见)。',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            id: { type: 'number', description: '对局 id (见 combat_history)' },
-            token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+        {
+          name: 'combat_list',
+          description: '可挑战的玩家列表 (id / name / wins / losses, 排除自己)。',
+          inputSchema: {
+            type: 'object',
+            properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
+            required: ['token'],
           },
-          required: ['id', 'token'],
         },
-      },
-    ],
-  }));
+        {
+          name: 'combat_start',
+          description: '向指定玩家发起竞技对战, 返回 roomId。每个玩家同时最多主动发起 1 场。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              opponentId: { type: 'number', description: '对手用户 id (见 combat_list)' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['opponentId', 'token'],
+          },
+        },
+        {
+          name: 'combat_room',
+          description: '进行中的对战房间列表 (观战用, 无需登录): id / players / status。',
+          inputSchema: { type: 'object', properties: {} },
+        },
+        {
+          name: 'combat_history',
+          description:
+            '当前用户的历史对局列表 (id / opponent / opponentId / result / created_at)。',
+          inputSchema: {
+            type: 'object',
+            properties: { token: { type: 'string', description: '登录凭证 (login_finish 返回)' } },
+            required: ['token'],
+          },
+        },
+        {
+          name: 'combat_replay',
+          description: '下载某场对战回放 (ReplayFile JSON, 兼容旧版格式; 仅对局双方可见)。',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              id: { type: 'number', description: '对局 id (见 combat_history)' },
+              token: { type: 'string', description: '登录凭证 (login_finish 返回)' },
+            },
+            required: ['id', 'token'],
+          },
+        },
+      ],
+    };
+  });
 
   /** 按登录凭证解析当前用户 (开发模式自动登录; 无效/缺失返回 null) */
   const userOfToken = (token: unknown): AuthUser | null => {
@@ -333,7 +463,7 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
         content: [
           {
             type: 'text',
-            text: 'HTTP 401: 凭证缺失或无效。先调用 login_start + login_finish 获取 token, 并在本次调用中以 token 参数传入 (开发模式下后端自动登录, 无需此步骤)。',
+            text: 'HTTP 401: 凭证缺失或无效。先调用 login_status 查看可用登录方式, 再用 login_start(provider=github|hustapp) + login_finish 获取 token, 并在本次调用中以 token 参数传入 (开发模式下后端自动登录, 无需此步骤)。',
           },
         ],
         isError: true,
@@ -467,14 +597,55 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
           ],
         };
       }
+      case 'login_status': {
+        const status = authStatus();
+        return {
+          content: [{ type: 'text', text: JSON.stringify(status.data, null, 2) }],
+        };
+      }
       case 'login_start': {
         const base = opts.baseUrl ?? '';
-        const r = mcpLoginStart(base);
+        const rawProvider = args?.provider;
+        let provider: LoginProvider = 'github';
+        if (rawProvider === 'hustapp') provider = 'hustapp';
+        else if (rawProvider !== undefined && rawProvider !== 'github') {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: `未知 provider: ${String(rawProvider)}。可用: github, hustapp`,
+              },
+            ],
+            isError: true,
+          };
+        }
+        const status = authStatus();
+        const r = await mcpLoginStart(base, provider);
+        const payload = { ...r, providers: status.data };
+        if (r.error) {
+          const hint =
+            provider === 'github'
+              ? status.data.providers.hustapp.available
+                ? 'GitHub 当前不可用; 请改用 provider=hustapp'
+                : 'GitHub 当前不可用, 且 HUSTAPP 未配置/不可用'
+              : status.data.providers.github.available
+                ? 'HUSTAPP 登录失败; 可改用 provider=github'
+                : 'HUSTAPP 登录不可用';
+          return {
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({ ...payload, hint }, null, 2),
+              },
+            ],
+            isError: true,
+          };
+        }
         return {
           content: [
             {
               type: 'text',
-              text: JSON.stringify(r, null, 2),
+              text: JSON.stringify(payload, null, 2),
             },
           ],
         };
@@ -548,6 +719,59 @@ export function createMcpServer(opts: McpServerOptions = {}): Server {
         return await apiToolResult(
           'GET',
           `/single/replay/${id}?run=${run}`,
+          undefined,
+          args?.token,
+        );
+      }
+      // ---- 限时挑战 / 每周挑战 ----
+      case 'limited_current':
+        return await apiToolResult('GET', '/limited/current');
+      case 'limited_validate': {
+        const code = typeof args?.code === 'string' ? args.code : '';
+        if (!code.trim()) {
+          return {
+            content: [{ type: 'text', text: '缺少 code 参数 (玩家 TypeScript 代码)' }],
+            isError: true,
+          };
+        }
+        return await apiToolResult('POST', '/limited/validate', { code }, args?.token);
+      }
+      case 'limited_validate_status': {
+        const season =
+          typeof args?.season === 'string' && args.season.trim() ? args.season.trim() : '';
+        const path = season
+          ? `/limited/validate?season=${encodeURIComponent(season)}`
+          : '/limited/validate';
+        return await apiToolResult('GET', path, undefined, args?.token);
+      }
+      case 'limited_leaderboard': {
+        const season =
+          typeof args?.season === 'string' && args.season.trim() ? args.season.trim() : '';
+        const path = season
+          ? `/limited/leaderboard?season=${encodeURIComponent(season)}`
+          : '/limited/leaderboard';
+        return await apiToolResult('GET', path, undefined, args?.token);
+      }
+      case 'limited_history': {
+        const season =
+          typeof args?.season === 'string' && args.season.trim() ? args.season.trim() : '';
+        const path = season
+          ? `/limited/history?season=${encodeURIComponent(season)}`
+          : '/limited/history';
+        return await apiToolResult('GET', path, undefined, args?.token);
+      }
+      case 'limited_replay': {
+        const id = Number(args?.id);
+        if (!Number.isInteger(id)) {
+          return {
+            content: [{ type: 'text', text: '缺少 id 参数 (限时挑战提交记录 id)' }],
+            isError: true,
+          };
+        }
+        const run = args && Number.isInteger(args.run) ? args.run : 0;
+        return await apiToolResult(
+          'GET',
+          `/limited/replay/${id}?run=${run}`,
           undefined,
           args?.token,
         );
