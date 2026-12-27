@@ -187,10 +187,12 @@ async function route(): Promise<void> {
   currentRouteKey = key;
 }
 
-window.addEventListener('hashchange', () => void route());
-void route();
-
 // Version check: auto-expand quick index on first visit, show update log on upgrade/unrecognized version.
-// MUST run after the initial route(): route() sweeps leftover .modal-overlay nodes, which would
-// otherwise delete the update-log modal the moment it is appended.
-checkVersionOnLoad(openQuickIndex);
+// Must wait for the initial route() to finish, because route() sweeps leftover modals while mounting.
+async function bootstrap(): Promise<void> {
+  await route();
+  checkVersionOnLoad(openQuickIndex);
+}
+
+window.addEventListener('hashchange', () => void route());
+void bootstrap();
