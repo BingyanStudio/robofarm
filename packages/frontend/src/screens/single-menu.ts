@@ -1,7 +1,8 @@
-// 单人模式二级菜单: 农业入门 / 经典农场。
+// 单人模式二级菜单: 农业入门 / 经典农场 / 每周挑战。
 import { el } from '../ui/ui';
 import { setTopActions } from '../ui/topbar-state';
-import { MAIN_TUTORIAL_LEVELS, SINGLE_CHALLENGE } from '@robofarm/shared';
+import { api } from '../core/net';
+import { MAIN_TUTORIAL_LEVELS, SINGLE_CHALLENGE, type ProfileResponse } from '@robofarm/shared';
 import { loadTutorialProgress } from '../core/tutorial-progress';
 
 export function singleMenuScreen(root: HTMLElement): void {
@@ -39,6 +40,18 @@ export function singleMenuScreen(root: HTMLElement): void {
     ],
   ) as HTMLButtonElement;
 
+  const scoreEls = new Map<string, HTMLElement>();
+  const scoreLine = (key: string): HTMLElement => {
+    const node = el('span', { class: 'single-card-score', hidden: true });
+    scoreEls.set(key, node);
+    return node;
+  };
+
+  const classicDesc = el('span', {
+    class: 'single-card-desc',
+    text: '在固定地图上大赚一笔!',
+  });
+  const classicScore = scoreLine('classic');
   const challengeCard = el(
     'button',
     {
@@ -50,21 +63,57 @@ export function singleMenuScreen(root: HTMLElement): void {
       el('div', { class: 'single-card-body' }, [
         el('span', { class: 'single-card-kicker', text: '排行榜模式' }),
         el('span', { class: 'single-card-title', text: SINGLE_CHALLENGE.name }),
-        el('span', {
-          class: 'single-card-desc',
-          text: '在固定地图上大赚一笔!',
-        }),
+        el('div', { class: 'single-card-text' }, [classicDesc, classicScore]),
         el('span', { class: 'single-card-cta', text: '进入挑战 →' }),
       ]),
     ],
   ) as HTMLButtonElement;
 
+  const weeklyDesc = el('span', {
+    class: 'single-card-desc',
+    text: '挑战独特的地图与环境!',
+  });
+  const weeklyScore = scoreLine('weekly');
+  const weeklyCard = el('button', { class: 'single-card single-card-weekly' }, [
+    el('img', { class: 'single-card-art', src: '/sprites/crop/grape_4.avif', alt: '' }),
+    el('div', { class: 'single-card-body' }, [
+      el('span', { class: 'single-card-kicker', text: '限时模式' }),
+      el('span', { class: 'single-card-title', text: '每周挑战' }),
+      el('div', { class: 'single-card-text' }, [weeklyDesc, weeklyScore]),
+      el('span', { class: 'single-card-cta', text: '敬请期待 →' }),
+    ]),
+  ]) as HTMLButtonElement;
+
   root.append(
     el('div', { class: 'single-hub' }, [
       el('div', { class: 'single-hub-head' }, [
+        el('h1', { class: 'single-hub-title', text: '单人模式' }),
         el('p', { class: 'single-hub-sub', text: '经营时间到！' }),
       ]),
-      el('div', { class: 'single-hub-cards' }, [learnCard, challengeCard]),
+      el('div', { class: 'single-hub-cards' }, [learnCard, challengeCard, weeklyCard]),
     ]),
   );
+
+  const applyScore = (key: string, score: number | null): void => {
+    const node = scoreEls.get(key);
+    if (!node) return;
+    node.hidden = false;
+    node.textContent = `最高成绩: ${score == null ? '暂无成绩' : `¥${score}`}`;
+  };
+  void api
+    .get('/profile')
+    .then(({ status, data }) => {
+      // 未登录时不显示成绩行
+      if (status !== 200) return;
+      const profile = data as ProfileResponse;
+      const bestOf = (id: string): number | null => {
+        const current = profile.single.challenges.find((c) => c.id === id)?.current;
+        return current ? current.bestScore : null;
+      };
+      applyScore('classic', bestOf('classic'));
+      applyScore('weekly', bestOf('weekly'));
+    })
+    .catch(() => {
+      // 网络异常时不显示成绩
+    });
 }
