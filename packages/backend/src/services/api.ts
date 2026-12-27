@@ -6,6 +6,7 @@ import { checkRateLimit } from './ratelimit';
 import * as single from './single';
 import * as combat from './combat';
 import * as profile from './profile';
+import * as limited from './limited-challenges';
 
 export interface ApiResult {
   status: number;
@@ -35,6 +36,40 @@ export function apiAuthMe(user: AuthUser | null): ApiResult {
 export function apiProfile(user: AuthUser | null): ApiResult {
   if (user == null) return unauth();
   return ok(profile.getProfile(user));
+}
+
+// ---- 限时挑战 (每周挑战 / 特殊活动) ----
+export function apiLimitedCurrent(): ApiResult {
+  return ok(limited.getLimitedCurrent());
+}
+
+export function apiLimitedValidateStatus(
+  userId: number | null,
+  seasonId?: string | null,
+): ApiResult {
+  if (userId == null) return unauth();
+  return ok(limited.getLimitedValidationStatus(userId, seasonId));
+}
+
+export async function apiLimitedValidateSubmit(
+  userId: number | null,
+  body: unknown,
+): Promise<ApiResult> {
+  if (userId == null) return unauth();
+  const code = codeOf(body);
+  if (typeof code !== 'string' || !code.trim()) return bad(400, '缺少代码');
+  const limit = Number(process.env.SINGLE_SUBMIT_LIMIT_PER_MIN ?? 0);
+  const rl = checkRateLimit(`limited:${userId}`, limit);
+  if (!rl.ok) {
+    return bad(429, `提交过于频繁, 请 ${Math.ceil(rl.retryAfterMs / 1000)} 秒后再试`);
+  }
+  const result = await limited.startLimitedValidation(userId, code);
+  if (!result.ok) return bad(409, result.error);
+  return ok({ ok: true, seasonId: result.seasonId });
+}
+
+export function apiLimitedLeaderboard(userId: number | null, seasonId?: string | null): ApiResult {
+  return ok(limited.limitedLeaderboardData(userId, seasonId));
 }
 
 // ---- 运行时配置 ----
@@ -150,6 +185,14 @@ export async function dispatchApi(
 
   if (m === 'GET' && path === '/auth/me') return apiAuthMe(user);
   if (m === 'GET' && path === '/profile') return apiProfile(user);
+  if (m === 'GET' && path === '/limited/current') return apiLimitedCurrent();
+  if (path === '/limited/validate') {
+    if (m === 'POST') return await apiLimitedValidateSubmit(userId, body);
+    if (m === 'GET') return apiLimitedValidateStatus(userId, q.get('season'));
+  }
+  if (m === 'GET' && path === '/limited/leaderboard') {
+    return apiLimitedLeaderboard(userId, q.get('season'));
+  }
   if (m === 'GET' && path === '/config') return apiConfig();
   if (m === 'GET' && path === '/single/leaderboard') {
     return apiSingleLeaderboard(userId, q.get('user') ?? '');

@@ -8,6 +8,8 @@ import { workDir } from './db';
 import { githubConfigured, startGithubHealthMonitor } from './github-health';
 import { hustappConfigured } from './hustapp-oidc';
 import { devMode } from './auth';
+import { startLimitedScheduler } from './services/limited-challenges';
+import { startLimitedEventWatcher } from './services/limited-events';
 
 // 加载 .env (若存在): 简单键值解析, 支持 KEY=VALUE 与引号
 tryLoadDotEnv();
@@ -98,6 +100,8 @@ async function main(): Promise<void> {
     }
   };
   startGithubHealthMonitor();
+  startLimitedEventWatcher();
+  startLimitedScheduler();
   const server = host
     ? createApp().listen(port, host, onListen)
     : createApp().listen(port, onListen);

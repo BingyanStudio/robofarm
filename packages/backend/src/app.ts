@@ -96,18 +96,26 @@ export function createApp(): express.Express {
   app.use('/auth', createAuthRouter());
 
   // ---- 游戏 API (单人/竞技): 统一调度, 与 MCP 共用 services/api.ts ----
-  app.use(['/profile', '/single', '/combat'], async (req: Request, res: Response, next) => {
-    if (req.method !== 'GET' && req.method !== 'POST') {
-      next();
-      return;
-    }
-    try {
-      const result = await api.dispatchApi(req.method, req.originalUrl, currentUser(req), req.body);
-      send(res, result);
-    } catch (err) {
-      next(err);
-    }
-  });
+  app.use(
+    ['/profile', '/limited', '/single', '/combat'],
+    async (req: Request, res: Response, next) => {
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        next();
+        return;
+      }
+      try {
+        const result = await api.dispatchApi(
+          req.method,
+          req.originalUrl,
+          currentUser(req),
+          req.body,
+        );
+        send(res, result);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   // MCP over HTTP: 向任意 Agent 提供游戏 API 文档
   mountMcp(app);

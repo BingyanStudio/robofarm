@@ -9,6 +9,7 @@ import {
 } from '@robofarm/shared';
 import type { AuthUser } from '../auth';
 import {
+  findActiveLimitedChallenge,
   getCombatCode,
   getSingleBest,
   listSingleChallengeRecords,
@@ -46,12 +47,28 @@ export function getProfile(user: AuthUser): ProfileResponse {
     current,
     history: [],
   });
-  // 限时挑战 (每周挑战等) 的占位入口; 未来由对应赛期提供 current 与归档 history
-  challenges.set('weekly', {
-    id: 'weekly',
+  // 限时挑战 (每周挑战 / 特殊活动共用)
+  const activeLimited = findActiveLimitedChallenge(Date.now(), true);
+  let limitedCurrent = null;
+  if (activeLimited) {
+    const limitedBest = getSingleBest(user.id, 'limited', activeLimited.id);
+    if (limitedBest) {
+      const rank = singleRankForScore(limitedBest.bestScore, 'limited', activeLimited.id);
+      limitedCurrent = {
+        seasonId: activeLimited.id,
+        bestScore: limitedBest.bestScore,
+        rank,
+        medal: medalForRank(rank),
+        submissions: limitedBest.submissions,
+        updatedAt: limitedBest.updatedAt,
+      };
+    }
+  }
+  challenges.set('limited', {
+    id: 'limited',
     title: '限时挑战',
-    kind: 'weekly',
-    current: null,
+    kind: 'limited',
+    current: limitedCurrent,
     history: [],
   });
 
@@ -69,7 +86,7 @@ export function getProfile(user: AuthUser): ProfileResponse {
     }
     const history: ProfileChallengeHistoryEntry = {
       seasonId: row.season_id,
-      label: row.label,
+      label: `${row.title} · ${row.label}`,
       bestScore: row.best_score,
       rank: row.rank,
       medal: toMedal(row.medal),

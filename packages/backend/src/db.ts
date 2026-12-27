@@ -57,6 +57,25 @@ export interface SingleChallengeRecordRow {
   created_at: number;
 }
 
+export interface LimitedChallengeRow {
+  id: string;
+  kind: string;
+  title: string;
+  description: string | null;
+  start_at: number;
+  end_at: number;
+  max_turns: number;
+  preset: string | null;
+  map: string;
+  weather: string;
+  source: string;
+  source_file: string | null;
+  config_hash: string | null;
+  status: string;
+  created_at: number;
+  settled_at: number | null;
+}
+
 export interface CombatCodeRow {
   user_id: number;
   code: string;
@@ -192,6 +211,25 @@ function migrate(d: DatabaseSync): void {
       payload TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS limited_challenges (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      start_at INTEGER NOT NULL,
+      end_at INTEGER NOT NULL,
+      max_turns INTEGER NOT NULL,
+      preset TEXT,
+      map TEXT NOT NULL,
+      weather TEXT NOT NULL,
+      source TEXT NOT NULL,
+      source_file TEXT,
+      config_hash TEXT,
+      status TEXT NOT NULL DEFAULT 'scheduled',
+      created_at INTEGER NOT NULL,
+      settled_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_limited_challenges_time ON limited_challenges(status, start_at, end_at);
     CREATE TABLE IF NOT EXISTS single_challenge_records (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),
@@ -479,10 +517,19 @@ export function getSingleSubmission(id: number, userId: number): SingleSubmissio
   return row ?? null;
 }
 
-export function listSingleHistory(userId: number, limit = 50): SingleSubmissionRow[] {
+export function listSingleHistory(
+  userId: number,
+  limit = 50,
+  challengeId = 'classic',
+  seasonId = 'all-time',
+): SingleSubmissionRow[] {
   return getDb()
-    .prepare('SELECT * FROM single_submissions WHERE user_id = ? ORDER BY id DESC LIMIT ?')
-    .all(userId, limit) as unknown as SingleSubmissionRow[];
+    .prepare(
+      `SELECT * FROM single_submissions
+       WHERE user_id = ? AND challenge_id = ? AND season_id = ?
+       ORDER BY id DESC LIMIT ?`,
+    )
+    .all(userId, challengeId, seasonId, limit) as unknown as SingleSubmissionRow[];
 }
 
 export function leaderboard(
@@ -705,4 +752,165 @@ function randomToken(): string {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ---------------------------------------------------------------------------
+// 限时挑战 (每周挑战 / 特殊活动)
+// ---------------------------------------------------------------------------
+
+export function upsertLimitedChallenge(
+  row: Omit<
+    LimitedChallengeRow,
+    'created_at' | 'settled_at' | 'description' | 'preset' | 'source_file' | 'config_hash'
+  > & {
+    description?: string | null;
+    preset?: string | null;
+    source_file?: string | null;
+    config_hash?: string | null;
+    created_at?: number;
+  },
+): void {
+  const now = row.created_at ?? Date.now();
+  getDb()
+    .prepare(
+      `INSERT INTO limited_challenges
+        (id, kind, title, description, start_at, end_at, max_turns, preset, map, weather,
+         source, source_file, config_hash, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         kind = excluded.kind, title = excluded.title, description = excluded.description,
+         start_at = excluded.start_at, end_at = excluded.end_at, max_turns = excluded.max_turns,
+         preset = excluded.preset, map = excluded.map, weather = excluded.weather,
+         source = excluded.source, source_file = excluded.source_file,
+         config_hash = excluded.config_hash, status = excluded.status`,
+    )
+    .run(
+      row.id,
+      row.kind,
+      row.title,
+      row.description ?? null,
+      row.start_at,
+      row.end_at,
+      row.max_turns,
+      row.preset ?? null,
+      row.map,
+      row.weather,
+      row.source,
+      row.source_file ?? null,
+      row.config_hash ?? null,
+      row.status,
+      now,
+    );
+}
+
+export function getLimitedChallengeById(id: string): LimitedChallengeRow | null {
+  return (
+    (getDb().prepare('SELECT * FROM limited_challenges WHERE id = ?').get(id) as unknown as
+      LimitedChallengeRow | undefined) ?? null
+  );
+}
+
+export function listLimitedChallenges(statuses?: string[]): LimitedChallengeRow[] {
+  if (statuses && statuses.length > 0) {
+    const marks = statuses.map(() => '?').join(',');
+    return getDb()
+      .prepare(`SELECT * FROM limited_challenges WHERE status IN (${marks}) ORDER BY start_at`)
+      .all(...statuses) as unknown as LimitedChallengeRow[];
+  }
+  return getDb()
+    .prepare('SELECT * FROM limited_challenges ORDER BY start_at')
+    .all() as unknown as LimitedChallengeRow[];
+}
+
+export function setLimitedChallengeStatus(
+  id: string,
+  status: string,
+  settledAt: number | null = null,
+): void {
+  getDb()
+    .prepare(
+      'UPDATE limited_challenges SET status = ?, settled_at = COALESCE(?, settled_at) WHERE id = ?',
+    )
+    .run(status, settledAt, id);
+}
+
+/** 当前生效的活动: active 且时间覆盖 now; 特殊活动优先 */
+export function findActiveLimitedChallenge(
+  now: number,
+  includeClosing = false,
+): LimitedChallengeRow | null {
+  if (!includeClosing) {
+    const row = getDb()
+      .prepare(
+        `SELECT * FROM limited_challenges
+         WHERE status = 'active' AND start_at <= ? AND end_at > ?
+         ORDER BY CASE kind WHEN 'special' THEN 0 ELSE 1 END, start_at DESC LIMIT 1`,
+      )
+      .get(now, now) as unknown as LimitedChallengeRow | undefined;
+    return row ?? null;
+  }
+  const row = getDb()
+    .prepare(
+      `SELECT * FROM limited_challenges
+       WHERE status = 'closing' OR (status = 'active' AND start_at <= ? AND end_at > ?)
+       ORDER BY CASE WHEN status = 'closing' THEN 0 ELSE 1 END,
+                CASE kind WHEN 'special' THEN 0 ELSE 1 END, start_at DESC LIMIT 1`,
+    )
+    .get(now, now) as unknown as LimitedChallengeRow | undefined;
+  return row ?? null;
+}
+
+export function findSpecialOverlap(
+  startAt: number,
+  endAt: number,
+  excludeId?: string,
+): LimitedChallengeRow | null {
+  const row = getDb()
+    .prepare(
+      `SELECT * FROM limited_challenges
+       WHERE kind = 'special' AND status IN ('scheduled','active','closing')
+         AND start_at < ? AND end_at > ? ${excludeId ? 'AND id != ?' : ''}
+       LIMIT 1`,
+    )
+    .get(...(excludeId ? [endAt, startAt, excludeId] : [endAt, startAt])) as unknown as
+    LimitedChallengeRow | undefined;
+  return row ?? null;
+}
+
+/** 查找覆盖指定时间槽的特殊活动 (排期/激活时用于跳过普通周挑战) */
+export function findSpecialCovering(startAt: number, endAt: number): LimitedChallengeRow | null {
+  const row = getDb()
+    .prepare(
+      `SELECT * FROM limited_challenges
+       WHERE kind = 'special' AND status IN ('scheduled','active','closing')
+         AND start_at <= ? AND end_at >= ?
+       LIMIT 1`,
+    )
+    .get(startAt, endAt) as unknown as LimitedChallengeRow | undefined;
+  return row ?? null;
+}
+
+/** 取消特殊活动覆盖的尚未开始的普通周挑战 */
+export function cancelCoveredWeeklyChallenges(startAt: number, endAt: number): string[] {
+  const d = getDb();
+  const rows = d
+    .prepare(
+      `SELECT id FROM limited_challenges
+       WHERE kind = 'weekly' AND status = 'scheduled' AND start_at < ? AND end_at > ?`,
+    )
+    .all(endAt, startAt) as unknown as { id: string }[];
+  if (rows.length === 0) return [];
+  d.prepare(
+    `UPDATE limited_challenges SET status = 'cancelled'
+     WHERE kind = 'weekly' AND status = 'scheduled' AND start_at < ? AND end_at > ?`,
+  ).run(endAt, startAt);
+  return rows.map((r) => r.id);
+}
+
+export function cancelLimitedChallenge(id: string): void {
+  getDb()
+    .prepare(
+      "UPDATE limited_challenges SET status = 'cancelled' WHERE id = ? AND status = 'scheduled'",
+    )
+    .run(id);
 }

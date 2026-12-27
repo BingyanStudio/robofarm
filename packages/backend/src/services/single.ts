@@ -1,8 +1,7 @@
 // 单人种植验证服务: 接收玩家代码, 在服务端连续执行完整对局,
 // 正常结束记录分数进排行榜, 否则记录报错信息。
-import { compilePlayerCode, SINGLE_CHALLENGE, ReplayFile } from '@robofarm/shared';
-import { NodeProgram } from '../runner/node-program';
-import { runMatch } from './match-runner';
+import { SINGLE_CHALLENGE, ReplayFile } from '@robofarm/shared';
+import { runCodeOnChallenge } from './validation';
 import {
   listSingleHistory,
   leaderboard,
@@ -74,59 +73,33 @@ export async function startValidation(
 async function runValidation(userId: number, code: string): Promise<void> {
   let score: number | null = null;
   let error: string | null = null;
-  let program: NodeProgram | null = null;
   const runScores: number[] = [];
   const runReplays: (ReplayFile | null)[] = [];
   try {
     ensureCwd(); // cwd 可能被外部删除, 运行前自愈
-    const compiled = await compilePlayerCode(code);
-    if (!compiled.ok) {
-      const first = compiled.errors[0];
-      error = `编译失败${first?.line ? ` (第 ${first.line} 行)` : ''}: ${first?.message ?? '未知错误'}`;
-      console.log(`[${stamp()}] [single] user=${userId} 编译失败: ${error}`);
-      return;
-    }
-    // 规则完全确定, 只执行一局; 仍以 scores/replays 数组格式入库以兼容排行榜筛选与历史多局记录
-    program = new NodeProgram(compiled.js);
-    await program.load();
     console.log(
       `[${stamp()}] [single] user=${userId} 开始验证 (${SINGLE_CHALLENGE.maxTurns} 回合)`,
     );
-    const { controller, recorder, endResult } = await runMatch({
-      mode: 'single',
-      players: [{ name: '玩家', frame: 'normal', program }],
+    const result = await runCodeOnChallenge(code, {
+      challengeId: SINGLE_CHALLENGE.id,
+      seasonId: 'all-time',
       maxTurns: SINGLE_CHALLENGE.maxTurns,
-      worldFactory: () => SINGLE_CHALLENGE.createWorld(),
-      onStep: (_events, ctrl) => {
+      createWorld: () => SINGLE_CHALLENGE.createWorld(),
+      onProgress: (ratio) => {
         const st = states.get(userId);
-        if (st) st.progress = Math.min(1, ctrl.world.turn / ctrl.world.maxTurns);
+        if (st) st.progress = ratio;
       },
     });
-    program.dispose();
-    program = null;
-    if (endResult?.type === 'error') {
-      error = endResult.message ?? '程序执行失败';
-    } else {
-      const runScore = controller.world.players[0].money;
-      score = runScore;
-      runScores.push(runScore);
-      try {
-        const file = recorder.buildFile({
-          mode: 'single',
-          maxTurns: SINGLE_CHALLENGE.maxTurns,
-          players: ['玩家'],
-          challengeId: SINGLE_CHALLENGE.id,
-          result: { type: 'finished', money: [runScore] },
-        });
-        runReplays.push(file);
-      } catch {
-        runReplays.push(null); // 录制失败不阻塞入库
-      }
+    if (result.error) {
+      error = result.error;
+    } else if (result.score != null) {
+      score = result.score;
+      runScores.push(result.score);
+      runReplays.push(result.replayFile);
     }
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   } finally {
-    program?.dispose();
     const st = states.get(userId);
     if (st) {
       st.busy = false;

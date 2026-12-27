@@ -127,9 +127,9 @@ describe('profile service', () => {
     const alice = upsertUserByLogin('alice', 1);
     upsertSingleChallengeRecord({
       userId: alice.id,
-      challengeId: 'weekly',
+      challengeId: 'limited',
       seasonId: '2026-W01',
-      title: '每周挑战',
+      title: '限时挑战',
       label: '2026 第 1 周',
       kind: 'weekly',
       periodStart: 1767225600000,
@@ -141,16 +141,16 @@ describe('profile service', () => {
       finalizedAt: 1767830400000,
     });
     const p = getProfile(auth(alice.id, 'alice'));
-    const weekly = p.single.challenges.find((c) => c.id === 'weekly');
+    const weekly = p.single.challenges.find((c) => c.id === 'limited');
     expect(weekly).toMatchObject({
-      id: 'weekly',
+      id: 'limited',
       title: '限时挑战',
-      kind: 'weekly',
+      kind: 'limited',
       current: null,
       history: [
         {
           seasonId: '2026-W01',
-          label: '2026 第 1 周',
+          label: '限时挑战 · 2026 第 1 周',
           bestScore: 888,
           rank: 2,
           medal: 'silver',
