@@ -67,7 +67,7 @@ describe('profile service', () => {
     const pa = getProfile(auth(alice.id, 'alice'));
     expect(pa.single.challenges[0]).toMatchObject({
       id: 'classic',
-      title: '种植挑战',
+      title: '经典农场',
       kind: 'classic',
       current: {
         seasonId: 'all-time',

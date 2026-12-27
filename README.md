@@ -209,7 +209,7 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 | --- | --- |
 | `#/` 或 `#/menu` | 主菜单 |
 | `#/single` | 单人模式菜单 |
-| `#/single/challenge` | 种植挑战 |
+| `#/single/challenge` | 经典农场 |
 | `#/single/learn` | 农业入门关卡树 |
 | `#/single/learn?level=<id>` | 教程关卡 |
 | `#/simulate` | 模拟竞技 |

@@ -85,7 +85,7 @@ function renderChallenge(entry: ProfileChallengeEntry): HTMLElement {
         el('p', { text: '尚未提交成绩，快去挑战排行榜吧！' }),
         ...compact(
           entry.id === 'classic'
-            ? button('前往种植挑战', () => (location.hash = '#/single/challenge'), {
+            ? button('前往经典农场', () => (location.hash = '#/single/challenge'), {
                 class: 'btn btn-small btn-gold',
               })
             : null,
@@ -110,7 +110,7 @@ function renderSingle(profile: ProfileResponse): HTMLElement {
   return el('section', { class: 'profile-section' }, [
     el('div', { class: 'profile-section-head' }, [
       el('h1', { class: 'profile-section-title', text: '单人模式' }),
-      el('span', { class: 'profile-section-sub', text: '种植挑战成绩与奖牌' }),
+      el('span', { class: 'profile-section-sub', text: '经典农场成绩与奖牌' }),
     ]),
     el('div', { class: 'profile-cards' }, profile.single.challenges.map(renderChallenge)),
   ]);
@@ -185,7 +185,7 @@ function renderLoggedOut(root: HTMLElement): void {
     el('div', { class: 'profile-page' }, [
       el('div', { class: 'profile-card profile-login-prompt' }, [
         el('h1', { class: 'profile-section-title', text: '登录后查看个人信息' }),
-        el('p', { class: 'hint', text: '登录后可查看你的种植挑战成绩、奖牌与多人对战战绩。' }),
+        el('p', { class: 'hint', text: '登录后可查看你的经典农场成绩、奖牌与多人对战战绩。' }),
         button('选择登录方式', () => openLoginModal(), { class: 'btn btn-gold' }),
       ]),
     ]),

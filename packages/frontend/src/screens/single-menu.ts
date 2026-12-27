@@ -1,7 +1,7 @@
-// 单人模式二级菜单: 农业入门 / 种植挑战。
+// 单人模式二级菜单: 农业入门 / 经典农场。
 import { el } from '../ui/ui';
 import { setTopActions } from '../ui/topbar-state';
-import { MAIN_TUTORIAL_LEVELS } from '@robofarm/shared';
+import { MAIN_TUTORIAL_LEVELS, SINGLE_CHALLENGE } from '@robofarm/shared';
 import { loadTutorialProgress } from '../core/tutorial-progress';
 
 export function singleMenuScreen(root: HTMLElement): void {
@@ -49,10 +49,10 @@ export function singleMenuScreen(root: HTMLElement): void {
       el('img', { class: 'single-card-art', src: '/sprites/crop/pumpkin_5.avif', alt: '' }),
       el('div', { class: 'single-card-body' }, [
         el('span', { class: 'single-card-kicker', text: '排行榜模式' }),
-        el('span', { class: 'single-card-title', text: '种植挑战' }),
+        el('span', { class: 'single-card-title', text: SINGLE_CHALLENGE.name }),
         el('span', {
           class: 'single-card-desc',
-          text: '在同一地图与其他玩家比拼种植效率！\n限定回合获取最多金钱',
+          text: '在固定地图上大赚一笔!',
         }),
         el('span', { class: 'single-card-cta', text: '进入挑战 →' }),
       ]),
@@ -62,7 +62,6 @@ export function singleMenuScreen(root: HTMLElement): void {
   root.append(
     el('div', { class: 'single-hub' }, [
       el('div', { class: 'single-hub-head' }, [
-        el('h1', { class: 'single-hub-title', text: '单人模式' }),
         el('p', { class: 'single-hub-sub', text: '经营时间到！' }),
       ]),
       el('div', { class: 'single-hub-cards' }, [learnCard, challengeCard]),

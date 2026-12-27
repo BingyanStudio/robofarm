@@ -15,7 +15,6 @@ import {
   singleRankForScore,
 } from '../db';
 
-const CLASSIC_CHALLENGE_TITLE = '种植挑战';
 const ALL_TIME_SEASON = 'all-time';
 
 function toMedal(value: string | null): ProfileMedal | null {
@@ -42,7 +41,7 @@ export function getProfile(user: AuthUser): ProfileResponse {
   const challenges = new Map<string, ProfileChallengeEntry>();
   challenges.set(challengeId, {
     id: challengeId,
-    title: CLASSIC_CHALLENGE_TITLE,
+    title: SINGLE_CHALLENGE.name,
     kind: 'classic',
     current,
     history: [],
