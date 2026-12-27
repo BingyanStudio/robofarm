@@ -23,7 +23,7 @@
 1. 单人种植: 按下后进入单人种植界面
 2. 模拟竞技: 按下后进入模拟竞技模式界面
 2. 多人竞技: 按下后进入多人竞技匹配界面
-3. 文档: 按下后进入完整文档界面 (`#/manual`)，右侧边栏为操作/作物快速索引
+3. 文档: 按下后进入完整文档界面 (`#/manual`)，右侧边栏为「索引」(Tab 切换无人机操作签名与作物)
 
 
 ## 3. 单人种植
@@ -128,12 +128,12 @@
   `ReplayFile.challengeId`/seed 重建 (旧格式回退默认地图)。
 - `core/stats-core.ts` 是纯事件统计计算 (无 DOM), `core/stats.ts` 负责统计弹窗与绘图。
 
-## 文档 / 手册 / 快速索引
+## 文档 / 手册 / 索引
 
 - 内容单一来源: `shared/src/docs.ts` (操作/函数/类型/作物/规则与 `summary`/`sceneId`)、
   `shared/src/api-docs.ts` (后端 API)。
-- 右侧 **快速索引** (`docs/quick-index.ts`): 仅展示无人机操作与作物摘要, 点击条目跳转
-  `#/manual?doc=<id>`; 教程里的 API 链接调用 `openApiDoc(ref)`: 操作/作物打开快速索引
+- 右侧 **索引** (`docs/quick-index.ts`): Tab 切换「无人机操作」(显示 `Xxx(args)` 签名与摘要)
+  与「作物」, 点击条目跳转 `#/manual?doc=<id>`; 教程里的 API 链接调用 `openApiDoc(ref)`: 操作/作物打开索引
   并高亮定位, 其它条目 (函数/类型) 直接跳转完整手册。
 - **完整手册** (`screens/manual.ts` + `docs/manual-catalog.ts`): `#/manual`
   左侧「游戏 / 服务」两个 Tab 切换章节列表, Tab 与搜索框固定在滚动区上方,

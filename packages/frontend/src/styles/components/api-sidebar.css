@@ -425,6 +425,40 @@
   flex-direction: column;
 }
 
+.quick-index-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 8px 14px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-index-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-align: center;
+  padding: 5px 4px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.quick-index-tab:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.quick-index-tab.active {
+  color: var(--accent-fg);
+  background: var(--accent);
+  font-weight: 700;
+}
+
 .quick-index-scroll {
   flex: 1;
   min-height: 0;
