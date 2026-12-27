@@ -15,6 +15,8 @@ import { normalizeOp } from './ops';
 import { GameEvent, GameMode, InternalOperation } from './types';
 import { GAME_VERSION } from './version';
 import { singleChallengeById } from './single-challenge';
+import { createSingleWorldFromMap } from './maps';
+import type { LimitedChallengeSnapshot } from './limited-challenge';
 
 /** 单回合内某架无人机的操作 */
 export interface ReplayDroneOp {
@@ -66,6 +68,10 @@ export interface ReplayFile {
    * 用于未来轮换地图后仍能用录制时的地图重推演。
    */
   challengeId?: string;
+  /** 限时挑战赛季/活动 id (经典农场缺失) */
+  seasonId?: string;
+  /** 限时挑战快照 (地图/天气), 保证活动轮换后回放仍可重演 */
+  challenge?: LimitedChallengeSnapshot;
   /**
    * 录制该回放时的游戏版本号 (GAME_VERSION), 播放时用于版本一致性检查;
    * 旧回放文件可能缺失。
@@ -153,12 +159,16 @@ export class ReplayRecorder {
     players: string[];
     result: ReplayFile['result'];
     challengeId?: string;
+    seasonId?: string;
+    challenge?: LimitedChallengeSnapshot;
   }): ReplayFile {
     return {
       mode: meta.mode,
       maxTurns: meta.maxTurns,
       players: meta.players,
       challengeId: meta.challengeId,
+      ...(meta.seasonId ? { seasonId: meta.seasonId } : {}),
+      ...(meta.challenge ? { challenge: meta.challenge } : {}),
       version: GAME_VERSION,
       result: meta.result,
       rounds: this.rounds,
@@ -235,14 +245,18 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
     // 新回放按录制的抢先顺序重演; 旧回放回退到代码字节数优先级或全局 id
     roundArbitration: (round) => roundArbitrationOf(file, rounds, round),
     roundPriority: (round, pi) => legacyRoundPriorityOf(file, rounds, round, pi),
-    // 单人挑战按录制时的地图重推演; 竞技模式保持默认地图
-    worldFactory: challenge
-      ? () => {
-          const world = challenge.createWorld();
-          world.maxTurns = file.maxTurns;
-          return world;
-        }
-      : undefined,
+    // 限时挑战优先使用回放内嵌快照; 经典挑战使用内置地图; 竞技模式保持默认地图
+    worldFactory:
+      file.mode === 'single' && file.challenge
+        ? () =>
+            createSingleWorldFromMap(file.challenge!.map, file.maxTurns, file.challenge!.weather)
+        : challenge
+          ? () => {
+              const world = challenge.createWorld();
+              world.maxTurns = file.maxTurns;
+              return world;
+            }
+          : undefined,
   });
   const all: GameEvent[] = [];
   while (!controller.over) {

@@ -15,6 +15,7 @@ import { inBounds, isOwnHalf, samePos } from './maps';
 import { opClassOf } from './ops';
 import type { MoveCandidate, TurnSession } from './ops';
 import { lineRangePositions } from './ops/helpers';
+import { weatherAt } from './weather';
 
 /** 某架无人机本回合的动作 */
 export interface DroneAction {
@@ -43,6 +44,8 @@ export function stepTurn(
   /** NewDrone 待创建请求 (回合结束统一创建, 避免遍历中修改无人机列表) */
   const newDroneRequests: { player: number; pos: Position }[] = [];
   const session: TurnSession = { moveCandidates, newDroneRequests };
+  // 当前回合天气 (1-based turn = world.turn + 1)
+  world.currentWeather = weatherAt(world.weather, world.turn + 1);
 
   // 阶段 1: 语义校验并执行非移动操作, 收集移动候选。
   // 每个操作类实现自己的 apply(): 移动/传送登记移动候选, NewDrone 登记延迟创建,
@@ -193,6 +196,19 @@ export function stepTurn(
 }
 
 function tickCrops(world: WorldState, events: GameEvent[]): void {
+  const rainy = world.currentWeather === 'rain';
+  if (rainy) {
+    // 下雨持续时所有缺水作物立刻被浇水 (不消耗无人机储水)
+    for (let y = 0; y < world.map.length; y++) {
+      for (let x = 0; x < world.map[y].length; x++) {
+        const crop = world.map[y][x].crop;
+        if (crop && crop.state === CropState.Thirsty) {
+          crop.state = CropState.Growing;
+          events.push({ type: 'water', drone: -1, pos: [x, y], source: 'rain' });
+        }
+      }
+    }
+  }
   for (let y = 0; y < world.map.length; y++) {
     for (let x = 0; x < world.map[y].length; x++) {
       const crop = world.map[y][x].crop;
@@ -222,9 +238,20 @@ function tickCrop(world: WorldState, crop: CropData, pos: Position, events: Game
       const thirstAt = crop.thirstAt ?? [];
       const done = crop.thirstsDone ?? 0;
       if (done < thirstAt.length && crop.growthRemaining === thirstAt[done]) {
-        crop.state = CropState.Thirsty;
         crop.thirstsDone = done + 1;
-        events.push({ type: 'crop-grow', pos, state: CropState.Thirsty, cyclesToGrown: 0 });
+        if (world.currentWeather === 'rain') {
+          // 雨天开始缺水会被立刻浇水: 保持 Growing 并记录雨水浇水事件
+          events.push({ type: 'water', drone: -1, pos, source: 'rain' });
+          events.push({
+            type: 'crop-grow',
+            pos,
+            state: CropState.Growing,
+            cyclesToGrown: crop.growthRemaining,
+          });
+        } else {
+          crop.state = CropState.Thirsty;
+          events.push({ type: 'crop-grow', pos, state: CropState.Thirsty, cyclesToGrown: 0 });
+        }
       } else {
         events.push({
           type: 'crop-grow',

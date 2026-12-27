@@ -333,4 +333,33 @@ describe('replay: 录制与重放', () => {
       true,
     );
   });
+
+  it('限时挑战回放按内嵌地图/天气快照重演', async () => {
+    const file = {
+      mode: 'single' as const,
+      maxTurns: 2,
+      players: ['A'],
+      challengeId: 'limited',
+      seasonId: 'special-test',
+      challenge: {
+        id: 'special-test',
+        kind: 'special' as const,
+        title: '测试活动',
+        startAt: 0,
+        endAt: 1,
+        maxTurns: 2,
+        map: ['.......', '.......', '.......', '...s...', '.......', '.......', '.......'],
+        weather: ['rain', 'rain'] as const,
+        source: 'imported' as const,
+      },
+      result: null,
+      rounds: [],
+    };
+    const events = await replayEvents(file as never);
+    const snaps = events.filter((e) => e.type === 'snapshot');
+    expect(snaps.length).toBeGreaterThan(0);
+    const last = snaps[snaps.length - 1];
+    expect(last.type === 'snapshot' && last.state.currentWeather).toBe('rain');
+    expect(last.type === 'snapshot' && last.state.map[3][3].type).toBe('sand');
+  });
 });

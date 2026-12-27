@@ -68,6 +68,7 @@ export {
   COMBAT_HEIGHT,
   mirrorPosition,
   createSingleWorld,
+  createSingleWorldFromMap,
   createCombatWorld,
   isOwnHalf,
   isOwnHalfAt,
@@ -86,6 +87,20 @@ export {
 } from './single-challenge';
 export type { SingleChallenge } from './single-challenge';
 export { medalForRank } from './profile';
+export {
+  WEATHER_TYPES,
+  WEATHER_LABELS,
+  isWeatherType,
+  weatherAt,
+  normalizeWeatherForecast,
+} from './weather';
+export type { WeatherType, WeatherInfo } from './weather';
+export { LIMITED_MAP_CHARS, tileTypeFromChar } from './limited-challenge';
+export type {
+  LimitedChallengeKind,
+  LimitedChallengeSnapshot,
+  LimitedChallengeCurrent,
+} from './limited-challenge';
 export type {
   ProfileMedal,
   ProfileUser,

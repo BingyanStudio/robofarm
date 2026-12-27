@@ -2,6 +2,8 @@
 // 以便通过 postMessage / WebSocket 在 worker、前后端之间传输。
 
 /** 地图上的坐标, 使用 (x, y) 元组, x 轴向右, y 轴向下 */
+import type { WeatherInfo, WeatherType } from './weather';
+
 export type Position = [number, number];
 
 /** 地块类型。未来新增地块类型时在 tiles/ 目录注册, 无需改动引擎 */
@@ -133,6 +135,8 @@ export interface PlayerView {
   self: DroneInfo;
   /** 自己的金钱 */
   money: number;
+  /** 当前天气与完整预报 */
+  weather: WeatherInfo;
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +197,10 @@ export interface WorldState {
   players: PlayerState[];
   turn: number;
   maxTurns: number;
+  /** 限时挑战的 500 回合天气计划 (经典/竞技模式为空 = 晴朗) */
+  weather?: WeatherType[];
+  /** 当前回合天气 (由 stepTurn 写入) */
+  currentWeather?: WeatherType;
 }
 
 // ---------------------------------------------------------------------------
@@ -278,6 +286,8 @@ export interface SnapshotState {
   map: SnapshotTile[][];
   drones: SnapshotDrone[];
   players: SnapshotPlayer[];
+  /** 当前回合天气 (未知时按晴朗) */
+  currentWeather?: WeatherType;
 }
 
 export interface GameResultFinished {
@@ -300,7 +310,7 @@ export type GameEvent =
   | { type: 'move-blocked'; drone: number; to: Position; reason: 'out-of-bounds' | 'occupied' }
   | { type: 'plant'; drone: number; pos: Position; crop: CropType; via?: 'row' | 'col' }
   | { type: 'collect-water'; drone: number; pos: Position; water: number }
-  | { type: 'water'; drone: number; pos: Position }
+  | { type: 'water'; drone: number; pos: Position; source?: 'rain' }
   | {
       type: 'harvest';
       drone: number;

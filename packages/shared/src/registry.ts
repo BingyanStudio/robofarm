@@ -16,6 +16,7 @@ import {
 } from './types';
 import { INITIAL_TILE_FERTILITY } from './config';
 import { thirstSchedule } from './thirst';
+import { weatherAt } from './weather';
 import { Soil } from './tiles/soil';
 import { Water } from './tiles/water';
 import { Sand } from './tiles/sand';
@@ -203,12 +204,18 @@ export function plantableTiles(cfg: CropTypeConfig): TileType[] {
 /** 按作物配置生成种植数据 (生长周期与缺水时机); 玩家种植与香菇扩散共用。 */
 export function createCropData(world: WorldState, tile: Tile, crop: CropType): CropData {
   const cfg = cropConfig(crop);
-  const cycles = cfg.growCycles(tile, world);
+  const weather = weatherAt(world.weather, world.turn + 1);
+  let cycles = cfg.growCycles(tile, world);
+  // 下雨时种植: 生长周期缩短为 75% (向上取整)
+  if (weather === 'rain') cycles = Math.ceil(cycles * 0.75);
+  let thirstCount = cfg.thirstCount(tile, world);
+  // 烈日时种植: 最终缺水次数 +1
+  if (weather === 'heat') thirstCount += 1;
   return {
     type: crop,
     state: CropState.Growing,
     growthRemaining: cycles,
-    thirstAt: thirstSchedule(cycles, cfg.thirstCount(tile, world)),
+    thirstAt: thirstSchedule(cycles, thirstCount),
     thirstsDone: 0,
   };
 }

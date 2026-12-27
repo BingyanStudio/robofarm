@@ -7,6 +7,7 @@ import { DroneInfo, Frame, PlayerView, Position, TileInfo, WorldState } from './
 import { cropInfo } from './registry';
 import { DRONE_LIMIT } from './config';
 import { mirrorPosition, samePos } from './maps';
+import { normalizeWeatherForecast, weatherAt } from './weather';
 
 /** 将绝对坐标转换为玩家本地坐标 */
 export function toLocal(pos: Position, width: number, frame: Frame): Position {
@@ -97,6 +98,10 @@ export function buildPlayerView(
     drones,
     self,
     money: world.players[playerIndex].money,
+    weather: {
+      current: weatherAt(world.weather, world.turn + 1),
+      forecast: normalizeWeatherForecast(world.weather, world.maxTurns),
+    },
   };
 }
 
@@ -128,6 +133,7 @@ export function snapshotOf(world: WorldState) {
         : null,
     })),
     players: world.players.map((p) => ({ id: p.id, money: p.money, alive: p.alive })),
+    currentWeather: world.currentWeather ?? weatherAt(world.weather, world.turn),
   };
 }
 

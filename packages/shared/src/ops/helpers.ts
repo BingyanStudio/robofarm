@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { TILES, cropConfig, createCropData } from '../registry';
 import { inBounds, isOwnHalfAt } from '../maps';
+import { weatherAt } from '../weather';
 
 /** 以无人机为中心的行/列 3 格范围 (越界跳过) */
 export function lineRangePositions(
@@ -70,11 +71,18 @@ export function harvestCropAt(
   if (opts.requireOwnHalf && world.mode === 'combat' && !ownHalf) return null;
   const cfg = cropConfig(crop.type);
   const value = cfg.value;
+  const wasSoil = tile.type === TileType.Soil;
   tile.crop = null;
   const stole = !opts.via && world.mode === 'combat' && !ownHalf;
   if (stole) drone.bounty += value;
   else world.players[drone.player].money += value;
-  TILES[tile.type].onCropHarvested?.({ world, pos, crop, events: opts.events });
+  const dustySoil = wasSoil && weatherAt(world.weather, world.turn + 1) === 'dust';
+  if (dustySoil) {
+    // 沙尘中收获土地上的作物: 立即变为沙地, 覆盖常规肥力结算
+    world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: null };
+  } else {
+    TILES[tile.type].onCropHarvested?.({ world, pos, crop, events: opts.events });
+  }
   cfg.onHarvested?.({ world, pos, crop, events: opts.events });
   opts.events.push({
     type: 'harvest',

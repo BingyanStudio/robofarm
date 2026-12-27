@@ -6,6 +6,8 @@
 // 中轴 (x = 6.5) 镜像对称 —— 这是构建地图时的约束, 不要破坏。
 import { CropData, DroneState, PlayerState, Position, Tile, TileType, WorldState } from './types';
 import { START_MONEY, INITIAL_TILE_FERTILITY } from './config';
+import { tileTypeFromChar } from './limited-challenge';
+import { weatherAt, type WeatherType } from './weather';
 
 export const SINGLE_WIDTH = 7;
 export const SINGLE_HEIGHT = 7;
@@ -103,6 +105,40 @@ export function createSingleWorld(maxTurns: number): WorldState {
     players,
     turn: 0,
     maxTurns,
+  };
+}
+
+/** 由 7x7 ASCII 地图与天气计划创建单人自定义挑战世界 (限时挑战/回放) */
+export function createSingleWorldFromMap(
+  rows: string[],
+  maxTurns: number,
+  weather: WeatherType[] = [],
+): WorldState {
+  const map: Tile[][] = rows.map((row) =>
+    [...row].map((ch) => emptyTile(tileTypeFromChar(ch) ?? TileType.Soil)),
+  );
+  // 安全兜底: 无人机中心出生点必须是非水地面
+  if (map[3]?.[3]?.type === TileType.Water) map[3][3] = emptyTile(TileType.Soil);
+  const spawn = SINGLE_SPAWNS[0];
+  const drone: DroneState = {
+    id: 0,
+    player: 0,
+    position: [spawn[0], spawn[1]],
+    water: 0,
+    energy: 0,
+    bounty: 0,
+    interceptTarget: null,
+    interceptZone: null,
+  };
+  return {
+    mode: 'single',
+    map,
+    drones: [drone],
+    players: [{ id: 0, money: START_MONEY, alive: true }],
+    turn: 0,
+    maxTurns,
+    weather: [...weather],
+    currentWeather: weatherAt(weather, 1),
   };
 }
 

@@ -3,6 +3,7 @@
 // API 函数只读取"每回合由宿主传入的视图快照", 因此天然无状态。
 // 操作类 (Move / Plant / ...) 已拆分到 ops/ 目录, 每个操作一个文件, 见 ./ops。
 import { CropInfo, DroneInfo, GameInfo, PlayerView, Position, TileInfo } from './types';
+import type { WeatherInfo } from './weather';
 import { MAX_LOGS_PER_TURN, MAX_LOG_LINES, DRONE_LIMIT } from './config';
 import { DroneOperation, OPS as OP_CLASS_MAP } from './ops';
 import type { OpClass } from './ops';
@@ -52,6 +53,8 @@ export interface PlayerApi {
   getCrop(position: Position): CropInfo | null;
   /** 获取指定地块上的无人机信息, 无无人机或越界返回 null */
   getDrone(position: Position): DroneInfo | null;
+  /** 获取当前天气与 500 回合天气预报 */
+  getWeather(): WeatherInfo;
 }
 
 export interface PlayerConsole {
@@ -159,6 +162,14 @@ export function playerApiFactory(getView: () => PlayerView | null): {
         if (d.position[0] === position[0] && d.position[1] === position[1]) return d;
       }
       return null;
+    },
+    getWeather(): WeatherInfo {
+      const view = getView();
+      if (!view) throw new Error('API 调用时机错误: 当前回合视图未就绪');
+      return {
+        current: view.weather.current,
+        forecast: [...view.weather.forecast],
+      };
     },
   };
 
