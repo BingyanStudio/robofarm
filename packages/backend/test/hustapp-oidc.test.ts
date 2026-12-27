@@ -162,9 +162,10 @@ describe('HUSTAPP OIDC', () => {
     ).rejects.toThrow('过期');
     const valid = signIdToken(claims());
     const [h, p, sig] = valid.split('.');
-    await expect(
-      verifyHustappIdToken(`${h}.${p}.${sig.slice(0, -2)}xx`, issuedNonce),
-    ).rejects.toThrow('签名');
+    const tampered = (sig[0] === 'A' ? 'B' : 'A') + sig.slice(1);
+    await expect(verifyHustappIdToken(`${h}.${p}.${tampered}`, issuedNonce)).rejects.toThrow(
+      '签名',
+    );
   });
 
   it('资料清理: 非法头像回退 null, 缺失显示名生成回退名', () => {
