@@ -24,7 +24,9 @@ export class Coffee extends BaseCrop {
   }
 
   canPlant(tile: Tile): boolean {
-    return tile.type === TileType.Soil;
+    return (
+      tile.type === TileType.Soil || tile.type === TileType.Sand || tile.type === TileType.Salt
+    );
   }
-  readonly canPlantDesc = '土地';
+  readonly canPlantDesc = '土地 / 沙地 / 盐碱地';
 }

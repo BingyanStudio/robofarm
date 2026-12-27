@@ -20,12 +20,13 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     expect(coffee.harvestStages()).toHaveLength(4);
     expect(coffee.harvestStages()[0]).toMatchObject({ cycles: 20, value: 60 });
     expect(coffee.harvestStages()[1]).toMatchObject({ cycles: 10, value: 60, growSprite: 3 });
-    expect(coffee.canPlantDesc).toBe('土地');
+    expect(coffee.canPlantDesc).toBe('土地 / 沙地 / 盐碱地');
     expect(coffee.harvestEnergyGain).toBe(5);
 
     const tea = CROPS[CropType.Tea];
     expect(tea.repeatHarvest).toBe(true);
     expect(tea.harvestsRemaining(1)).toBeNull();
+    expect(tea.plantCost).toBe(120);
     expect(tea.harvestStages()).toEqual([
       { cycles: 40, value: 20 },
       { cycles: 15, value: 40, growSprite: 3 },
@@ -34,12 +35,13 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     expect(tea.harvestEnergyGain).toBe(10);
 
     const apple = CROPS[CropType.Apple];
-    expect(apple.harvestStages()).toHaveLength(6);
+    expect(apple.harvestStages()).toHaveLength(8);
     expect(apple.harvestStages()[0]).toMatchObject({ cycles: 80, value: 600, thirstCount: 3 });
     expect(apple.harvestStages()[1]).toMatchObject({
       cycles: 20,
-      value: 400,
+      value: 200,
       thirstCount: 1,
+      fertilityCost: 1,
       growSprite: 3,
     });
     expect(apple.stageThirstCount(0, { type: TileType.Soil, crop: null }, {} as never)).toBe(3);
@@ -71,11 +73,11 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     w.map[3][3] = { type: TileType.Salt, crop: null };
     w.players[0].money = 1000;
     stepTurn(w, act({ type: 'plant', crop: CropType.Tea }));
-    expect(w.players[0].money).toBe(820);
+    expect(w.players[0].money).toBe(880);
     for (let i = 0; i < 3; i++) {
       grow(w);
       stepTurn(w, act({ type: 'harvest' }));
-      expect(w.players[0].money).toBe(820 + 20 + i * 40);
+      expect(w.players[0].money).toBe(880 + 20 + i * 40);
       expect(w.drones[0].energy).toBe(10);
       expect(w.map[3][3].crop?.harvestStage).toBe(1);
       expect(w.map[3][3].crop).not.toBeNull();
@@ -87,12 +89,13 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     expect(bad.some((e) => e.type === 'invalid-op')).toBe(true);
   });
 
-  it('苹果树: 首次 3 次缺水, 后续 1 次缺水; 6 次收获后移除', () => {
+  it('苹果树: 首次 3 次缺水, 后续 1 次缺水; 8 次收获后移除', () => {
     const w = createSingleWorldFromMap(rows, 500);
+    w.map[3][3].fertility = 10; // 留足肥力验证完整 8 次收获
     w.players[0].money = 5000;
     stepTurn(w, act({ type: 'plant', crop: CropType.Apple }));
     expect(w.map[3][3].crop!.thirstAt).toHaveLength(3);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       // 直接置成熟, 避免测试跑满 80+5×20 回合
       w.map[3][3].crop!.state = CropState.Grown;
       stepTurn(w, act({ type: 'harvest' }));
@@ -100,11 +103,15 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
         const next = w.map[3][3].crop!;
         expect(next.thirstAt).toHaveLength(1);
         expect(next.growthRemaining).toBe(19);
+        expect(w.map[3][3].fertility).toBe(10); // 首次收获不耗肥
       }
-      if (i < 5) expect(w.map[3][3].crop?.harvestStage).toBe(i + 1);
+      if (i === 1) expect(w.map[3][3].fertility).toBe(9); // 后续收获消耗 1 肥力
+      if (i < 7) expect(w.map[3][3].crop?.harvestStage).toBe(i + 1);
       else expect(w.map[3][3].crop).toBeNull();
     }
-    expect(w.players[0].money).toBe(5000 - 400 + 600 + 5 * 400);
+    expect(w.players[0].money).toBe(5000 - 400 + 600 + 7 * 200);
     expect(w.drones[0].energy).toBe(0);
+    expect(w.map[3][3].type).toBe(TileType.Soil);
+    expect(w.map[3][3].fertility).toBe(3);
   });
 });

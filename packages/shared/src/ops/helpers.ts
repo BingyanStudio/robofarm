@@ -75,6 +75,7 @@ export function harvestCropAt(
   const value = cfg.harvestValue(stageIndex);
   const nextStage = cfg.nextHarvestStage(stageIndex);
   const final = nextStage === null;
+  const originalTileType = tile.type;
   const wasSoil = tile.type === TileType.Soil;
   const stole = !opts.via && world.mode === 'combat' && !ownHalf;
   if (stole) drone.bounty += value;
@@ -92,19 +93,25 @@ export function harvestCropAt(
   if (final) tile.crop = null;
   const dustySoil = wasSoil && weatherAt(world.weather, world.turn + 1) === 'dust';
   if (dustySoil) {
-    // 沙尘中收获土地上的作物: 立即变为沙地, 覆盖常规肥力结算; 多阶段作物保留以继续后续收获
-    world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: final ? null : crop };
+    // 沙尘中收获土地上的作物: 立即变为沙地, 覆盖常规肥力结算
+    world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: null };
   } else {
     TILES[tile.type].onCropHarvested?.({ world, pos, crop, events: opts.events });
   }
   cfg.onHarvested?.({ world, pos, crop, events: opts.events });
 
+  const nextTile = world.map[pos[1]][pos[0]];
+  let removed = final;
   if (!final) {
-    // 收获回调可能转换地块 (肥力/沙尘), 在最终地块上继续下一阶段
-    const nextTile = world.map[pos[1]][pos[0]];
-    const regrowing = nextTile.crop ?? crop;
-    nextTile.crop = regrowing;
-    initializeCropStage(regrowing, world, nextTile, nextStage, false);
+    // 长效作物任何一次收获若导致地块类型改变, 本次收获后作物直接消失
+    if (nextTile.type !== originalTileType) {
+      removed = true;
+      nextTile.crop = null;
+    } else {
+      const regrowing = nextTile.crop ?? crop;
+      nextTile.crop = regrowing;
+      initializeCropStage(regrowing, world, nextTile, nextStage, false);
+    }
   }
 
   opts.events.push({
@@ -115,7 +122,7 @@ export function harvestCropAt(
     stole,
     ...(opts.via ? { via: opts.via } : {}),
     stage: stageIndex,
-    final,
+    final: removed,
   });
   return { value, stole };
 }

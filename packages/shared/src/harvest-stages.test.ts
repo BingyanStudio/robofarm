@@ -94,4 +94,14 @@ describe('作物多阶段收获配置', () => {
     stepTurn(w, { 0: { op: { type: 'harvest' } } });
     expect(w.map[3][3].crop?.thirstAt).toHaveLength(1);
   });
+
+  it('长效作物收获导致地块改变时, 本次收获后作物消失', () => {
+    const w = createSingleWorldFromMap(rows, 100, Array<WeatherType>(100).fill('dust'));
+    w.players[0].money = 100;
+    stepTurn(w, { 0: { op: { type: 'plant', crop: CropType.Grape } } });
+    w.map[3][3].crop!.state = CropState.Grown;
+    stepTurn(w, { 0: { op: { type: 'harvest' } } });
+    expect(w.map[3][3].type).toBe(TileType.Sand);
+    expect(w.map[3][3].crop).toBeNull();
+  });
 });

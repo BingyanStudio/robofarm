@@ -26,7 +26,7 @@ export abstract class BaseCrop implements CropTypeConfig {
   abstract readonly canPlantDesc: string;
   /**
    * 肥力消耗: 收获时若脚下是土地则扣除该值 (负数 = 为土地恢复肥力)。
-   * 基类默认 0, 子类按需覆盖。
+   * 基类默认 0, 子类按需覆盖; 多阶段作物可在 HarvestStage 中按阶段覆盖。
    */
   readonly fertilityCost: number = 0;
   abstract readonly plantCost: number;
@@ -68,6 +68,13 @@ export abstract class BaseCrop implements CropTypeConfig {
   harvestValue(stageIndex: number): number {
     const stages = this.harvestStages();
     return stages[Math.min(Math.max(0, stageIndex), stages.length - 1)]?.value ?? this.value;
+  }
+
+  /** 指定阶段收获时的肥力消耗 (阶段可覆盖; 默认沿用作物 fertilityCost) */
+  stageFertilityCost(stageIndex: number): number {
+    const stages = this.harvestStages();
+    const stage = stages[Math.min(Math.max(0, stageIndex), stages.length - 1)];
+    return stage?.fertilityCost ?? this.fertilityCost;
   }
 
   /** 下一次收获的阶段索引; null 表示本次为最后一次收获 */

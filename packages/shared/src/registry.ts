@@ -100,6 +100,8 @@ export interface HarvestStage {
   cycles: number;
   /** 本次收获收益 */
   value: number;
+  /** 本次收获的肥力消耗 (省略时沿用作物 fertilityCost; 负数恢复肥力) */
+  fertilityCost?: number;
   /**
    * 本阶段基础缺水次数 (土地上的次数, 受地块浇水倍率影响);
    * 省略时沿用作物 thirstCountBase / thirstCount。
@@ -167,6 +169,7 @@ export interface CropTypeConfig {
   stageCycles(stageIndex: number, tile: Tile, world: WorldState): number;
   stageThirstCount(stageIndex: number, tile: Tile, world: WorldState): number;
   harvestValue(stageIndex: number): number;
+  stageFertilityCost(stageIndex: number): number;
   nextHarvestStage(stageIndex: number): number | null;
   harvestsRemaining(stageIndex: number): number | null;
   /**

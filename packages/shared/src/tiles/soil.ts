@@ -24,7 +24,7 @@ export class Soil extends BaseTile {
    */
   onCropHarvested({ world, pos, crop }: TileCropEventContext): void {
     const tile = world.map[pos[1]][pos[0]];
-    const cost = cropConfig(crop.type).fertilityCost;
+    const cost = cropConfig(crop.type).stageFertilityCost(crop.harvestStage ?? 0);
     const fertility = (tile.fertility ?? 0) - cost;
     if (fertility < 0) {
       world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: tile.crop };

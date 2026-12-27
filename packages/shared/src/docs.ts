@@ -516,6 +516,7 @@ function tileTone(type: TileType): DocFactTone {
 function stageMetrics(
   cfg: (typeof CROPS)[keyof typeof CROPS],
   stage: ReturnType<(typeof CROPS)[keyof typeof CROPS]['harvestStages']>[number],
+  stageIndex: number,
 ): DocFactMetric[] {
   const thirst = stage.thirstCount ?? cfg.thirstCountBase;
   const metrics: DocFactMetric[] = [
@@ -525,12 +526,13 @@ function stageMetrics(
   if (thirst > 0) {
     metrics.push({ label: '需水', value: `${thirst} 次`, icon: 'drop', tone: 'blue' });
   }
-  if (cfg.fertilityCost !== 0) {
+  const fertilityCost = cfg.stageFertilityCost(stageIndex);
+  if (fertilityCost !== 0) {
     metrics.push({
       label: '肥力',
-      value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
+      value: fertilityCost < 0 ? `恢复 ${-fertilityCost}` : `消耗 ${fertilityCost}`,
       icon: 'leaf',
-      tone: cfg.fertilityCost < 0 ? 'green' : 'orange',
+      tone: fertilityCost < 0 ? 'green' : 'orange',
     });
   }
   return metrics;
@@ -565,14 +567,14 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
         key: 'firstHarvest',
         group: 'stages',
         label: '第一次收获',
-        metrics: stageMetrics(cfg, first),
+        metrics: stageMetrics(cfg, first, 0),
         wide: true,
       },
       {
         key: 'laterHarvest',
         group: 'stages',
         label: '后续收获',
-        metrics: stageMetrics(cfg, later),
+        metrics: stageMetrics(cfg, later, stages.length - 1),
         wide: true,
       },
     );

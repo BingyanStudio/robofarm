@@ -78,5 +78,16 @@ describe('docs: 文档与操作注册表/配置一致', () => {
     expect(melonTiles[0].label).toBe('土地(肥力 > 5)');
     const pumpkin = crops.find((c) => c.code === 'pumpkin')!;
     expect(pumpkin.facts?.find((f) => f.key === 'tiles')?.chips?.[0].label).toBe('土地(肥力 > 2)');
+    const apple = crops.find((c) => c.code === 'apple')!;
+    expect(apple.facts?.find((f) => f.key === 'harvestCount')?.value).toBe('8 次');
+    const appleLater = apple.facts?.find((f) => f.key === 'laterHarvest');
+    expect(appleLater?.metrics?.find((m) => m.label === '收益')?.value).toBe('200');
+    expect(appleLater?.metrics?.find((m) => m.label === '肥力')?.value).toBe('消耗 1');
+    const coffee = crops.find((c) => c.code === 'coffee')!;
+    expect(coffee.facts?.find((f) => f.key === 'tiles')?.chips?.map((c) => c.code)).toEqual([
+      'soil',
+      'sand',
+      'salt',
+    ]);
   });
 });

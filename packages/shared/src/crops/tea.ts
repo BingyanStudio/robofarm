@@ -7,7 +7,7 @@ export class Tea extends BaseCrop {
   readonly type = CropType.Tea;
   readonly name = '茶树';
   readonly description = '可无限收获，每次收获都会为无人机恢复 10 点能量。';
-  readonly plantCost = 180;
+  readonly plantCost = 120;
   readonly value = 20;
   readonly growCyclesBase = 40;
   readonly thirstCountBase = 0;
