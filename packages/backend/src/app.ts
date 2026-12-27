@@ -96,7 +96,7 @@ export function createApp(): express.Express {
   app.use('/auth', createAuthRouter());
 
   // ---- 游戏 API (单人/竞技): 统一调度, 与 MCP 共用 services/api.ts ----
-  app.use(['/single', '/combat'], async (req: Request, res: Response, next) => {
+  app.use(['/profile', '/single', '/combat'], async (req: Request, res: Response, next) => {
     if (req.method !== 'GET' && req.method !== 'POST') {
       next();
       return;

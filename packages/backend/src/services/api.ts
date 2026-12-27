@@ -5,6 +5,7 @@ import { getCombatCode, upsertCombatCode } from '../db';
 import { checkRateLimit } from './ratelimit';
 import * as single from './single';
 import * as combat from './combat';
+import * as profile from './profile';
 
 export interface ApiResult {
   status: number;
@@ -28,6 +29,12 @@ function idOf(body: unknown): unknown {
 // ---- 登录 ----
 export function apiAuthMe(user: AuthUser | null): ApiResult {
   return user ? ok({ user }) : unauth();
+}
+
+// ---- 个人信息 ----
+export function apiProfile(user: AuthUser | null): ApiResult {
+  if (user == null) return unauth();
+  return ok(profile.getProfile(user));
 }
 
 // ---- 运行时配置 ----
@@ -142,6 +149,7 @@ export async function dispatchApi(
   const path = seg ?? '';
 
   if (m === 'GET' && path === '/auth/me') return apiAuthMe(user);
+  if (m === 'GET' && path === '/profile') return apiProfile(user);
   if (m === 'GET' && path === '/config') return apiConfig();
   if (m === 'GET' && path === '/single/leaderboard') {
     return apiSingleLeaderboard(userId, q.get('user') ?? '');

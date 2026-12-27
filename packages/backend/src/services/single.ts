@@ -142,7 +142,7 @@ async function runValidation(userId: number, code: string): Promise<void> {
     } catch {
       replayJson = null; // 录制失败不阻塞入库
     }
-    recordSingleSubmission(userId, code, score, error, replayJson);
+    recordSingleSubmission(userId, code, score, error, replayJson, SINGLE_CHALLENGE.id, 'all-time');
     console.log(
       `[${stamp()}] [single] user=${userId} 验证完成 score=${score ?? '-'} runs=[${runScores.join(', ')}]${error ? ` error=${error}` : ''}`,
     );

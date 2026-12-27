@@ -85,6 +85,18 @@ export {
   singleChallengeById,
 } from './single-challenge';
 export type { SingleChallenge } from './single-challenge';
+export { medalForRank } from './profile';
+export type {
+  ProfileMedal,
+  ProfileUser,
+  ProfileChallengePeriod,
+  ProfileChallengeResult,
+  ProfileChallengeHistoryEntry,
+  ProfileChallengeEntry,
+  ProfileSingleSummary,
+  ProfileCombatSummary,
+  ProfileResponse,
+} from './profile';
 export {
   TUTORIAL_LEVELS,
   TUTORIAL_LEVEL_MAP,

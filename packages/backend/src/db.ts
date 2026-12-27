@@ -34,6 +34,26 @@ export interface SingleSubmissionRow {
   score: number | null;
   error: string | null;
   replay: string | null;
+  challenge_id: string;
+  season_id: string;
+  created_at: number;
+}
+
+export interface SingleChallengeRecordRow {
+  id: number;
+  user_id: number;
+  challenge_id: string;
+  season_id: string;
+  title: string;
+  label: string;
+  kind: string;
+  period_start: number | null;
+  period_end: number | null;
+  best_score: number;
+  rank: number | null;
+  medal: string | null;
+  submissions: number;
+  finalized_at: number;
   created_at: number;
 }
 
@@ -98,6 +118,14 @@ export function ensureCwd(): void {
   }
 }
 
+/** 测试用: 关闭并清空数据库单例, 以便切换临时 DB_PATH */
+export function resetDbForTest(): void {
+  if (db) {
+    db.close();
+    db = null;
+  }
+}
+
 export function getDb(): DatabaseSync {
   if (db) return db;
   const file = getDbPath();
@@ -134,6 +162,8 @@ function migrate(d: DatabaseSync): void {
       score INTEGER,
       error TEXT,
       replay TEXT,
+      challenge_id TEXT NOT NULL DEFAULT 'classic',
+      season_id TEXT NOT NULL DEFAULT 'all-time',
       created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS combat_codes (
@@ -162,6 +192,24 @@ function migrate(d: DatabaseSync): void {
       payload TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS single_challenge_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      challenge_id TEXT NOT NULL,
+      season_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      label TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'classic',
+      period_start INTEGER,
+      period_end INTEGER,
+      best_score INTEGER NOT NULL,
+      rank INTEGER,
+      medal TEXT,
+      submissions INTEGER NOT NULL DEFAULT 1,
+      finalized_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE(user_id, challenge_id, season_id)
+    );
   `);
   // 老库迁移: single_submissions 增加回放列 (已存在则忽略)
   try {
@@ -169,6 +217,19 @@ function migrate(d: DatabaseSync): void {
   } catch {
     // 列已存在
   }
+  // 老库迁移: single_submissions 增加挑战/赛期维度 (旧提交归入经典挑战 all-time)
+  const submissionCols = d.prepare("PRAGMA table_info('single_submissions')").all() as unknown as {
+    name: string;
+  }[];
+  const addSubmissionColumn = (name: string, sql: string): void => {
+    if (submissionCols.some((c) => c.name === name)) return;
+    d.exec(`ALTER TABLE single_submissions ADD COLUMN ${sql}`);
+  };
+  addSubmissionColumn('challenge_id', "challenge_id TEXT NOT NULL DEFAULT 'classic'");
+  addSubmissionColumn('season_id', "season_id TEXT NOT NULL DEFAULT 'all-time'");
+  d.exec(
+    'CREATE INDEX IF NOT EXISTS idx_single_submissions_challenge ON single_submissions(challenge_id, season_id, user_id, score)',
+  );
   // 老库迁移: users 增加 GitHub/HUSTAPP 身份与资料列 (先检查列是否存在)
   const cols = d.prepare("PRAGMA table_info('users')").all() as unknown as { name: string }[];
   const addUserColumn = (name: string, sql: string): void => {
@@ -230,7 +291,7 @@ export function takeLeaderboardSnapshot(d: DatabaseSync, version: string): void 
     .prepare(
       `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
-       WHERE s.score IS NOT NULL
+       WHERE s.score IS NOT NULL AND s.challenge_id = 'classic' AND s.season_id = 'all-time'
        GROUP BY s.user_id
        ORDER BY score DESC LIMIT 50`,
     )
@@ -247,25 +308,24 @@ export function listLeaderboardSnapshots(): LeaderboardSnapshotRow[] {
 }
 
 /** 指定用户的最高分及其在整个榜单上的名次 (1-based), 无成绩返回 null */
-export function userRank(login: string): { name: string; score: number; rank: number } | null {
+export function userRank(
+  login: string,
+  challengeId = 'classic',
+  seasonId = 'all-time',
+): { name: string; score: number; rank: number } | null {
   const d = getDb();
   const row = d
     .prepare(
       `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE COALESCE(u.display_name, u.github_login) = ? AND s.score IS NOT NULL${NEW_VALIDATION_FILTER}
+         AND s.challenge_id = ? AND s.season_id = ?
        GROUP BY s.user_id`,
     )
-    .get(login) as unknown as { name: string; score: number } | undefined;
+    .get(login, challengeId, seasonId) as unknown as { name: string; score: number } | undefined;
   if (!row) return null;
-  const better = d
-    .prepare(
-      `SELECT COUNT(DISTINCT s.user_id) AS cnt
-       FROM single_submissions s JOIN users u ON u.id = s.user_id
-       WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER} AND s.score > ?`,
-    )
-    .get(row.score) as unknown as { cnt: number };
-  return { name: row.name, score: row.score, rank: better.cnt + 1 };
+  const rank = singleRankForScore(row.score, challengeId, seasonId);
+  return { name: row.name, score: row.score, rank };
 }
 
 export function upsertUserByLogin(login: string, githubId: number | null = null): UserRow {
@@ -399,12 +459,16 @@ export function recordSingleSubmission(
   score: number | null,
   error: string | null,
   replay: string | null = null,
+  challengeId = 'classic',
+  seasonId = 'all-time',
 ): void {
   getDb()
     .prepare(
-      'INSERT INTO single_submissions (user_id, code, score, error, replay, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      `INSERT INTO single_submissions
+        (user_id, code, score, error, replay, challenge_id, season_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(userId, code, score, error, replay, Date.now());
+    .run(userId, code, score, error, replay, challengeId, seasonId, Date.now());
 }
 
 /** 取某条单人提交记录 (仅本人可见) */
@@ -421,16 +485,121 @@ export function listSingleHistory(userId: number, limit = 50): SingleSubmissionR
     .all(userId, limit) as unknown as SingleSubmissionRow[];
 }
 
-export function leaderboard(limit = 50): { user_id: number; name: string; score: number }[] {
+export function leaderboard(
+  limit = 50,
+  challengeId = 'classic',
+  seasonId = 'all-time',
+): { user_id: number; name: string; score: number }[] {
   return getDb()
     .prepare(
       `SELECT u.id AS user_id, COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER}
+         AND s.challenge_id = ? AND s.season_id = ?
        GROUP BY s.user_id
        ORDER BY score DESC LIMIT ?`,
     )
-    .all(limit) as unknown as { user_id: number; name: string; score: number }[];
+    .all(challengeId, seasonId, limit) as unknown as {
+    user_id: number;
+    name: string;
+    score: number;
+  }[];
+}
+
+/** 指定挑战/赛期内, 某用户的最佳成绩与提交次数 */
+export function getSingleBest(
+  userId: number,
+  challengeId = 'classic',
+  seasonId = 'all-time',
+): { bestScore: number; submissions: number; updatedAt: number } | null {
+  const row = getDb()
+    .prepare(
+      `SELECT MAX(score) AS bestScore, COUNT(*) AS submissions, MAX(created_at) AS updatedAt
+       FROM single_submissions s
+       WHERE s.user_id = ? AND s.score IS NOT NULL${NEW_VALIDATION_FILTER}
+         AND s.challenge_id = ? AND s.season_id = ?`,
+    )
+    .get(userId, challengeId, seasonId) as unknown as
+    { bestScore: number | null; submissions: number; updatedAt: number | null } | undefined;
+  if (!row || row.bestScore == null || row.updatedAt == null) return null;
+  return { bestScore: row.bestScore, submissions: row.submissions, updatedAt: row.updatedAt };
+}
+
+/** 给定最佳成绩在指定挑战/赛期内的名次 (竞争排名: 更高成绩人数 + 1, 同分并列) */
+export function singleRankForScore(
+  score: number,
+  challengeId = 'classic',
+  seasonId = 'all-time',
+): number {
+  const row = getDb()
+    .prepare(
+      `SELECT COUNT(*) AS cnt FROM (
+         SELECT s.user_id
+         FROM single_submissions s
+         WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER}
+           AND s.challenge_id = ? AND s.season_id = ?
+         GROUP BY s.user_id
+         HAVING MAX(s.score) > ?
+       )`,
+    )
+    .get(challengeId, seasonId, score) as unknown as { cnt: number };
+  return row.cnt + 1;
+}
+
+/** 已结束赛期的归档成绩 (未来每周挑战等模式写入, 个人页按 challenge 聚合展示) */
+export function listSingleChallengeRecords(userId: number): SingleChallengeRecordRow[] {
+  return getDb()
+    .prepare(
+      'SELECT * FROM single_challenge_records WHERE user_id = ? ORDER BY finalized_at DESC, id DESC',
+    )
+    .all(userId) as unknown as SingleChallengeRecordRow[];
+}
+
+/** 写入/更新一条已结束赛期的归档成绩 (供未来赛期结算使用) */
+export function upsertSingleChallengeRecord(record: {
+  userId: number;
+  challengeId: string;
+  seasonId: string;
+  title: string;
+  label: string;
+  kind: string;
+  periodStart?: number | null;
+  periodEnd?: number | null;
+  bestScore: number;
+  rank: number | null;
+  medal: string | null;
+  submissions: number;
+  finalizedAt: number;
+}): void {
+  const now = Date.now();
+  getDb()
+    .prepare(
+      `INSERT INTO single_challenge_records
+        (user_id, challenge_id, season_id, title, label, kind, period_start, period_end,
+         best_score, rank, medal, submissions, finalized_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, challenge_id, season_id) DO UPDATE SET
+         title = excluded.title, label = excluded.label, kind = excluded.kind,
+         period_start = excluded.period_start, period_end = excluded.period_end,
+         best_score = excluded.best_score, rank = excluded.rank, medal = excluded.medal,
+         submissions = excluded.submissions, finalized_at = excluded.finalized_at`,
+    )
+    .run(
+      record.userId,
+      record.challengeId,
+      record.seasonId,
+      record.title,
+      record.label,
+      record.kind,
+      record.periodStart ?? null,
+      record.periodEnd ?? null,
+      record.bestScore,
+      record.rank,
+      record.medal,
+      record.submissions,
+      record.finalizedAt,
+      now,
+    );
 }
 
 export function getCombatCode(userId: number): CombatCodeRow | null {
