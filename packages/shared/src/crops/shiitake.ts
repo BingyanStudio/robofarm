@@ -1,32 +1,18 @@
-// 香菇: 成熟后按 [上右下左] 顺序扩散 4 株; 场上香菇越多生长越慢。
-// 全部机制 (成熟特效 onGrown / 成熟后每回合扩散 grownUpdate / 动态周期 growCycles 重写)
-// 都定义在本文件, 引擎只负责在对应时机调用回调。
+// 香菇: 成熟后按 [上右下左] 顺序扩散 4 株, 生长周期固定 20 回合且无需浇水。
 import { CropType, Position, Tile, TileType, WorldState } from '../types';
 import type { GameEvent, GrownEffectContext, MaturityEffectContext } from '../types';
 import { TILES, createCropData } from '../registry';
 import { BaseCrop } from './base';
 
-/** 场上香菇总数 (用于动态生长周期, 种植/扩散时按当时场上数量计算) */
-function countShiitake(world: WorldState): number {
-  let count = 0;
-  for (const row of world.map) {
-    for (const t of row) {
-      if (t.crop?.type === CropType.Shiitake) count++;
-    }
-  }
-  return count;
-}
-
 export class Shiitake extends BaseCrop {
   readonly type = CropType.Shiitake;
   readonly name = '香菇';
-  readonly description =
-    '成熟后, 向周边散步新的香菇，一共四颗。场上香菇越多，香菇生长越慢。少量恢复土地肥力。';
+  readonly description = '成熟后向四周散播 4 株新香菇，少量恢复土地肥力，生长周期固定且无需浇水。';
   readonly plantCost = 80;
   readonly fertilityCost = -2;
   readonly value = 40;
   readonly growCyclesBase = 20;
-  readonly thirstCountBase = 1; // 浇水次数固定为 1 次
+  readonly thirstCountBase = 0; // 无需浇水
   readonly color = '#c0846a';
 
   canPlant(tile: Tile): boolean {
@@ -34,11 +20,6 @@ export class Shiitake extends BaseCrop {
   }
   /** 种植条件描述 */
   readonly canPlantDesc = '土地';
-
-  /** 动态生长周期: 基础 20 + 2 × 场上香菇总数 (忽略地块倍率, 香菇只长在土地) */
-  growCycles(_tile: Tile, world: WorldState): number {
-    return this.growCyclesBase + 2 * countShiitake(world);
-  }
 
   /** 成熟特效: 进入扩散期, 之后每回合按上右下左顺序扩散 1 株 (共 4 次) */
   onGrown({ crop }: MaturityEffectContext): void {
@@ -74,8 +55,6 @@ export class Shiitake extends BaseCrop {
     if (nx < 0 || nx >= world.map[0].length || ny < 0 || ny >= world.map.length) return;
     const tile = world.map[ny][nx];
     if (tile.crop || tile.type !== TileType.Soil) return;
-    // 扩散出的香菇同样按场上香菇总数动态计算生长周期 (本类重写的 growCycles),
-    // 缺水时机由种植时的周期与次数确定性结算
     tile.crop = createCropData(world, tile, CropType.Shiitake);
     // 扩散种下同样触发地块的"作物种下"回调
     TILES[tile.type].onCropPlanted?.({ world, pos: [nx, ny], crop: tile.crop, events });

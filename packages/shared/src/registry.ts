@@ -138,12 +138,12 @@ export interface CropTypeConfig {
   /**
    * 实际生长周期: 返回种植在指定地块上的实际生长回合数。
    * 默认实现 (BaseCrop) 按地块 growthFactor 计算 (沙地 ×3 向下取整),
-   * 需要特殊周期计算的作物重写 (如香菇: 20 + 2 × 场上香菇总数)。
+   * 需要特殊周期计算的作物可重写此函数。
    */
   growCycles(tile: Tile, world: WorldState): number;
   /**
    * 总缺水次数: 默认 thirstCountBase × 地块浇水倍率 (盐碱地 ×2), 由 BaseCrop
-   * 实现, 子类可按需重写 (如香菇随动态周期增减)。
+   * 实现, 子类可按需重写。
    */
   thirstCount(tile: Tile, world: WorldState): number;
   /**

@@ -31,7 +31,7 @@ export function lineRangePositions(
  * 尝试在指定格种植作物 (与单格 Plant 相同的判定: 地块适配 / 无作物 / 金钱足够)。
  * 成功时扣除成本并写入作物数据, 返回 true; 任一条件不满足则不改动任何状态, 返回 false。
  * 实际生长周期由作物自己的 growCycles(tile, world) 计算 (基类默认按地块倍率,
- * 特殊作物重写, 如香菇按场上数量)。
+ * 特殊作物可按需重写)。
  * 种下后触发该地块的 onCropPlanted 回调。
  */
 export function tryPlantAt(

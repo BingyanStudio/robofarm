@@ -859,7 +859,7 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
     expect(w.map.flat().filter((t) => t.crop?.type === CropType.Shiitake).length).toBe(before);
   });
 
-  it('香菇: 实际生长周期 = 20 + 2×场上香菇总数 (种植时动态计算)', () => {
+  it('香菇: 固定 20 回合成熟且无需浇水, 不受场上数量影响', () => {
     const w = single();
     w.players[0].money = 200;
     placeCrop(w, [3, 4], {
@@ -872,33 +872,31 @@ describe('engine: 新作物 (西瓜/紫云英/香菇)', () => {
       state: CropState.Growing,
       growthRemaining: 10,
     });
-    w.drones[0].position = [3, 3]; // 土地
-    // 场上已有 2 株 → 新种 1 株周期 = 20 + 2*2 = 24
+    w.drones[0].position = [3, 3];
     stepTurn(w, actions([0, { type: 'plant', crop: CropType.Shiitake }]));
     const crop = w.map[3][3].crop!;
-    expect(crop.growthRemaining).toBe(23); // 24 - 1 (种植回合算 1 个生长周期)
-    expect(crop.thirstAt!.length).toBe(1); // floor(24 / 20)
-    // 场上 3 株后再种 1 株 → 20 + 2*3 = 26
+    expect(crop.growthRemaining).toBe(19); // 固定 20, 种植回合推进 1
+    expect(crop.thirstAt).toEqual([]); // 无需浇水
     w.drones[0].position = [4, 3];
     stepTurn(w, actions([0, { type: 'plant', crop: CropType.Shiitake }]));
-    expect(w.map[3][4].crop!.growthRemaining).toBe(25); // 26 - 1
-    expect(w.map[3][4].crop!.thirstAt!.length).toBe(1); // floor(26 / 20)
+    expect(w.map[3][4].crop!.growthRemaining).toBe(19);
+    expect(w.map[3][4].crop!.thirstAt).toEqual([]);
   });
 
-  it('香菇: 扩散出的新香菇同样按场上总数动态计算生长周期', () => {
+  it('香菇: 扩散出的新香菇同样固定 20 回合且无需浇水', () => {
     const w = single();
     placeCrop(w, [3, 3], { type: CropType.Shiitake, state: CropState.Growing, growthRemaining: 1 });
     placeCrop(w, [3, 5], {
       type: CropType.Shiitake,
       state: CropState.Growing,
       growthRemaining: 10,
-    }); // 场上另一株
-    stepTurn(w, actions([0, null])); // 成熟, 进入扩散期
-    stepTurn(w, actions([0, null])); // 第 1 回合: 上方扩散 1 株
-    // 扩散时场上共 2 株 (含母体) → 新香菇周期 = 20 + 2*2 = 24
+    });
+    stepTurn(w, actions([0, null]));
+    stepTurn(w, actions([0, null]));
     const spawned = w.map[2][3].crop!;
     expect(spawned.type).toBe(CropType.Shiitake);
-    expect(spawned.thirstAt!.length).toBe(1); // floor(24 / 20)
+    expect(spawned.growthRemaining).toBe(20); // 固定 20 回合
+    expect(spawned.thirstAt).toEqual([]);
   });
 
   it('香菇可多轮繁殖并收获 (自行生长 20 回合成熟)', () => {
