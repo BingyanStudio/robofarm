@@ -41,6 +41,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/auth': backendTarget,
         '/profile': backendTarget,
+        '/limited': backendTarget,
         '/single': backendTarget,
         '/combat': backendTarget,
         '/mcp': backendTarget,

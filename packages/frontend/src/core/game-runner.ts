@@ -49,6 +49,8 @@ export interface GameRunnerOptions {
   onSimulated?: (result: GameResult, events: GameEvent[]) => void;
   /** 显示地图四角坐标 (x, y)。 */
   showCornerCoords?: boolean;
+  /** 当前显示回合变化 (构造预览/播放/步进/拖拽/重置时回调) */
+  onDisplayTurn?: (turn: number) => void;
 }
 
 export class GameRunner {
@@ -126,6 +128,7 @@ export class GameRunner {
     this.snapshots = [preview];
     this.view.apply([{ type: 'snapshot', state: preview }]);
     this.statusText.textContent = `回合 0 / ${this.maxTurns}`;
+    this.opts.onDisplayTurn?.(0);
     // Hold the map invisible so the deferred enter animation (below) is the first thing shown.
     this.renderer.holdSceneFadeOut();
 
@@ -167,6 +170,7 @@ export class GameRunner {
     this.timer = null;
     this.curIndex = index;
     const snap = this.snapshots[index];
+    this.opts.onDisplayTurn?.(snap.turn);
     this.renderer.render(snap);
     this.statusText.textContent = `回合 ${snap.turn} / ${snap.maxTurns}`;
     this.layout.moneyHost.replaceChildren(
@@ -237,6 +241,7 @@ export class GameRunner {
     this.turnEvents = [];
     this.curIndex = 0;
     this.view.apply([{ type: 'snapshot', state: preview }]);
+    this.opts.onDisplayTurn?.(0);
     this.statusText.textContent = `回合 0 / ${this.maxTurns}`;
     this.syncProgress();
     this.log('[系统] 游戏已停止, 可以修改代码');
@@ -324,6 +329,7 @@ export class GameRunner {
     this.snapshots = [initial];
     this.curIndex = 0;
     this.view.apply([{ type: 'snapshot', state: initial }]);
+    this.opts.onDisplayTurn?.(0);
     this.statusText.textContent = `回合 0 / ${this.maxTurns}`;
     this.log(this.opts.gameStartLog);
     this.opts.setEditorLocked(true);
@@ -375,6 +381,7 @@ export class GameRunner {
     this.opts.onTurn?.(events, controller.world.turn, controller.lastArbitration);
     for (const e of events) if (e.type === 'snapshot') this.snapshots.push(e.state);
     this.curIndex = this.snapshots.length - 1;
+    this.opts.onDisplayTurn?.(controller.world.turn);
     this.view.apply(events);
     this.syncProgress();
   }
@@ -385,6 +392,7 @@ export class GameRunner {
     this.curIndex++;
     const events = this.turnEvents[this.curIndex - 1];
     if (events) this.view.apply(events);
+    this.opts.onDisplayTurn?.(this.snapshots[this.curIndex]?.turn ?? this.curIndex);
     this.syncProgress();
     return true;
   }

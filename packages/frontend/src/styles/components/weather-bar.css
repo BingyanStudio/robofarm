@@ -1,0 +1,138 @@
+/* Weather timeline shown at the top of limited-challenge game canvas. */
+.weather-bar {
+  flex: none;
+  padding: 8px 12px 10px;
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weather-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.weather-current-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.weather-text-clear {
+  color: var(--accent-border);
+}
+.weather-text-rain {
+  color: #7fc7ff;
+}
+.weather-text-heat {
+  color: #ffb35c;
+}
+.weather-text-dust {
+  color: #d8bd8a;
+}
+
+.weather-turn-label {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-bar-track {
+  position: relative;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  display: flex;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-log);
+}
+
+.weather-seg {
+  height: 100%;
+  min-width: 1px;
+}
+
+.weather-seg.weather-clear {
+  background: #3d5a46;
+}
+.weather-seg.weather-rain {
+  background: #3d7fa8;
+}
+.weather-seg.weather-heat {
+  background: #c27b32;
+}
+.weather-seg.weather-dust {
+  background: #9c8354;
+}
+
+.weather-bar-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.85);
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.limited-loading {
+  padding: 28px 20px;
+}
+
+.limited-status-page {
+  max-width: 560px;
+  margin: 48px auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+.limited-status-page h2 {
+  margin: 0;
+}
+
+.limited-leaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: min(440px, 78vw);
+}
+
+.limited-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  font-size: 13px;
+}
+
+.limited-lb-row.me {
+  border: 1px solid var(--accent-border);
+}
+
+.limited-lb-rank {
+  width: 26px;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.limited-lb-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.limited-lb-score {
+  color: var(--accent-border);
+  font-variant-numeric: tabular-nums;
+}

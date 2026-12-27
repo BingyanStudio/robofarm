@@ -284,14 +284,14 @@ const FN_NAMES = new Set(DOC_FUNCTIONS.map((e) => e.name.split('(')[0]));
 function tutorialApiRef(text: string): string | null {
   const op = /\bnew\s+([A-Z][A-Za-z]+)/.exec(text);
   if (op && OP_NAMES.has(op[1])) return `doc-${op[1]}`;
-  const fn = /\b(getSelf|getGame|getMap|getTile|getCrop|getDrone)\b/.exec(text);
+  const fn = /\b(getSelf|getGame|getMap|getTile|getCrop|getDrone|getWeather)\b/.exec(text);
   return fn && FN_NAMES.has(fn[1]) ? `doc-${fn[1]}` : null;
 }
 
 /** 把提示文本中的 API 名称渲染为可点击链接 (操作/作物打开快速索引, 其它打开完整手册)。 */
 function hintContent(text: string): DocumentFragment {
   const frag = document.createDocumentFragment();
-  const re = /(new\s+[A-Z][A-Za-z]+|getSelf|getGame|getMap|getTile|getCrop|getDrone)/g;
+  const re = /(new\s+[A-Z][A-Za-z]+|getSelf|getGame|getMap|getTile|getCrop|getDrone|getWeather)/g;
   let last = 0;
   for (const m of text.matchAll(re)) {
     const start = m.index ?? 0;

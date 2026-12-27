@@ -2,7 +2,12 @@
 import { el } from '../ui/ui';
 import { setTopActions } from '../ui/topbar-state';
 import { api } from '../core/net';
-import { MAIN_TUTORIAL_LEVELS, SINGLE_CHALLENGE, type ProfileResponse } from '@robofarm/shared';
+import {
+  MAIN_TUTORIAL_LEVELS,
+  SINGLE_CHALLENGE,
+  type LimitedChallengeCurrent,
+  type ProfileResponse,
+} from '@robofarm/shared';
 import { loadTutorialProgress } from '../core/tutorial-progress';
 
 export function singleMenuScreen(root: HTMLElement): void {
@@ -73,16 +78,24 @@ export function singleMenuScreen(root: HTMLElement): void {
     class: 'single-card-desc',
     text: '挑战独特的地图与环境!',
   });
-  const weeklyScore = scoreLine('weekly');
-  const weeklyCard = el('button', { class: 'single-card single-card-weekly' }, [
-    el('img', { class: 'single-card-art', src: '/sprites/crop/grape_4.avif', alt: '' }),
-    el('div', { class: 'single-card-body' }, [
-      el('span', { class: 'single-card-kicker', text: '限时模式' }),
-      el('span', { class: 'single-card-title', text: '每周挑战' }),
-      el('div', { class: 'single-card-text' }, [weeklyDesc, weeklyScore]),
-      el('span', { class: 'single-card-cta', text: '敬请期待 →' }),
-    ]),
-  ]) as HTMLButtonElement;
+  const weeklyTitle = el('span', { class: 'single-card-title', text: '每周挑战' });
+  const weeklyScore = scoreLine('limited');
+  const weeklyCard = el(
+    'button',
+    {
+      class: 'single-card single-card-weekly',
+      onClick: () => (location.hash = '#/single/limited'),
+    },
+    [
+      el('img', { class: 'single-card-art', src: '/sprites/crop/grape_4.avif', alt: '' }),
+      el('div', { class: 'single-card-body' }, [
+        el('span', { class: 'single-card-kicker', text: '限时模式' }),
+        weeklyTitle,
+        el('div', { class: 'single-card-text' }, [weeklyDesc, weeklyScore]),
+        el('span', { class: 'single-card-cta', text: '进入挑战 →' }),
+      ]),
+    ],
+  ) as HTMLButtonElement;
 
   root.append(
     el('div', { class: 'single-hub' }, [
@@ -111,9 +124,20 @@ export function singleMenuScreen(root: HTMLElement): void {
         return current ? current.bestScore : null;
       };
       applyScore('classic', bestOf('classic'));
-      applyScore('weekly', bestOf('weekly'));
+      applyScore('limited', bestOf('limited'));
     })
     .catch(() => {
       // 网络异常时不显示成绩
     });
+  void api
+    .get('/limited/current')
+    .then(({ status, data }) => {
+      if (status !== 200) return;
+      const cur = data as LimitedChallengeCurrent;
+      if (cur.challenge && cur.status !== 'waiting') {
+        weeklyTitle.textContent = cur.challenge.title;
+        if (cur.challenge.description) weeklyDesc.textContent = cur.challenge.description;
+      }
+    })
+    .catch(() => undefined);
 }

@@ -16,6 +16,7 @@ import { createProgressScrubber } from '../core/scrubber';
 import {
   replayEvents,
   createSingleWorld,
+  createSingleWorldFromMap,
   createCombatWorld,
   snapshotOf,
   singleChallengeById,
@@ -41,7 +42,13 @@ async function normalizeReplay(data: unknown): Promise<ReplayData | null> {
     warnReplayVersion(file);
     const events = await replayEvents(file);
     let initialWorld;
-    if (file.mode === 'single') {
+    if (file.mode === 'single' && file.challenge) {
+      initialWorld = createSingleWorldFromMap(
+        file.challenge.map,
+        file.maxTurns,
+        file.challenge.weather,
+      );
+    } else if (file.mode === 'single') {
       const challenge = singleChallengeById(file.challengeId);
       initialWorld = challenge.createWorld();
       initialWorld.maxTurns = file.maxTurns;

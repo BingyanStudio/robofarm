@@ -47,6 +47,7 @@ const API_KEYWORDS = [
   'getTile',
   'getCrop',
   'getDrone',
+  'getWeather',
   'CropType',
   'CropState',
   'TileType',
