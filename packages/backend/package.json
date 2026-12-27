@@ -4,8 +4,9 @@
   "private": true,
   "main": "dist/index.js",
   "scripts": {
-    "build": "bun x --bun tsc -p tsconfig.json && bun scripts/build-worker.mjs",
-    "dev": "bun --watch src/index.ts",
+    "build": "bun x --bun tsc -p tsconfig.json && bun run build:worker",
+    "build:worker": "bun scripts/build-worker.mjs",
+    "dev": "bun scripts/dev.mjs",
     "start": "bun dist/index.js",
     "test": "bun run build && bun test",
     "typecheck": "bun x --bun tsc --noEmit -p tsconfig.json",
