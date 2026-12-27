@@ -213,11 +213,30 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
   });
   main.append(el('div', { class: 'manual-main-top' }, [mobileToggle]), content);
 
+  function scrollActiveNavIntoView(): void {
+    const active = navEl.querySelector<HTMLElement>('.manual-nav-item.active');
+    if (!active) return;
+    const navRect = navEl.getBoundingClientRect();
+    const itemRect = active.getBoundingClientRect();
+    if (itemRect.width === 0 && itemRect.height === 0) return;
+    const margin = 8;
+    if (itemRect.top < navRect.top + margin) {
+      navEl.scrollTop -= navRect.top + margin - itemRect.top;
+    } else if (itemRect.bottom > navRect.bottom - margin) {
+      navEl.scrollTop += itemRect.bottom - (navRect.bottom - margin);
+    }
+  }
+
   function updateActiveNav(page: ManualPage): void {
     activeSection = page.section;
+    // 跳转后展开包含当前条目的分组, 保证选中项可见
+    const activeGroup = groupEls.find((g) => g.pageIds.includes(page.id));
+    if (activeGroup) collapsedGroups.delete(activeGroup.id);
     for (const [id, a] of pageEls) a.classList.toggle('active', id === page.id);
     for (const [sid, btn] of sectionTabEls) btn.classList.toggle('active', sid === page.section);
     applyNavFilter();
+    // 等布局更新后让左侧导航滚动到选中条目 (只滚导航区, 不影响固定头部)
+    requestAnimationFrame(scrollActiveNavIntoView);
   }
 
   function ruleSectionContent(rs: DocParagraphSection, withTitle = true): HTMLElement[] {
@@ -372,12 +391,8 @@ export function manualScreen(root: HTMLElement, params: URLSearchParams): Manual
     return nodes;
   }
 
-  // Initial page render + scroll the active nav item into view once.
+  // Initial page render (updateActiveNav schedules scrolling the selected item into view).
   renderPage(currentPage);
-  requestAnimationFrame(() => {
-    const active = navEl.querySelector<HTMLElement>('.manual-nav-item.active');
-    active?.scrollIntoView({ block: 'nearest' });
-  });
 
   return {
     update(nextParams: URLSearchParams): boolean {
