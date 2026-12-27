@@ -26,6 +26,9 @@ export enum CropType {
   Shiitake = 'shiitake',
   Daffodil = 'daffodil',
   Cactus = 'cactus',
+  Coffee = 'coffee',
+  Tea = 'tea',
+  Apple = 'apple',
 }
 
 /** 作物状态 */

@@ -9,6 +9,7 @@ import {
   WorldState,
 } from '../types';
 import { TILES, cropConfig, createCropData, initializeCropStage } from '../registry';
+import { MAX_ENERGY } from '../config';
 import { inBounds, isOwnHalfAt } from '../maps';
 import { weatherAt } from '../weather';
 
@@ -78,6 +79,15 @@ export function harvestCropAt(
   const stole = !opts.via && world.mode === 'combat' && !ownHalf;
   if (stole) drone.bounty += value;
   else world.players[drone.player].money += value;
+  if (cfg.harvestEnergyGain > 0) {
+    drone.energy = Math.min(MAX_ENERGY, drone.energy + cfg.harvestEnergyGain);
+    opts.events.push({
+      type: 'charge',
+      drone: drone.id,
+      pos: [drone.position[0], drone.position[1]],
+      energy: drone.energy,
+    });
+  }
 
   if (final) tile.crop = null;
   const dustySoil = wasSoil && weatherAt(world.weather, world.turn + 1) === 'dust';

@@ -31,6 +31,9 @@ import { MilkVetch } from './crops/milk-vetch';
 import { Shiitake } from './crops/shiitake';
 import { Daffodil } from './crops/daffodil';
 import { Cactus } from './crops/cactus';
+import { Coffee } from './crops/coffee';
+import { Tea } from './crops/tea';
+import { Apple } from './crops/apple';
 
 export { BaseTile } from './tiles/base';
 export { BaseCrop } from './crops/base';
@@ -158,6 +161,8 @@ export interface CropTypeConfig {
   color: string;
   /** 是否无限重复最后收获阶段 */
   repeatHarvest: boolean;
+  /** 每次收获为操作无人机恢复的能量 (0 = 无) */
+  harvestEnergyGain: number;
   harvestStages(): readonly HarvestStage[];
   stageCycles(stageIndex: number, tile: Tile, world: WorldState): number;
   stageThirstCount(stageIndex: number, tile: Tile, world: WorldState): number;
@@ -203,6 +208,9 @@ export const CROPS: Record<CropType, CropTypeConfig> = {
   [CropType.Shiitake]: new Shiitake(),
   [CropType.Daffodil]: new Daffodil(),
   [CropType.Cactus]: new Cactus(),
+  [CropType.Coffee]: new Coffee(),
+  [CropType.Tea]: new Tea(),
+  [CropType.Apple]: new Apple(),
 };
 
 export function isCropType(v: unknown): v is CropType {

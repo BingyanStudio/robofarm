@@ -39,6 +39,8 @@ export abstract class BaseCrop implements CropTypeConfig {
   abstract readonly color: string;
   /** 是否在最后一次收获后无限重复最后阶段 */
   readonly repeatHarvest: boolean = false;
+  /** 每次收获为操作无人机恢复的能量 (0 = 无) */
+  readonly harvestEnergyGain: number = 0;
 
   /** 收获阶段表: 默认单个阶段 (growCyclesBase + value) */
   harvestStages(): readonly HarvestStage[] {
