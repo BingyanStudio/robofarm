@@ -68,7 +68,7 @@ function buildQuickContent(): { el: HTMLElement; setTab: (tab: QuickTab) => void
         if (stages && stages.length > 0) iconEl.src = stages[stages.length - 1].src;
       });
     }
-    const codeName = entry.def.replace(/^代码名: `|`$/g, '');
+    const codeName = entry.code ?? entry.def;
     const tags = (entry.params ?? []).map((p) => el('span', { class: 'quick-crop-tag', text: p }));
     crops.append(
       quickDocLink(entry.id, 'quick-crop', [

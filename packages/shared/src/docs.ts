@@ -439,7 +439,7 @@ export function cropDocEntries(): DocEntry[] {
       code: cfg.type,
       summary: cfg.description,
       ...(sceneId ? { sceneId } : {}),
-      def: `代码名: \`${cfg.type}\``,
+      def: cfg.type,
       desc: cfg.description,
       params: [
         `成本: ${cfg.plantCost}`,
