@@ -9,6 +9,10 @@ export interface DocEntry {
     name: string;
     /** 定义/签名 */
     def: string;
+    /** 一句话摘要 (快速索引/目录使用) */
+    summary?: string;
+    /** 关联的示例场景 id (doc-scenes.ts) */
+    sceneId?: string;
     /** 正式文字描述 (支持 `反引号代码` 与 [text](#ref) 链接) */
     desc: string;
     /** 参数列表 (每项支持反引号) */
@@ -28,6 +32,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Move',
         name: 'Move',
+        summary: '向周围 8 格之一移动，参与移动冲突仲裁。',
+        sceneId: 'move',
         def: 'class Move extends DroneOperation',
         desc: '使无人机在回合结束时移动到指定的相邻格。仅支持周围 8 格 (含斜向); 超出范围、目标越界或被其他无人机占据时操作无效并报错。',
         params: ['`to`: `[number, number]` — 目标坐标 (x, y)'],
@@ -36,6 +42,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Teleport',
         name: 'Teleport',
+        summary: '消耗能量瞬移到任意位置，竞技模式仅限己方半场。',
+        sceneId: 'teleport',
         def: 'class Teleport extends DroneOperation',
         desc: '传送到指定位置 (任意距离), 消耗 ceil(欧氏距离) 点能量; 越界/非法目标不扣能量, 目标被占据导致移动仲裁失败时能量不退还。竞技模式只能从我方半场传送到我方半场。',
         params: ['`to`: `[number, number]` — 目标坐标 (x, y)'],
@@ -44,6 +52,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Plant',
         name: 'Plant',
+        summary: '在脚下种植作物，立即扣除种植成本。',
+        sceneId: 'plant-harvest',
         def: 'class Plant extends DroneOperation',
         desc: '在无人机当前所在格种植作物, 立即扣除成本。目标格需为空且可种植; 竞技模式下可在对方半场种植 (占用对方地块)。',
         params: ['`crop`: `CropType` — 作物类型, 可用作物见作物文档'],
@@ -52,6 +62,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-CollectWater',
         name: 'CollectWater',
+        summary: '在水池上取满 5 格水。',
+        sceneId: 'water-cycle',
         def: 'class CollectWater extends DroneOperation',
         desc: '在池塘上取水, 一次取满 (上限 5 格)。不在池塘上或已满时操作无效。',
         example: 'return new CollectWater();',
@@ -59,6 +71,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Water',
         name: 'Water',
+        summary: '为脚下缺水作物浇水，使其恢复生长。',
+        sceneId: 'water-cycle',
         def: 'class Water extends DroneOperation',
         desc: '给当前格的缺水作物浇水, 消耗 1 格水, 作物恢复生长。当前格没有缺水作物或无水可用时操作无效。',
         example: 'return new Water();',
@@ -66,6 +80,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-WaterRow',
         name: 'WaterRow',
+        summary: '消耗 3 能量，给所在行 3 格内缺水作物浇水。',
+        sceneId: 'water-row',
         def: 'class WaterRow extends DroneOperation',
         desc: '给以无人机为中心的行内 3 格作物从左到右浇水, 直到储水耗尽为止, 跳过不需要浇水的作物, 消耗 3 能量。',
         example: 'return new WaterRow();',
@@ -73,6 +89,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-PlantRow',
         name: 'PlantRow',
+        summary: '消耗 3 能量，按顺序在所在行 3 格内种植。',
+        sceneId: 'plant-row',
         def: 'class PlantRow extends DroneOperation',
         desc: '在以无人机为中心的行内 3 格从左到右按 plants 数组顺序种植, 跳过无法种植的格子 (地块不适配 / 已有作物 / 金钱不足), 消耗 3 能量。',
         params: ['`plants`: `CropType[]` — 作物类型数组 (非空), 按顺序逐个种植'],
@@ -81,6 +99,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-PlantCol',
         name: 'PlantCol',
+        summary: '消耗 3 能量，按顺序在所在列 3 格内种植。',
+        sceneId: 'plant-col',
         def: 'class PlantCol extends DroneOperation',
         desc: '在以无人机为中心的列内 3 格从上到下按 plants 数组顺序种植, 跳过无法种植的格子 (地块不适配 / 已有作物 / 金钱不足), 消耗 3 能量。',
         params: ['`plants`: `CropType[]` — 作物类型数组 (非空), 按顺序逐个种植'],
@@ -89,6 +109,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-WaterCol',
         name: 'WaterCol',
+        summary: '消耗 3 能量，给所在列 3 格内缺水作物浇水。',
+        sceneId: 'water-col',
         def: 'class WaterCol extends DroneOperation',
         desc: '给所在列作物从上到下浇水, 直到储水耗尽为止, 跳过不需要浇水的作物, 消耗 3 能量。',
         example: 'return new WaterCol();',
@@ -96,6 +118,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Harvest',
         name: 'Harvest',
+        summary: '收获脚下成熟作物；竞技模式在对方半场可偷菜。',
+        sceneId: 'plant-harvest',
         def: 'class Harvest extends DroneOperation',
         desc: '收获当前格已成熟的作物, 获得其价值。竞技模式下在对方半场收获会进入无人机临时资金池 (偷菜)。',
         example: 'return new Harvest();',
@@ -103,6 +127,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-HarvestRow',
         name: 'HarvestRow',
+        summary: '消耗 4 能量，收割所在行 3 格内成熟作物。',
+        sceneId: 'harvest-row',
         def: 'class HarvestRow extends DroneOperation',
         desc: '一次性收获以无人机为中心的行内 3 格全部成熟作物, 消耗 4 能量。竞技模式仅收割自己半场的作物 (不产生偷菜)。',
         example: 'return new HarvestRow();',
@@ -110,6 +136,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-HarvestCol',
         name: 'HarvestCol',
+        summary: '消耗 4 能量，收割所在列 3 格内成熟作物。',
+        sceneId: 'harvest-col',
         def: 'class HarvestCol extends DroneOperation',
         desc: '一次性收获以无人机为中心的列内 3 格全部成熟作物, 消耗 4 能量。竞技模式仅收割自己半场的作物 (不产生偷菜)。',
         example: 'return new HarvestCol();',
@@ -117,6 +145,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Clear',
         name: 'Clear',
+        summary: '铲除脚下作物，竞技模式仅限己方半场。',
+        sceneId: 'clear',
         def: 'class Clear extends DroneOperation',
         desc: '铲除当前格作物。竞技模式下仅限己方半场。',
         example: 'return new Clear();',
@@ -124,6 +154,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Intercept',
         name: 'Intercept',
+        summary: '竞技模式：拦截指定格内携带赃款的对方无人机。',
+        sceneId: 'intercept',
         def: 'class Intercept extends DroneOperation',
         desc: '竞技模式专用: 指定一个拦截格, 若对方携带偷菜资金的无人机在该回合结束时位于该格, 则其资金池清空并返还给你。',
         params: ['`at`: `[number, number]` — 拦截目标坐标 (x, y)'],
@@ -132,6 +164,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-InterceptRow',
         name: 'InterceptRow',
+        summary: '消耗 6 能量，范围拦截所在行 3 格内的偷菜者。',
+        sceneId: 'intercept-row',
         def: 'class InterceptRow extends DroneOperation',
         desc: '竞技模式专用: 回合结束时拦截以施法点为中心的行内 3 格中全部携带偷菜资金的对方无人机, 消耗 6 能量。',
         example: 'return new InterceptRow();',
@@ -139,6 +173,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-InterceptCol',
         name: 'InterceptCol',
+        summary: '消耗 6 能量，范围拦截所在列 3 格内的偷菜者。',
+        sceneId: 'intercept-col',
         def: 'class InterceptCol extends DroneOperation',
         desc: '竞技模式专用: 回合结束时拦截以施法点为中心的列内 3 格中全部携带偷菜资金的对方无人机, 消耗 6 能量。',
         example: 'return new InterceptCol();',
@@ -146,6 +182,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-NewDrone',
         name: 'NewDrone',
+        summary: '消耗 4000 金钱部署一架新无人机。',
+        sceneId: 'new-drone',
         def: 'class NewDrone extends DroneOperation',
         desc: `花费 ${NEW_DRONE_COST} 金钱在指定位置创建一架新的无人机 (该无人机下一回合开始执行代码)。前提: 金钱足够 / 无人机数量未达上限 (单人 ${DRONE_LIMIT.single} / 竞技 ${DRONE_LIMIT.combat}, 见 getGame().droneLimit) / 指定位置没有无人机。`,
         params: ['`at`: `[number, number]` — 创建位置坐标 (x, y)'],
@@ -154,6 +192,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Charge',
         name: 'Charge',
+        summary: '原地充能，能量 +5（上限 10）。',
+        sceneId: 'charge',
         def: 'class Charge extends DroneOperation',
         desc: '充能: 本回合原地不动, 能量 +5 (上限 10)。能量用于行/列范围操作。',
         example: 'return new Charge();',
@@ -161,6 +201,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-ChangeTile',
         name: 'ChangeTile',
+        summary: '消耗 3 能量改变脚下地块类型。',
+        sceneId: 'change-tile',
         def: 'class ChangeTile extends DroneOperation',
         desc: `将脚下地块转换为指定类型 (${CHANGEABLE_TILE_TYPES.map((t) => `${t}(${TILES[t].name})`).join(' / ')}), 消耗 ${CHANGE_TILE_COST} 能量; 转为土地时肥力为 0。前提: 上下左右必须有至少一个与目标类型相同的地块, 不允许凭空创造; 有作物的地块不能转换。`,
         params: [`\`tileType\`: ${CHANGEABLE_TILE_TYPES.map((t) => `\`'${t}'\``).join(' | ')} — 目标地块类型`],
@@ -169,6 +211,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-Fertilize',
         name: 'Fertilize',
+        summary: '消耗 3 能量，给脚下土地 +3 肥力。',
+        sceneId: 'fertilize',
         def: 'class Fertilize extends DroneOperation',
         desc: '给脚下土地施肥 (肥力 +3), 消耗 3 能量; 若不是土地则失败且不扣能量。',
         params: [],
@@ -177,6 +221,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-FertilizeRow',
         name: 'FertilizeRow',
+        summary: '消耗 8 能量，给所在行 3 格内土地施肥。',
+        sceneId: 'fertilize-row',
         def: 'class FertilizeRow extends DroneOperation',
         desc: '给以自己为中心的行 3 格内土地施肥 (肥力 +3), 非土地格子跳过 (不返还能量), 消耗 8 能量。',
         params: [],
@@ -185,6 +231,8 @@ export const DOC_OPERATIONS: DocEntry[] = [
     {
         id: 'doc-FertilizeCol',
         name: 'FertilizeCol',
+        summary: '消耗 8 能量，给所在列 3 格内土地施肥。',
+        sceneId: 'fertilize-col',
         def: 'class FertilizeCol extends DroneOperation',
         desc: '给以自己为中心的列 3 格内土地施肥 (肥力 +3), 非土地格子跳过 (不返还能量), 消耗 8 能量。',
         params: [],
@@ -338,6 +386,7 @@ export function cropDocEntries(): DocEntry[] {
     return Object.values(CROPS).map((cfg) => ({
         id: `crop-${cfg.type}`,
         name: cfg.name,
+        summary: cfg.description,
         def: `代码名: \`${cfg.type}\``,
         desc: cfg.description,
         params: [
