@@ -521,13 +521,10 @@ function stageMetrics(
   const metrics: DocFactMetric[] = [
     { label: '回合', value: String(stage.cycles), icon: 'clock', tone: 'blue' },
     { label: '收益', value: String(stage.value), icon: 'coin', tone: 'green' },
-    {
-      label: '需水',
-      value: thirst === 0 ? '无需浇水' : `${thirst} 次`,
-      icon: 'drop',
-      tone: thirst === 0 ? 'muted' : 'blue',
-    },
   ];
+  if (thirst > 0) {
+    metrics.push({ label: '需水', value: `${thirst} 次`, icon: 'drop', tone: 'blue' });
+  }
   if (cfg.fertilityCost !== 0) {
     metrics.push({
       label: '肥力',

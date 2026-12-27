@@ -70,7 +70,7 @@ describe('docs: 文档与操作注册表/配置一致', () => {
     expect(first?.metrics?.find((m) => m.label === '收益')?.value).toBe('20');
     expect(later?.metrics?.find((m) => m.label === '回合')?.value).toContain('10');
     expect(later?.metrics?.find((m) => m.label === '收益')?.value).toBe('40');
-    expect(first?.metrics?.some((m) => m.label === '需水')).toBe(true);
+    expect(first?.metrics?.some((m) => m.label === '需水')).toBe(false); // 无需浇水时不显示需水指标
     // 西瓜可种在土地(肥力 > 5)与盐碱地, 不能遗漏带条件的土地
     const melon = crops.find((c) => c.code === 'melon')!;
     const melonTiles = melon.facts?.find((f) => f.key === 'tiles')?.chips ?? [];
