@@ -1,6 +1,6 @@
 // Canvas game renderer: draws tiles/crops/drones, supports zoom (wheel) and drag-to-pan.
 // Rendering uses absolute coordinates; the mirror option renders from the opponent's view (combat mode P2).
-import type { SnapshotState, CropInfo, Position } from '@robofarm/shared';
+import type { SnapshotState, CropInfo, Position, WeatherType } from '@robofarm/shared';
 import { CropState, TileType, TILES, cropConfig, MAX_TILE_FERTILITY } from '@robofarm/shared';
 import { loadSprites, cropStageIndex, growCyclesOf } from './sprites';
 import type { Sprites } from './sprites';
@@ -40,6 +40,8 @@ const SCENE_ANIM_MS = 200;
 const SCENE_STAGGER_MS = 120;
 /** Scene enter/exit animation total time (last tile's delay + its own duration). */
 const SCENE_TOTAL_MS = SCENE_ANIM_MS + SCENE_STAGGER_MS;
+/** 天气切换过渡时长 (毫秒): 旧天气淡出、新天气淡入 */
+const WEATHER_TRANSITION_MS = 900;
 
 /** Cubic ease-in-out. */
 function easeInOutCubic(t: number): number {
@@ -105,6 +107,10 @@ export class Renderer {
   /** Persistent fade applied after a scene animation completes (0 = faded out, 1 = faded in; null = no scene).
    *  Keeps the map invisible after the exit animation so the reset + enter sequence has no flash frame. */
   private sceneFade: number | null = null;
+  /** 天气视觉过渡: 当前/上一个天气与过渡开始时间 */
+  private weatherCurrent: WeatherType | null = null;
+  private weatherPrev: WeatherType | null = null;
+  private weatherTransitionStart = 0;
   private rafId: number | null = null;
   /** Loaded sprites (null before loading finishes, with procedural draw as fallback). */
   private sprites: Sprites | null = null;
@@ -273,11 +279,39 @@ export class Renderer {
 
   render(state: SnapshotState): void {
     this.state = state;
+    this.updateWeatherTransition(state.currentWeather ?? 'clear');
     if (!this.didFit) this.fit();
     this.draw();
-    if (state.currentWeather && state.currentWeather !== 'clear') this.ensureLoop();
+    if (this.weatherAnimationNeeded(performance.now())) this.ensureLoop();
     // Hover content may change after a snapshot update (drone water/crop growth, etc.); refresh the top-right panel.
     this.updateTooltip();
+  }
+
+  /** 天气变化时记录旧天气并开始交叉淡入淡出过渡 */
+  private updateWeatherTransition(next: WeatherType): void {
+    if (this.weatherCurrent === next) return;
+    const now = performance.now();
+    if (this.weatherCurrent !== null) {
+      this.weatherPrev = this.weatherCurrent;
+      this.weatherTransitionStart = now;
+    }
+    this.weatherCurrent = next;
+  }
+
+  private weatherTransitionProgress(now: number): number | null {
+    if (!this.weatherPrev || this.weatherPrev === this.weatherCurrent) return null;
+    const elapsed = now - this.weatherTransitionStart;
+    if (elapsed >= WEATHER_TRANSITION_MS) {
+      this.weatherPrev = null;
+      return null;
+    }
+    return easeInOutCubic(Math.max(0, elapsed / WEATHER_TRANSITION_MS));
+  }
+
+  private weatherAnimationNeeded(now: number): boolean {
+    if (this.weatherCurrent && this.weatherCurrent !== 'clear') return true;
+    if (!this.weatherPrev || this.weatherPrev === this.weatherCurrent) return false;
+    return now - this.weatherTransitionStart < WEATHER_TRANSITION_MS;
   }
 
   /** Clear the canvas. */
@@ -287,6 +321,8 @@ export class Renderer {
     this.animations.clear();
     this.finishScene();
     this.sceneFade = null;
+    this.weatherCurrent = null;
+    this.weatherPrev = null;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -383,7 +419,7 @@ export class Renderer {
         if (now - start >= FX_DURATION) this.chargeFx.delete(cid);
         else alive = true;
       }
-      if (this.state?.currentWeather && this.state.currentWeather !== 'clear') alive = true;
+      if (this.state && this.weatherAnimationNeeded(now)) alive = true;
       if (this.sceneAnim) {
         if (now - this.sceneAnim.start >= SCENE_TOTAL_MS) {
           // Animation finished: keep the final fade state so the map stays invisible after an
@@ -710,16 +746,31 @@ export class Renderer {
     if (this.opts.showCornerCoords) this.drawCornerCoords();
   }
 
-  /** 限时挑战天气场景特效: 下雨 / 烈日 / 沙尘 */
+  /** 限时挑战天气场景特效: 天气切换时旧效果淡出、新效果淡入 */
   private drawWeatherEffects(now: number): void {
     if (!this.state) return;
-    const weather = this.state.currentWeather;
-    if (!weather || weather === 'clear') return;
+    const progress = this.weatherTransitionProgress(now);
+    if (progress !== null) {
+      const prev = this.weatherPrev;
+      if (prev && prev !== 'clear') this.drawWeatherEffect(prev, now, 1 - progress);
+      const cur = this.weatherCurrent;
+      if (cur && cur !== 'clear') this.drawWeatherEffect(cur, now, progress);
+      return;
+    }
+    if (this.weatherCurrent && this.weatherCurrent !== 'clear') {
+      this.drawWeatherEffect(this.weatherCurrent, now, 1);
+    }
+  }
+
+  private drawWeatherEffect(weather: WeatherType, now: number, strength: number): void {
+    if (strength <= 0.001 || !this.state) return;
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
     if (w <= 0 || h <= 0) return;
     const t = now / 1000;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, strength));
 
     if (weather === 'rain') {
       ctx.save();
@@ -761,6 +812,7 @@ export class Renderer {
       }
       ctx.stroke();
       ctx.restore();
+      ctx.restore();
       return;
     }
 
@@ -790,6 +842,7 @@ export class Renderer {
         ctx.closePath();
         ctx.fill();
       }
+      ctx.restore();
       ctx.restore();
       return;
     }
@@ -826,6 +879,7 @@ export class Renderer {
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
       ctx.restore();
     }
   }
