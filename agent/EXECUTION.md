@@ -40,8 +40,9 @@
   `frontend/src/core/player-worker.ts` (加载编译产物、沙箱、规范化操作)。
 - 后端执行器: `backend/src/runner/node-program.ts` (worker_threads 调度/看门狗) +
   `backend/src/runner/runner.worker.ts` (vm 沙箱/bootstrap)。
-- 回放: `shared/src/replay.ts` 记录每回合各玩家操作、日志与 `round.priority`
-  (冲突仲裁优先级); `GameController` 在程序报错的回合也会产出 snapshot 后产出 end。
+- 回放: `shared/src/replay.ts` 记录每回合各玩家操作、日志与 `round.arbitration`
+  (本回合移动仲裁抢先顺序; 旧格式 `round.priority` 兼容); `GameController` 在程序报错的回合
+  也会产出 snapshot 后产出 end。
 - 手册示例场景: `shared/src/doc-scenes.ts` 用真实 `GameController` 与确定性脚本程序
   模拟, 前端 `docs/scene-player.ts` 播放; 不另写一套动画规则。
 

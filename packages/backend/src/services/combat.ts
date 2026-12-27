@@ -1,12 +1,6 @@
 // 竞技模式服务: 对战房间管理、比赛推演、WebSocket 直播、回放存储。
 import { WebSocket } from 'ws';
-import {
-  compilePlayerCode,
-  DEFAULT_MAX_TURNS,
-  GameEvent,
-  ReplayFile,
-  codeByteLength,
-} from '@robofarm/shared';
+import { compilePlayerCode, DEFAULT_MAX_TURNS, GameEvent, ReplayFile } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
 import { runMatch } from './match-runner';
 import {
@@ -120,9 +114,6 @@ async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<v
     return failMatch(room, err instanceof Error ? err.message : String(err));
   }
 
-  const priorityA = codeByteLength(codeA);
-  const priorityB = codeByteLength(codeB);
-
   room.status = 'running';
   broadcast(room, {
     type: 'match-start',
@@ -140,13 +131,11 @@ async function runRoomMatch(room: Room, codeA: string, codeB: string): Promise<v
       {
         name: room.players[0].name,
         frame: room.players[0].frame,
-        priority: priorityA,
         program: programA,
       },
       {
         name: room.players[1].name,
         frame: room.players[1].frame,
-        priority: priorityB,
         program: programB,
       },
     ],

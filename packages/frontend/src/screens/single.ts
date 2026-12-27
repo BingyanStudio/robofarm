@@ -9,7 +9,6 @@ import {
   GameResult,
   ReplayRecorder,
   ReplayFile,
-  codeByteLength,
 } from '@robofarm/shared';
 import { DEFAULT_CODE } from '../core/game-layout';
 import { createEditor } from '../ui/editor';
@@ -67,12 +66,9 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
       // Record replay: wrap the program to capture each turn's actions
       recorder = new ReplayRecorder();
       replayFile = null;
-      const priority = codeByteLength(code);
       const controller = new GameController({
         mode: 'single',
-        players: [
-          { name: '玩家', frame: 'normal', priority, program: recorder.wrap(program, 0, priority) },
-        ],
+        players: [{ name: '玩家', frame: 'normal', program: recorder.wrap(program, 0) }],
         maxTurns: SINGLE_CHALLENGE.maxTurns,
         worldFactory: () => SINGLE_CHALLENGE.createWorld(),
       });
@@ -86,7 +82,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
     gameStartLog: '[系统] 新对局开始',
     playerNames: ['玩家'],
     precompute: true,
-    onTurn: (events, round) => recorder?.afterStep(events, round),
+    onTurn: (events, round, arbitration) => recorder?.afterStep(events, round, arbitration),
     onStats: (stats) => showGameStats(stats, '对局统计'),
     onEnd: (result) => handleEnd(result),
   });

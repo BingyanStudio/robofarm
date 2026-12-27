@@ -22,15 +22,15 @@ export interface OpContext {
   world: WorldState;
   drone: DroneState;
   events: GameEvent[];
-  /** 冲突仲裁优先级 (代码字节数, 越小越优先) */
-  priority: number;
+  /** 移动冲突仲裁键 (实时对局 = 执行耗时 ms; 回放 = 录制的抢先顺序下标) */
+  arbitrationKey: number;
 }
 
 /** 移动候选 (参与阶段 2 的移动仲裁) */
 export interface MoveCandidate {
   drone: DroneState;
   to: Position;
-  priority: number;
+  arbitrationKey: number;
   /** Teleport 产生的位移 (用于前端区分瞬移/普通移动特效) */
   teleport?: boolean;
 }

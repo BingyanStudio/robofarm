@@ -6,9 +6,9 @@ import { CropState, CropType, GameEvent, TileType } from './types';
 const single = () => createSingleWorld(300);
 const combat = () => createCombatWorld(300);
 
-function actions(...items: [number, any][]): Record<number, { op: any; priority: number }> {
-  const out: Record<number, { op: any; priority: number }> = {};
-  for (const [id, op] of items) out[id] = { op, priority: 0 };
+function actions(...items: [number, any][]): Record<number, { op: any; durationMs: number }> {
+  const out: Record<number, { op: any; durationMs: number }> = {};
+  for (const [id, op] of items) out[id] = { op, durationMs: 0 };
   return out;
 }
 
@@ -164,25 +164,57 @@ describe('engine: 移动与仲裁', () => {
     expect(w.drones[0].position).toEqual([3, 2]);
   });
 
-  it('两架无人机争抢同一格: 优先级数值小者 (代码字节数少) 获胜', () => {
+  it('两架无人机争抢同一格: 执行耗时更短者获胜', () => {
     const w = combat();
     // drone0 (3,2) 与 drone2 (5,2) 同时争抢 (4,2)
     w.drones[2].position = [5, 2];
     const events = stepTurn(w, {
-      0: { op: { type: 'move', to: [4, 2] }, priority: 20 },
-      2: { op: { type: 'move', to: [4, 2] }, priority: 5 },
+      0: { op: { type: 'move', to: [4, 2] }, durationMs: 20 },
+      2: { op: { type: 'move', to: [4, 2] }, durationMs: 5 },
     } as any);
     expect(eventsOfType(events, 'move')).toHaveLength(1);
-    expect(w.drones[2].position).toEqual([4, 2]); // 优先级更高者成功
+    expect(w.drones[2].position).toEqual([4, 2]); // 耗时更短者成功
     expect(w.drones[0].position).toEqual([3, 2]); // 失败者原地不动
   });
 
+  it('耗时相同时按全局无人机 id 升序仲裁', () => {
+    const w = combat();
+    w.drones[2].position = [5, 2];
+    const seen: number[][] = [];
+    const events = stepTurn(
+      w,
+      {
+        0: { op: { type: 'move', to: [4, 2] }, durationMs: 10 },
+        2: { op: { type: 'move', to: [4, 2] }, durationMs: 10 },
+      },
+      (ordered) => seen.push(ordered),
+    );
+    expect(eventsOfType(events, 'move')).toHaveLength(1);
+    expect(w.drones[0].position).toEqual([4, 2]);
+    expect(seen).toEqual([[0, 2]]);
+  });
+
+  it('显式 arbitrationKey 可覆盖实时耗时 (回放录制顺序)', () => {
+    const w = combat();
+    w.drones[2].position = [5, 2];
+    const seen: number[][] = [];
+    stepTurn(
+      w,
+      {
+        0: { op: { type: 'move', to: [4, 2] }, durationMs: 1, arbitrationKey: 1 },
+        2: { op: { type: 'move', to: [4, 2] }, durationMs: 99, arbitrationKey: 0 },
+      },
+      (ordered) => seen.push(ordered),
+    );
+    expect(w.drones[2].position).toEqual([4, 2]);
+    expect(seen).toEqual([[2, 0]]);
+  });
   it('两架无人机同时向不同方向移动互不影响', () => {
     const w = combat();
     // drone0 (3,2) -> (4,2), drone2 (10,2) -> (9,2)
     const events = stepTurn(w, {
-      0: { op: { type: 'move', to: [4, 2] }, priority: 10 },
-      2: { op: { type: 'move', to: [9, 2] }, priority: 10 },
+      0: { op: { type: 'move', to: [4, 2] }, durationMs: 10 },
+      2: { op: { type: 'move', to: [9, 2] }, durationMs: 10 },
     } as any);
     expect(eventsOfType(events, 'move')).toHaveLength(2);
     expect(w.drones[0].position).toEqual([4, 2]);
@@ -194,8 +226,8 @@ describe('engine: 移动与仲裁', () => {
     // drone0 (3,2) <-> drone2 (4,2): 双方目标都被对方占据, 均不移动
     w.drones[2].position = [4, 2];
     const events = stepTurn(w, {
-      0: { op: { type: 'move', to: [4, 2] }, priority: 10 },
-      2: { op: { type: 'move', to: [3, 2] }, priority: 10 },
+      0: { op: { type: 'move', to: [4, 2] }, durationMs: 10 },
+      2: { op: { type: 'move', to: [3, 2] }, durationMs: 10 },
     } as any);
     expect(eventsOfType(events, 'move')).toHaveLength(0);
     expect(w.drones[0].position).toEqual([3, 2]);
@@ -326,7 +358,7 @@ describe('engine: 偷菜与拦截', () => {
     // drone0 本回合移动到 (6,3)? 拦截目标需是回合结束时所在位置: 设目标 (5,3) 且 drone0 不动
     const events = stepTurn(w, {
       0: null,
-      2: { op: { type: 'intercept', at: [5, 3] }, priority: 5 },
+      2: { op: { type: 'intercept', at: [5, 3] }, durationMs: 5 },
     } as any);
     const intercepts = eventsOfType(events, 'intercept') as any[];
     expect(intercepts).toHaveLength(1);

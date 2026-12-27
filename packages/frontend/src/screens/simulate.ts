@@ -8,7 +8,6 @@ import {
   createCombatWorld,
   DEFAULT_MAX_TURNS,
   GameResult,
-  codeByteLength,
 } from '@robofarm/shared';
 import { DEFAULT_CODE } from '../core/game-layout';
 import { createEditor } from '../ui/editor';
@@ -53,8 +52,8 @@ export function simulateScreen(root: HTMLElement): (() => void) | void {
         const controller = new GameController({
           mode: 'combat',
           players: [
-            { name: '我方', frame: 'normal', priority: codeByteLength(codeA), program: programA },
-            { name: '对方', frame: 'mirror', priority: codeByteLength(codeB), program: programB },
+            { name: '我方', frame: 'normal', program: programA },
+            { name: '对方', frame: 'mirror', program: programB },
           ],
           maxTurns: DEFAULT_MAX_TURNS,
         });

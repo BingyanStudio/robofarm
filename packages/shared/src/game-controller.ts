@@ -30,11 +30,16 @@ export interface GamePlayer {
   /** 该玩家的坐标系: 竞技模式 P1 为 normal, P2 为 mirror */
   frame: 'normal' | 'mirror';
   program: PlayerProgram;
-  /**
-   * 冲突仲裁优先级 (代码 UTF-8 字节数, 越小越优先)。
-   * 同一玩家所有无人机共享该优先级; 相同时按全局无人机 id 升序。
-   */
-  priority?: number;
+}
+
+/** 某回合参与移动仲裁的无人机及其抢先顺序条目 (数组顺序越靠前越优先) */
+export interface TurnArbitrationEntry {
+  /** 玩家下标 (0 / 1) */
+  player: number;
+  /** 该玩家本地无人机编号 (run 的 droneId) */
+  droneId: number;
+  /** 实时对局实际执行耗时 (仅用于诊断/展示) */
+  durationMs?: number;
 }
 
 export interface GameControllerOptions {
@@ -49,8 +54,13 @@ export interface GameControllerOptions {
    */
   worldFactory?: () => WorldState;
   /**
-   * 按回合解析玩家优先级 (回放使用录制文件中的每回合优先顺序)。
-   * 返回 undefined 时回退到 GamePlayer.priority。
+   * 回放: 按回合提供录制的移动抢先顺序 (数组越靠前越优先)。
+   * 提供时覆盖该回合的实时耗时仲裁, 保证回放与原局一致。
+   */
+  roundArbitration?: (round: number) => readonly TurnArbitrationEntry[] | undefined;
+  /**
+   * 旧回放兼容: 旧格式按玩家记录代码字节数优先级 (越小越优先)。
+   * 仅在没有 roundArbitration 的旧回放中使用。
    */
   roundPriority?: (round: number, playerIndex: number) => number | undefined;
 }
@@ -72,12 +82,16 @@ export class GameController {
   readonly world: WorldState;
   readonly mode: GameMode;
   readonly players: GamePlayer[];
+  private readonly roundArbitration: GameControllerOptions['roundArbitration'];
   private readonly roundPriority: GameControllerOptions['roundPriority'];
+  /** 最近执行回合的移动抢先顺序 (供回放录制) */
+  lastArbitration: TurnArbitrationEntry[] = [];
   /** 每个玩家的全局无人机 id 列表 (按世界生成顺序) */
   private readonly droneIdsByPlayer: number[][];
 
   constructor(opts: GameControllerOptions) {
     this.players = opts.players;
+    this.roundArbitration = opts.roundArbitration;
     this.roundPriority = opts.roundPriority;
     this.world = opts.worldFactory
       ? opts.worldFactory()
@@ -88,10 +102,6 @@ export class GameController {
     const byPlayer: number[][] = this.players.map(() => []);
     for (const d of this.world.drones) byPlayer[d.player].push(d.id);
     this.droneIdsByPlayer = byPlayer;
-  }
-
-  private priorityOf(playerIndex: number, round: number): number {
-    return this.roundPriority?.(round, playerIndex) ?? this.players[playerIndex].priority ?? 0;
   }
 
   /** 游戏是否已结束 (回合耗尽或任意玩家程序死亡) */
@@ -106,12 +116,23 @@ export class GameController {
   async step(): Promise<GameEvent[]> {
     const events: GameEvent[] = [{ type: 'turn', turn: this.world.turn + 1 }];
     const round = this.world.turn + 1;
-    const actions: Record<number, { op: InternalOperation | null; priority: number }> = {};
+    this.lastArbitration = [];
+    const actions: Record<
+      number,
+      { op: InternalOperation | null; durationMs: number; arbitrationKey?: number }
+    > = {};
+    const recordedOrder = this.roundArbitration?.(round);
+    const recordedRank = new Map<string, number>();
+    for (let i = 0; i < (recordedOrder?.length ?? 0); i++) {
+      const entry = recordedOrder![i];
+      recordedRank.set(`${entry.player}:${entry.droneId}`, i);
+    }
+    const idSnapshot = this.droneIdsByPlayer.map((ids) => [...ids]);
 
     for (let pi = 0; pi < this.players.length; pi++) {
       if (!this.world.players[pi].alive) continue;
       const player = this.players[pi];
-      const priority = this.priorityOf(pi, round);
+      const legacyPriority = this.roundPriority?.(round, pi);
       const ids = this.droneIdsByPlayer[pi];
       for (let di = 0; di < ids.length; di++) {
         const view = buildPlayerView(this.world, pi, di, player.frame);
@@ -151,14 +172,37 @@ export class GameController {
           });
           return events;
         }
+        let arbitrationKey: number | undefined;
+        if (recordedOrder) {
+          // 回放: 严格按录制的抢先顺序 (缺失条目兜底排到已录制候选之后, 按全局 id)
+          arbitrationKey = recordedRank.get(`${pi}:${di}`) ?? 1_000_000 + ids[di];
+        } else if (legacyPriority !== undefined) {
+          // 旧回放: 玩家级代码字节数优先级
+          arbitrationKey = legacyPriority;
+        }
         actions[ids[di]] = {
           op: toAbsolute(normalized.op, player.frame, this.world.map[0].length),
-          priority,
+          durationMs: result.durationMs,
+          ...(arbitrationKey !== undefined ? { arbitrationKey } : {}),
         };
       }
     }
 
-    events.push(...stepTurn(this.world, actions));
+    events.push(
+      ...stepTurn(this.world, actions, (orderedGlobalIds) => {
+        const entries: TurnArbitrationEntry[] = [];
+        for (const globalId of orderedGlobalIds) {
+          const player = idSnapshot.findIndex((ids) => ids.includes(globalId));
+          if (player < 0) continue;
+          entries.push({
+            player,
+            droneId: idSnapshot[player].indexOf(globalId),
+            durationMs: actions[globalId]?.durationMs,
+          });
+        }
+        this.lastArbitration = entries;
+      }),
+    );
     this.world.turn += 1;
     // 同步无人机列表: NewDrone 可能新增无人机, 下一回合开始执行代码
     for (let pi = 0; pi < this.players.length; pi++) {

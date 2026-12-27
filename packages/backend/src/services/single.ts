@@ -1,6 +1,6 @@
 // 单人种植验证服务: 接收玩家代码, 在服务端连续执行完整对局,
 // 正常结束记录分数进排行榜, 否则记录报错信息。
-import { compilePlayerCode, SINGLE_CHALLENGE, ReplayFile, codeByteLength } from '@robofarm/shared';
+import { compilePlayerCode, SINGLE_CHALLENGE, ReplayFile } from '@robofarm/shared';
 import { NodeProgram } from '../runner/node-program';
 import { runMatch } from './match-runner';
 import {
@@ -92,7 +92,6 @@ async function runValidation(userId: number, code: string): Promise<void> {
       console.log(`[${stamp()}] [single] user=${userId} 编译失败: ${error}`);
       return;
     }
-    const priority = codeByteLength(code);
     // 固定 5 个随机种子各完整执行一局, 平均分 (向上取整) 作为最终成绩
     const total = VALIDATION_SEEDS.length;
     for (let i = 0; i < total; i++) {
@@ -105,7 +104,7 @@ async function runValidation(userId: number, code: string): Promise<void> {
       );
       const { controller, recorder, endResult } = await runMatch({
         mode: 'single',
-        players: [{ name: '玩家', frame: 'normal', priority, program }],
+        players: [{ name: '玩家', frame: 'normal', program }],
         maxTurns: SINGLE_CHALLENGE.maxTurns,
         seed,
         worldFactory: () => SINGLE_CHALLENGE.createWorld(seed),

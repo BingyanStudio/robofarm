@@ -61,7 +61,6 @@ export {
   createCropData,
 } from './registry';
 export type { TileTypeConfig, CropTypeConfig } from './registry';
-export { codeByteLength } from './priority';
 export {
   SINGLE_WIDTH,
   SINGLE_HEIGHT,
@@ -142,6 +141,7 @@ export type {
   PlayerTurnResult,
   GamePlayer,
   GameControllerOptions,
+  TurnArbitrationEntry,
 } from './game-controller';
 export {
   compilePlayerCode,

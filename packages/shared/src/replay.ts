@@ -1,10 +1,16 @@
 // 回放文件: 按回合记录每位玩家每架无人机返回的操作 (本地坐标)、程序输出、
-// 以及该回合的冲突仲裁优先级 (代码字节数, 越小越优先)。
-// - 录制: ReplayRecorder 按玩家包装程序, 捕获操作; 输出来自控制器的 log 事件。
-// - 播放: replayEvents 用记录的操作为脚本, 配合录制的 seed 与每回合优先级重跑引擎。
-// 旧回放文件兼容: 旧 rounds 只有聚合的 drones/output 且无 priority, 回放时尽力播放
-// (按 droneId 查找, 优先级退化为 0); 无法完全还原旧竞技回放中的玩家归属。
-import { GameController, PlayerProgram, PlayerTurnResult } from './game-controller';
+// 以及该回合移动仲裁的抢先顺序 (round.arbitration, 越靠前越优先)。
+// - 录制: ReplayRecorder 按玩家包装程序, 捕获操作; 输出来自控制器的 log 事件;
+//   抢先顺序来自 GameController.lastArbitration。
+// - 播放: replayEvents 用记录的操作为脚本, 配合录制的 seed 与每回合抢先顺序重跑引擎。
+// 旧回放文件兼容: 当前旧格式的 round.priority (玩家级代码字节数) 仍按旧规则重演;
+// 更旧回放 (聚合 drones/output 且无 priority) 尽力播放 (按 droneId 查找, 全局 id 兜底)。
+import {
+  GameController,
+  PlayerProgram,
+  PlayerTurnResult,
+  type TurnArbitrationEntry,
+} from './game-controller';
 import { normalizeOp } from './ops';
 import { GameEvent, GameMode, InternalOperation } from './types';
 import { GAME_VERSION } from './version';
@@ -33,8 +39,13 @@ export interface ReplayRound {
   /** 回合数 (从 1 开始) */
   round: number;
   /**
-   * 本回合各玩家的冲突仲裁优先级 (下标 = 玩家下标; 值 = 代码字节数, 越小越优先)。
-   * 新格式必填; 旧回放缺失时按全局无人机 id 仲裁。
+   * 新格式: 本回合参与移动仲裁的无人机抢先顺序 (数组越靠前越优先, 即冲突胜者在前)。
+   * 回放按此顺序重演仲裁, 不再依赖机器测量耗时。
+   */
+  arbitration?: TurnArbitrationEntry[];
+  /**
+   * 旧格式兼容: 各玩家的冲突仲裁优先级 (下标 = 玩家下标; 值 = 代码字节数, 越小越优先)。
+   * 仅在旧回放 (无 arbitration) 时按旧规则重演。
    */
   priority?: number[];
   /** 新格式: 按玩家归属的操作与日志 */
@@ -103,7 +114,6 @@ export function wrapProgramForReplay(
 export class ReplayRecorder {
   private readonly rounds: ReplayRound[] = [];
   private readonly pendingByPlayer = new Map<number, ReplayDroneOp[]>();
-  private readonly playerPriorities = new Map<number, number>();
 
   /** 本局随机种子 (来自 controller.world.rngSeed, 随回放文件保存) */
   seed: number = 0;
@@ -111,10 +121,8 @@ export class ReplayRecorder {
   /**
    * 包装某位玩家的程序 (每人各包装一次)。
    * @param playerIndex 玩家下标 (默认 0, 单人模式)
-   * @param priority 该玩家的冲突优先级 (代码字节数)
    */
-  wrap(program: PlayerProgram, playerIndex = 0, priority = 0): PlayerProgram {
-    this.playerPriorities.set(playerIndex, priority);
+  wrap(program: PlayerProgram, playerIndex = 0): PlayerProgram {
     if (!this.pendingByPlayer.has(playerIndex)) this.pendingByPlayer.set(playerIndex, []);
     return wrapProgramForReplay(program, (id, op) => {
       const list = this.pendingByPlayer.get(playerIndex)!;
@@ -122,8 +130,8 @@ export class ReplayRecorder {
     });
   }
 
-  /** 每回合 step() 完成后调用: 把该回合各玩家的操作、日志与优先顺序落盘 */
-  afterStep(events: GameEvent[], round: number, priorities?: number[]): void {
+  /** 每回合 step() 完成后调用: 把该回合操作、日志与移动抢先顺序落盘 */
+  afterStep(events: GameEvent[], round: number, arbitration: TurnArbitrationEntry[] = []): void {
     const logsByPlayer = new Map<number, string[]>();
     for (const e of events) {
       if (e.type !== 'log') continue;
@@ -131,21 +139,18 @@ export class ReplayRecorder {
       list.push(...e.lines);
       logsByPlayer.set(e.player, list);
     }
-    const playerSet = new Set<number>([
-      ...this.pendingByPlayer.keys(),
-      ...logsByPlayer.keys(),
-      ...this.playerPriorities.keys(),
-    ]);
+    const playerSet = new Set<number>([...this.pendingByPlayer.keys(), ...logsByPlayer.keys()]);
     const indices = [...playerSet].sort((a, b) => a - b);
     const players: ReplayPlayerRound[] = indices.map((player) => ({
       player,
       drones: this.pendingByPlayer.get(player) ?? [],
       output: logsByPlayer.get(player) ?? [],
     }));
-    const priority = indices.map(
-      (player) => priorities?.[player] ?? this.playerPriorities.get(player) ?? 0,
-    );
-    this.rounds.push({ round, priority, players });
+    this.rounds.push({
+      round,
+      arbitration: arbitration.map((entry) => ({ ...entry })),
+      players,
+    });
     for (const player of this.pendingByPlayer.keys()) this.pendingByPlayer.set(player, []);
   }
 
@@ -181,14 +186,24 @@ function roundsByNumber(file: ReplayFile): Map<number, ReplayRound> {
   return map;
 }
 
-function roundPriorityOf(
+function roundArbitrationOf(
+  file: ReplayFile,
+  rounds: Map<number, ReplayRound>,
+  round: number,
+): readonly TurnArbitrationEntry[] | undefined {
+  const rec = rounds.get(round) ?? file.rounds[round - 1];
+  return rec?.arbitration;
+}
+
+function legacyRoundPriorityOf(
   file: ReplayFile,
   rounds: Map<number, ReplayRound>,
   round: number,
   playerIndex: number,
-): number {
+): number | undefined {
   const rec = rounds.get(round) ?? file.rounds[round - 1];
-  return rec?.priority?.[playerIndex] ?? 0;
+  const p = rec?.priority;
+  return p ? (p[playerIndex] ?? 0) : undefined;
 }
 
 function scriptedPlayer(rounds: Map<number, ReplayRound>, playerIndex: number): PlayerProgram {
@@ -212,7 +227,7 @@ function scriptedPlayer(rounds: Map<number, ReplayRound>, playerIndex: number): 
   };
 }
 
-/** 从回放文件重新推演 (脚本化操作, 用回放文件里的随机种子与录制优先级, 确定性), 返回完整事件流 */
+/** 从回放文件重新推演 (脚本化操作, 用录制的随机种子与每回合抢先顺序, 确定性), 返回完整事件流 */
 export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
   const rounds = roundsByNumber(file);
   const players = file.players.map((name, pi) => ({
@@ -220,7 +235,6 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
     // 竞技模式 P2 为镜像坐标系, 与正式对局一致
     frame: (file.mode === 'combat' && pi === 1 ? 'mirror' : 'normal') as 'normal' | 'mirror',
     program: scriptedPlayer(rounds, pi),
-    priority: roundPriorityOf(file, rounds, 1, pi),
   }));
   const challenge = file.mode === 'single' ? singleChallengeById(file.challengeId) : null;
   const controller = new GameController({
@@ -229,8 +243,9 @@ export async function replayEvents(file: ReplayFile): Promise<GameEvent[]> {
     maxTurns: file.maxTurns,
     // 旧回放文件可能没有 seed, 退化为随机 (新文件一定携带)
     seed: file.seed,
-    // 每回合的冲突优先顺序来自回放文件 (旧回放缺失时退化为 0, 按全局无人机 id 仲裁)
-    roundPriority: (round, pi) => roundPriorityOf(file, rounds, round, pi),
+    // 新回放按录制的抢先顺序重演; 旧回放回退到代码字节数优先级或全局 id
+    roundArbitration: (round) => roundArbitrationOf(file, rounds, round),
+    roundPriority: (round, pi) => legacyRoundPriorityOf(file, rounds, round, pi),
     // 单人挑战按录制时的地图重推演; 竞技模式保持默认地图
     worldFactory: challenge
       ? () => {

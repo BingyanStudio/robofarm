@@ -154,7 +154,6 @@ export async function simulateDocScene(scene: DocScene): Promise<SimulatedDocSce
     players: Array.from({ length: playerCount }, (_, pi) => ({
       name: pi === 0 ? '你' : '对手',
       frame: scene.world.mode === 'combat' && pi === 1 ? 'mirror' : 'normal',
-      priority: pi,
       program: {
         async runTurn(droneId, view) {
           const op = scene.scripts?.[view.turn]?.[pi]?.[droneId] ?? null;

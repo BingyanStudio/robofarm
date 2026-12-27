@@ -13,8 +13,6 @@ import {
 export interface MatchPlayer {
   name: string;
   frame: 'normal' | 'mirror';
-  /** 冲突仲裁优先级 (代码字节数, 越小越优先) */
-  priority: number;
   program: PlayerProgram;
 }
 
@@ -42,8 +40,7 @@ export async function runMatch(opts: RunMatchOptions): Promise<RunMatchResult> {
     players: opts.players.map((p, i) => ({
       name: p.name,
       frame: p.frame,
-      priority: p.priority,
-      program: recorder.wrap(p.program, i, p.priority),
+      program: recorder.wrap(p.program, i),
     })),
     maxTurns: opts.maxTurns,
     seed: opts.seed,
@@ -55,7 +52,7 @@ export async function runMatch(opts: RunMatchOptions): Promise<RunMatchResult> {
   let endResult: GameResult | null = null;
   while (!controller.over) {
     const events = await controller.step();
-    recorder.afterStep(events, controller.world.turn);
+    recorder.afterStep(events, controller.world.turn, controller.lastArbitration);
     for (const e of events) {
       if (e.type === 'end') endResult = e.result;
     }

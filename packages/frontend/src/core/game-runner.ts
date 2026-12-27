@@ -8,6 +8,7 @@ import {
   GameResult,
   WorldState,
   snapshotOf,
+  type TurnArbitrationEntry,
 } from '@robofarm/shared';
 import type { GameEvent } from '@robofarm/shared';
 import { BrowserProgram } from './browser-program';
@@ -41,7 +42,7 @@ export interface GameRunnerOptions {
   /** 玩家名称 (统计图例用; 默认 ['玩家']) */
   playerNames?: string[];
   /** 每回合结束后回调 (回放录制等; round = 刚执行的回合号, 1..maxTurns) */
-  onTurn?: (events: GameEvent[], round: number) => void;
+  onTurn?: (events: GameEvent[], round: number, arbitration: TurnArbitrationEntry[]) => void;
   /** 一次性把全部回合模拟完成 (而不是随真实时间逐回合计算), 完成后进度条可拖拽到任意已模拟的回合。 */
   precompute?: boolean;
   /** precompute 模式全部回合模拟完成后回调 (教程判定/进度保存; 早于播放动画结束)。 */
@@ -354,7 +355,7 @@ export class GameRunner {
       if (this.stale(gen)) return;
       this.statsEvents.push(...events);
       this.turnEvents.push(events);
-      this.opts.onTurn?.(events, controller.world.turn);
+      this.opts.onTurn?.(events, controller.world.turn, controller.lastArbitration);
       for (const e of events) if (e.type === 'snapshot') this.snapshots.push(e.state);
     }
     if (this.stale(gen)) return;
@@ -371,7 +372,7 @@ export class GameRunner {
     const events = await controller.step();
     if (this.disposed || this.controller !== controller) return;
     this.statsEvents.push(...events);
-    this.opts.onTurn?.(events, controller.world.turn);
+    this.opts.onTurn?.(events, controller.world.turn, controller.lastArbitration);
     for (const e of events) if (e.type === 'snapshot') this.snapshots.push(e.state);
     this.curIndex = this.snapshots.length - 1;
     this.view.apply(events);

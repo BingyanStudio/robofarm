@@ -188,12 +188,12 @@ try {
 port.on('message', (msg: { type?: string; seq?: number; droneId?: number; view?: unknown }) => {
   if (msg.type !== 'turn') return;
   currentView = msg.view;
-  const start = Date.now();
+  const start = performance.now();
   try {
     const raw = vm.runInContext(`__ROBOFARM__.__robofarm_run(${Number(msg.droneId)})`, sandbox, {
       timeout: TIMEOUT_MS,
     });
-    const durationMs = Date.now() - start;
+    const durationMs = performance.now() - start;
     const logs = drainLogs();
     const normalized = normalizeOp(raw);
     if (normalized.ok) {

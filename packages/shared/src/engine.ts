@@ -19,16 +19,25 @@ import { lineRangePositions } from './ops/helpers';
 /** 某架无人机本回合的动作 */
 export interface DroneAction {
   op: InternalOperation | null;
-  /** 冲突仲裁优先级 (越小越优先; 缺省 0) */
-  priority?: number;
+  /** 实时对局: run() 执行耗时 (毫秒), 越小越优先; 缺省 0 */
+  durationMs?: number;
+  /** 显式仲裁键 (回放按录制的抢先顺序下标传入); 提供时优先于 durationMs */
+  arbitrationKey?: number;
 }
+
+/** 移动仲裁观察者: 回调按实际抢先顺序排序的全局无人机 id 列表 */
+export type ArbitrationObserver = (orderedDroneIds: number[]) => void;
 
 /**
  * 执行一个回合。
  * @param actions 全局无人机 id → 动作
  * @returns 本回合产生的事件 (不含 turn/snapshot/end, 由 GameController 补充)
  */
-export function stepTurn(world: WorldState, actions: Record<number, DroneAction>): GameEvent[] {
+export function stepTurn(
+  world: WorldState,
+  actions: Record<number, DroneAction>,
+  onArbitration?: ArbitrationObserver,
+): GameEvent[] {
   const events: GameEvent[] = [];
   const moveCandidates: MoveCandidate[] = [];
   /** NewDrone 待创建请求 (回合结束统一创建, 避免遍历中修改无人机列表) */
@@ -50,23 +59,21 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
       });
       continue;
     }
-    const result = cls.apply(
-      { world, drone, events, priority: act.priority ?? 0 },
-      act.op,
-      session,
-    );
+    const arbitrationKey = act.arbitrationKey ?? act.durationMs ?? 0;
+    const result = cls.apply({ world, drone, events, arbitrationKey }, act.op, session);
     if (!result.ok) {
       events.push({ type: 'invalid-op', drone: drone.id, message: result.message ?? '操作无效' });
     }
   }
 
-  // 阶段 1.5: 移动仲裁。先按 (优先级, 全局id) 排序, 依次"认领"目标格;
-  // 优先级来自玩家代码总字节数 (更少者优先), 与机器速度无关, 保证确定性。
+  // 阶段 1.5: 移动仲裁。按 (仲裁键, 全局id) 升序依次"认领"目标格:
+  // 实时对局仲裁键 = 实际 run() 执行耗时 (短者优先), 回放仲裁键 = 录制的抢先顺序。
   // 目标格被任何无人机最终位置占据则移动失败 (本回合原地不动)。
   const finalPositions = new Map<number, Position>();
   for (const d of world.drones) finalPositions.set(d.id, d.position);
 
-  moveCandidates.sort((a, b) => a.priority - b.priority || a.drone.id - b.drone.id);
+  moveCandidates.sort((a, b) => a.arbitrationKey - b.arbitrationKey || a.drone.id - b.drone.id);
+  onArbitration?.(moveCandidates.map((m) => m.drone.id));
   const accepted = new Set<number>();
   for (const m of moveCandidates) {
     if (!inBounds(world, m.to)) {

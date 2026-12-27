@@ -25,14 +25,15 @@ describe('docs: 文档与操作注册表/配置一致', () => {
     expect(newDrone.desc).toContain(String(NEW_DRONE_COST));
   });
 
-  it('类型与规则文档覆盖当前机制 (4 种地块 / 肥力 / 超时判死 / 代码字节数仲裁)', () => {
+  it('类型与规则文档覆盖当前机制 (4 种地块 / 肥力 / 超时判死 / 执行耗时仲裁)', () => {
     const tileInfo = DOC_TYPES.find((e) => e.id === 'doc-TileInfo')!;
     expect(tileInfo.params?.join('\n')).toContain('fertility');
     expect(tileInfo.params?.join('\n')).toContain('salt');
     const rules = DOC_RULES.flatMap((s) => s.paragraphs).join('\n');
     expect(rules).toContain('盐碱地');
     expect(rules).toContain('肥力');
-    expect(rules).toContain('总字节数');
+    expect(rules).toContain('执行耗时');
+    expect(rules).toContain('抢先顺序');
     expect(rules).not.toContain('跳过回合');
   });
 });
