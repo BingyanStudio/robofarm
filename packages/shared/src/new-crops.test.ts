@@ -24,13 +24,12 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     expect(coffee.harvestEnergyGain).toBe(5);
 
     const tea = CROPS[CropType.Tea];
-    expect(tea.repeatHarvest).toBe(true);
-    expect(tea.harvestsRemaining(1)).toBeNull();
+    expect(tea.repeatHarvest).toBe(false);
+    expect(tea.harvestsRemaining(1)).toBe(3);
     expect(tea.plantCost).toBe(120);
-    expect(tea.harvestStages()).toEqual([
-      { cycles: 40, value: 20 },
-      { cycles: 15, value: 40, growSprite: 3 },
-    ]);
+    expect(tea.harvestStages()).toHaveLength(4);
+    expect(tea.harvestStages()[0]).toMatchObject({ cycles: 40, value: 20 });
+    expect(tea.harvestStages()[1]).toMatchObject({ cycles: 15, value: 40, growSprite: 3 });
     expect(tea.canPlantDesc).toBe('盐碱地');
     expect(tea.harvestEnergyGain).toBe(10);
 
@@ -68,19 +67,23 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     }
   });
 
-  it('茶树: 可无限收获, 每次 +10 能量, 仅可种盐碱地', () => {
+  it('茶树: 可收获 4 次, 每次 +10 能量, 仅可种盐碱地', () => {
     const w = createSingleWorldFromMap(rows, 300);
     w.map[3][3] = { type: TileType.Salt, crop: null };
     w.players[0].money = 1000;
     stepTurn(w, act({ type: 'plant', crop: CropType.Tea }));
     expect(w.players[0].money).toBe(880);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       grow(w);
       stepTurn(w, act({ type: 'harvest' }));
       expect(w.players[0].money).toBe(880 + 20 + i * 40);
       expect(w.drones[0].energy).toBe(10);
-      expect(w.map[3][3].crop?.harvestStage).toBe(1);
-      expect(w.map[3][3].crop).not.toBeNull();
+      if (i < 3) {
+        expect(w.map[3][3].crop?.harvestStage).toBe(i + 1);
+        expect(w.map[3][3].crop).not.toBeNull();
+      } else {
+        expect(w.map[3][3].crop).toBeNull();
+      }
     }
     // 不能种在土地
     const soilWorld = createSingleWorldFromMap(rows, 50);
