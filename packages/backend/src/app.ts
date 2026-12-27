@@ -147,7 +147,12 @@ export function createApp(): express.Express {
     const indexFinal = extraHeader
       ? indexTemplate.replace('</head>', `${extraHeader}\n  </head>`)
       : indexTemplate;
-    app.get('*', (_req, res) => {
+    // Express 5 removed the bare '*' route pattern; use a fallback middleware instead.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET') {
+        next();
+        return;
+      }
       res.type('html').send(indexFinal);
     });
   }
