@@ -1,6 +1,8 @@
 /* Profile page: user header, single challenge cards with medals, combat stats. */
 
 .profile-page {
+  width: 100%;
+  box-sizing: border-box;
   max-width: 1180px;
   margin: 0 auto;
   padding: 28px 24px 56px;
