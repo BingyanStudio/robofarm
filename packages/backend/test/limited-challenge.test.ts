@@ -44,7 +44,7 @@ const validEvent = (startAt: number, overrides: Record<string, unknown> = {}) =>
   description: '测试活动',
   startAt: new Date(startAt).toISOString(),
   weeks: 1,
-  map: ['..s....', '.~..s..', '...a...', '.......', '...s...', '..~....', '....s..'],
+  map: ['..s....', '.~..s..', '..~....', '.......', '...s...', '..~..~.', '....s..'],
   weather: [
     { weather: 'clear', turns: 100 },
     { weather: 'rain', turns: 100 },
@@ -90,6 +90,17 @@ describe('限时挑战生成器与调度', () => {
     expect(a.map).toHaveLength(7);
     for (const row of a.map) expect(row).toHaveLength(7);
     expect(a.map[3][3]).not.toBe('~');
+    expect(a.map.join('').split('~').length - 1).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < 30; i++) {
+      const snap = generateWeeklySnapshot({
+        seed: Buffer.from([i, 11, i + 3]),
+        id: 'w-check',
+        startAt,
+        endAt: startAt + WEEK_MS,
+      });
+      expect(snap.map.join('').split('~').length - 1).toBeGreaterThanOrEqual(4);
+      expect(snap.map[3][3]).not.toBe('~');
+    }
     expect(a.weather).toHaveLength(500);
     for (let i = 1; i < a.weather.length; i++) {
       const prev = a.weather[i - 1];

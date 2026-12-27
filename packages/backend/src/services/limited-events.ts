@@ -102,6 +102,10 @@ function parseEventFile(raw: string): ImportedEventFile {
     if (map.length === 7 && map[3]?.[3] === '~') {
       errors.push('map 中心 (3,3) 不能是水池, 无人机必须生成在非水地面');
     }
+    if (map.length === 7) {
+      const waterCount = map.join('').split('~').length - 1;
+      if (waterCount < 4) errors.push('map 至少需要 4 格水池 (~)');
+    }
   }
 
   const weatherRaw = obj.weather;

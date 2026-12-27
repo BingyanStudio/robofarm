@@ -159,7 +159,7 @@ bun dist/index.js         # 自动托管 packages/frontend/dist
 ### 限时挑战与特殊活动
 
 - 每周挑战在 `Asia/Shanghai` 周日 23:00 由设备熵源生成下一周地图与 500 回合天气，23:55 截止、结算并切换。
-- 特殊活动以 JSON 文件放入启动目录的 `events/`（或 `EVENTS_DIR`）自动导入并整周替换普通周挑战；支持 `weeks` 连续多周。示例字段：`id`、`title`、`description`、`startAt`（必须对齐周日 23:55）、`weeks`、7×7 `map`（`.` 土地 `~` 水池 `s` 沙地 `a` 盐碱地）、`weather`（`[{ weather: clear/rain/heat/dust, turns }]`，总和 500，不同恶劣天气间需经过 `clear`）。已开始的活动不可修改；校验失败会在后端日志 `[limited][events]` 输出原因。
+- 特殊活动以 JSON 文件放入启动目录的 `events/`（或 `EVENTS_DIR`）自动导入并整周替换普通周挑战；支持 `weeks` 连续多周。示例字段：`id`、`title`、`description`、`startAt`（必须对齐周日 23:55）、`weeks`、7×7 `map`（`.` 土地 `~` 水池 `s` 沙地 `a` 盐碱地，至少 4 格水池且中心非水）、`weather`（`[{ weather: clear/rain/heat/dust, turns }]`，总和 500，不同恶劣天气间需经过 `clear`）。已开始的活动不可修改；校验失败会在后端日志 `[limited][events]` 输出原因。
 
 ### 登录配置
 

@@ -82,7 +82,7 @@ function generateMap(seed: Buffer, preset: LimitedPreset): string[] {
   // 湖泊中心随机偏置 (避免总在正中)
   const lakeCx = rng.int(2, 4);
   const lakeCy = rng.int(2, 4);
-  const rows: string[] = [];
+  const grid: string[][] = [];
   for (let y = 0; y < 7; y++) {
     const chars: string[] = [];
     for (let x = 0; x < 7; x++) {
@@ -111,9 +111,27 @@ function generateMap(seed: Buffer, preset: LimitedPreset): string[] {
       if (x === 3 && y === 3 && ch === '~') ch = '.';
       chars.push(ch);
     }
-    rows.push(chars.join(''));
+    grid.push(chars);
   }
-  return rows;
+
+  // 每张图至少 4 格水: 不足时按噪声最低的非中心格补为水池 (保持水域成片)
+  let waterCount = grid.flat().filter((c) => c === '~').length;
+  if (waterCount < 4) {
+    const candidates: { x: number; y: number; n: number }[] = [];
+    for (let y = 0; y < 7; y++) {
+      for (let x = 0; x < 7; x++) {
+        if ((x === 3 && y === 3) || grid[y][x] === '~') continue;
+        candidates.push({ x, y, n: fbm(seed, x, y) });
+      }
+    }
+    candidates.sort((a, b) => a.n - b.n || a.y - b.y || a.x - b.x);
+    for (const cell of candidates) {
+      if (waterCount >= 4) break;
+      grid[cell.y][cell.x] = '~';
+      waterCount += 1;
+    }
+  }
+  return grid.map((row) => row.join(''));
 }
 
 /**
