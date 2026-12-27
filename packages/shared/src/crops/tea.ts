@@ -18,7 +18,7 @@ export class Tea extends BaseCrop {
   harvestStages(): readonly HarvestStage[] {
     return [
       { cycles: 40, value: 20 },
-      { cycles: 10, value: 40, growSprite: 3 },
+      { cycles: 15, value: 40, growSprite: 3 },
     ];
   }
 

@@ -28,7 +28,7 @@ describe('新作物: 咖啡 / 茶树 / 苹果树', () => {
     expect(tea.harvestsRemaining(1)).toBeNull();
     expect(tea.harvestStages()).toEqual([
       { cycles: 40, value: 20 },
-      { cycles: 10, value: 40, growSprite: 3 },
+      { cycles: 15, value: 40, growSprite: 3 },
     ]);
     expect(tea.canPlantDesc).toBe('盐碱地');
     expect(tea.harvestEnergyGain).toBe(10);
