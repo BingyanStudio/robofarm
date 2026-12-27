@@ -188,8 +188,9 @@ export class GameView {
           this.cb.onLog(e.lines);
           break;
         case 'move':
-          // Drone move transition animation.
-          this.cb.renderer.animateDrone(e.drone, e.from, e.to);
+          // Drone move transition / teleport blink animation.
+          if (e.teleport) this.cb.renderer.animateTeleport(e.drone, e.from, e.to);
+          else this.cb.renderer.animateDrone(e.drone, e.from, e.to);
           break;
         case 'water':
           this.cb.renderer.tileFx('water', e.pos[0], e.pos[1]);

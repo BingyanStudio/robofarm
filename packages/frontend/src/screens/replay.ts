@@ -88,7 +88,9 @@ export function replayScreen(root: HTMLElement, params: URLSearchParams): (() =>
     void (async () => {
       try {
         const parsed = JSON.parse(await f.text());
+        if (disposed) return;
         const data = await normalizeReplay(parsed);
+        if (disposed) return;
         if (!data) {
           host.replaceChildren(el('p', { text: '无法识别的回放文件' }));
           return;
@@ -275,5 +277,6 @@ function buildPlayer(
     playing = false;
     if (timer) clearTimeout(timer);
     timer = null;
+    renderer.dispose();
   };
 }

@@ -69,6 +69,8 @@ export interface RenderOptions {
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly abort = new AbortController();
+  private disposed = false;
   private scale = 1;
   private ox = 0;
   private oy = 0;
@@ -84,7 +86,7 @@ export class Renderer {
   private sized = false;
   private resizeObserver: ResizeObserver | null = null;
   /** Drone movement animation (absolute coordinates from → to). */
-  private animations = new Map<number, { from: Position; to: Position; start: number; duration: number }>();
+  private animations = new Map<number, { from: Position; to: Position; start: number; duration: number; teleport?: boolean }>();
   /** Tile effects (water/harvest/intercept, 0.2s fade), deduplicated by tile key. */
   private fx = new Map<string, TileFx>();
   /** Charge effect: drone id → start time (0.2s green tint). */
@@ -109,9 +111,10 @@ export class Renderer {
       this.resizeObserver.observe(canvas);
     }
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => this.resize(), { signal: this.abort.signal });
     // Load sprites asynchronously, falling back to procedural drawing until ready.
     void loadSprites().then((s) => {
+      if (this.disposed) return;
       this.sprites = s;
       this.draw();
     });
@@ -138,13 +141,13 @@ export class Renderer {
         this.ox = mx - wx * this.scale;
         this.oy = my - wy * this.scale;
         this.draw();
-      });
+      }, { signal: this.abort.signal });
       canvas.addEventListener('pointerdown', (e) => {
         this.dragging = true;
         this.lastX = e.clientX;
         this.lastY = e.clientY;
         canvas.setPointerCapture(e.pointerId);
-      });
+      }, { signal: this.abort.signal });
     }
     canvas.addEventListener('pointermove', (e) => {
       const rect = canvas.getBoundingClientRect();
@@ -161,13 +164,32 @@ export class Renderer {
         this.draw();
         this.updateTooltip();
       }
-    });
-    canvas.addEventListener('pointerup', () => (this.dragging = false));
+    }, { signal: this.abort.signal });
+    canvas.addEventListener('pointerup', () => (this.dragging = false), { signal: this.abort.signal });
     canvas.addEventListener('pointerleave', () => {
       this.hoverPos = null;
       if (this.tooltip) this.tooltip.style.display = 'none';
       this.draw();
-    });
+    }, { signal: this.abort.signal });
+  }
+
+  /** 释放事件监听/observer/动画循环/tooltip (页面卸载或场景卸载时调用) */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.abort.abort();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    this.finishScene();
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.animations.clear();
+    this.fx.clear();
+    this.chargeFx.clear();
+    this.tooltip?.remove();
+    this.tooltip = null;
   }
 
   /** Lazily create the tooltip and attach it to the canvas's current parent.
@@ -294,6 +316,13 @@ export class Renderer {
     this.ensureLoop();
   }
 
+  /** Teleport: fade out at origin, flash/expand ring at destination, fade back in. */
+  animateTeleport(id: number, from: Position, to: Position, duration = 620): void {
+    if (from[0] === to[0] && from[1] === to[1]) return;
+    this.animations.set(id, { from, to, start: performance.now(), duration, teleport: true });
+    this.ensureLoop();
+  }
+
   /** Tile effect: water (light blue) / harvest (light gold) / intercept (light red), covers the whole tile and fades over 0.2s. */
   tileFx(type: 'water' | 'harvest' | 'intercept' | 'fertilize', x: number, y: number): void {
     this.fx.set(`${x},${y}`, { type, x, y, start: performance.now() });
@@ -346,6 +375,7 @@ export class Renderer {
     const a = this.animations.get(id);
     if (!a) return fallback;
     const t = Math.min(1, (performance.now() - a.start) / a.duration);
+    if (a.teleport) return t < 0.42 ? a.from : a.to;
     const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // easeInOutQuad
     return [
       a.from[0] + (a.to[0] - a.from[0]) * eased,
@@ -549,8 +579,33 @@ export class Renderer {
     }
 
     // Drones (drawn last, on the top layer).
+    const now = performance.now();
     for (const d of drones) {
-      const pos = this.animatedPosition(d.id, d.position);
+      const anim = this.animations.get(d.id);
+      const tp = anim?.teleport
+        ? Math.min(1, Math.max(0, (now - anim.start) / anim.duration))
+        : null;
+      let pos: Position;
+      let tpAlpha = 1;
+      let tpScale = 1;
+      if (tp !== null && anim) {
+        if (tp < 0.38) {
+          pos = anim.from;
+          const p = tp / 0.38;
+          tpAlpha = 1 - p;
+          tpScale = 1 - 0.25 * p;
+        } else if (tp < 0.5) {
+          pos = anim.to;
+          tpAlpha = 0;
+        } else {
+          pos = anim.to;
+          const p = (tp - 0.5) / 0.5;
+          tpAlpha = p;
+          tpScale = 0.8 + 0.2 * p;
+        }
+      } else {
+        pos = this.animatedPosition(d.id, d.position);
+      }
       const dx = this.rx(pos[0]);
       const dy = pos[1];
       // Scene animation: drones drop in from / lift out to 0.5 tile above their cell while fading.
@@ -564,6 +619,18 @@ export class Renderer {
         ctx.globalAlpha = alpha;
         this.drawDrone(d, dx, dy);
         ctx.restore();
+      } else if (tp !== null) {
+        if (tpAlpha <= 0) continue;
+        const s = TILE * this.scale;
+        const cx = this.ox + dx * s + s / 2;
+        const cy = this.oy + dy * s + s / 2;
+        ctx.save();
+        ctx.globalAlpha = tpAlpha;
+        ctx.translate(cx, cy);
+        ctx.scale(tpScale, tpScale);
+        ctx.translate(-cx, -cy);
+        this.drawDrone(d, dx, dy);
+        ctx.restore();
       } else if (this.sceneFade !== null && this.sceneFade < 1) {
         // Persist the post-exit invisible state until the next enter animation.
         ctx.save();
@@ -573,6 +640,25 @@ export class Renderer {
       } else {
         this.drawDrone(d, dx, dy);
       }
+    }
+
+    // Teleport destination rings (draw over tiles, under hover highlight).
+    for (const anim of this.animations.values()) {
+      if (!anim.teleport) continue;
+      const t = Math.min(1, Math.max(0, (now - anim.start) / anim.duration));
+      if (t < 0.32) continue;
+      const p = Math.min(1, (t - 0.32) / 0.68);
+      const s = TILE * this.scale;
+      const cx = this.ox + this.rx(anim.to[0]) * s + s / 2;
+      const cy = this.oy + anim.to[1] * s + s / 2;
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.9;
+      ctx.strokeStyle = theme.fxTeleport;
+      ctx.lineWidth = Math.max(2, s * 0.05);
+      ctx.beginPath();
+      ctx.arc(cx, cy, s * (0.16 + 0.5 * p), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Hover highlight.
@@ -832,7 +918,7 @@ export class Renderer {
       const anim = this.animations.get(d.id);
       let ex = 0;
       let ey = 0;
-      if (anim) {
+      if (anim && !anim.teleport) {
         const t = Math.min(1, (performance.now() - anim.start) / anim.duration);
         const dx = anim.to[0] - anim.from[0];
         const dy = anim.to[1] - anim.from[1];

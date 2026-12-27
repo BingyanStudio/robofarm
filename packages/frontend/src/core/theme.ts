@@ -46,6 +46,7 @@ export const theme = {
   fxHarvest: cssVar('--color-fx-harvest', '#f5a03b'),
   fxIntercept: cssVar('--color-fx-intercept', '#f8a5a5'),
   fxFertilize: cssVar('--color-fx-fertilize', '#a3c96a'),
+  fxTeleport: cssVar('--color-fx-teleport', '#b8a6ff'),
 
   // Canvas neutral strokes / shadows
   halfLine: cssVar('--color-half-line', 'rgba(255, 255, 255, 0.5)'),

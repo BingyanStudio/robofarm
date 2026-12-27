@@ -50,7 +50,7 @@ function loadShowcase(): Promise<ShowcaseData | null> {
 }
 
 /** Mount the showcase canvas into `host` and start the loop (stops itself once the canvas detaches). */
-export function mountMenuShowcase(host: HTMLElement): void {
+export function mountMenuShowcase(host: HTMLElement): () => void {
   const canvas = el('canvas', { class: 'menu-showcase-canvas' }) as HTMLCanvasElement;
   const status = el('span', { class: 'menu-showcase-status', text: '' });
   host.append(canvas, status);
@@ -114,4 +114,5 @@ export function mountMenuShowcase(host: HTMLElement): void {
   }
 
   void loop();
+  return () => renderer.dispose();
 }

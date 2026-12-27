@@ -90,7 +90,7 @@ export function stepTurn(world: WorldState, actions: Record<number, DroneAction>
     if (!accepted.has(m.drone.id)) continue;
     const from: Position = [m.drone.position[0], m.drone.position[1]];
     m.drone.position = m.to;
-    events.push({ type: 'move', drone: m.drone.id, from, to: m.to });
+    events.push({ type: 'move', drone: m.drone.id, from, to: m.to, ...(m.teleport ? { teleport: true } : {}) });
   }
 
   // 阶段 3: 回合结束结算 —— 拦截 (单格 / 行 / 列), 然后偷菜资金带回

@@ -37,6 +37,8 @@ export interface MoveCandidate {
   drone: DroneState;
   to: Position;
   priority: number;
+  /** Teleport 产生的位移 (用于前端区分瞬移/普通移动特效) */
+  teleport?: boolean;
 }
 
 /** 回合内跨阶段收集的会话状态 */

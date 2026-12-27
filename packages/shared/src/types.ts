@@ -302,7 +302,7 @@ export type GameResult = GameResultFinished | GameResultError;
 
 export type GameEvent =
   | { type: 'turn'; turn: number }
-  | { type: 'move'; drone: number; from: Position; to: Position }
+  | { type: 'move'; drone: number; from: Position; to: Position; teleport?: boolean }
   | { type: 'move-blocked'; drone: number; to: Position; reason: 'out-of-bounds' | 'occupied' }
   | { type: 'plant'; drone: number; pos: Position; crop: CropType; via?: 'row' | 'col' }
   | { type: 'collect-water'; drone: number; pos: Position; water: number }

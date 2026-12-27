@@ -1,11 +1,10 @@
 // Main menu.
 import { el, button } from '../ui/ui';
 import { showUpdateLog } from '../docs/version';
-// import { mcpCollapse } from '../docs/api-manual'; // MCP Card temporarily hidden (see agent/TODO.md)
 import { mountMenuShowcase } from '../core/menu-showcase';
 import gsap from 'gsap';
 
-export function menuScreen(root: HTMLElement): void {
+export function menuScreen(root: HTMLElement): () => void {
   root.replaceChildren();
 
   const hero = el('div', { class: 'menu-hero' }, [
@@ -67,7 +66,7 @@ export function menuScreen(root: HTMLElement): void {
   const showcase = el('div', { class: 'menu-showcase' });
   const menuRoot = el('div', { class: 'menu-root' }, [box, showcase]);
   root.append(menuRoot);
-  mountMenuShowcase(showcase);
+  const disposeShowcase = mountMenuShowcase(showcase);
 
   // Entrance animation: stagger the menu box children (logo, hero, grid, MCP strip) on first open.
   const items = Array.from(box.children);
@@ -76,4 +75,5 @@ export function menuScreen(root: HTMLElement): void {
     { opacity: 0, y: 18 },
     { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power3.out' }
   );
+  return disposeShowcase;
 }

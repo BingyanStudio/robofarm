@@ -96,6 +96,7 @@
   --color-fx-harvest: #80ba70;
   --color-fx-intercept: #d28d82;
   --color-fx-fertilize: #a3c96a;
+  --color-fx-teleport: #b8a6ff;
 
   /* Canvas neutral strokes / text (renderer.ts) */
   --color-half-line: rgba(255, 255, 255, 0.5);   /* combat half-field line */

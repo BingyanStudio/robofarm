@@ -207,6 +207,7 @@ export class GameRunner {
     this.disposed = true;
     this.generation++;
     this.stopGame();
+    this.renderer.dispose();
   }
 
   /** Stop the game and allow editing code (back to initial map preview).
