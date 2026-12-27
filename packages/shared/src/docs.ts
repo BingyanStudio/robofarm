@@ -29,6 +29,8 @@ export interface DocFactChip {
 /** 作物/地块图鉴的结构化属性 (前端渲染为图标胶囊; 文本 params 由其生成) */
 export interface DocFact {
   key: string;
+  /** 所属分类行 (同一 group 渲染在同一行) */
+  group?: string;
   label: string;
   value?: string;
   icon?: string;
@@ -491,10 +493,25 @@ function tileTone(type: TileType): DocFactTone {
 
 function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
   const facts: DocFact[] = [
-    { key: 'cost', label: '成本', value: String(cfg.plantCost), icon: 'coin', tone: 'gold' },
-    { key: 'value', label: '收获收益', value: String(cfg.value), icon: 'coin', tone: 'green' },
+    {
+      key: 'cost',
+      group: 'economy',
+      label: '成本',
+      value: String(cfg.plantCost),
+      icon: 'coin',
+      tone: 'gold',
+    },
+    {
+      key: 'value',
+      group: 'economy',
+      label: '收获收益',
+      value: String(cfg.value),
+      icon: 'coin',
+      tone: 'green',
+    },
     {
       key: 'grow',
+      group: 'growth',
       label: '成熟周期',
       value: `${cfg.growCyclesBase} 回合`,
       icon: 'clock',
@@ -502,6 +519,7 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
     },
     {
       key: 'thirst',
+      group: 'growth',
       label: '需水',
       value: cfg.thirstCountBase === 0 ? '无需浇水' : `${cfg.thirstCountBase} 次`,
       icon: 'drop',
@@ -511,6 +529,7 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
   if (cfg.fertilityCost !== 0) {
     facts.push({
       key: 'fertility',
+      group: 'growth',
       label: '肥力',
       value: cfg.fertilityCost < 0 ? `恢复 ${-cfg.fertilityCost}` : `消耗 ${cfg.fertilityCost}`,
       icon: 'leaf',
@@ -519,6 +538,7 @@ function cropFacts(cfg: (typeof CROPS)[keyof typeof CROPS]): DocFact[] {
   }
   facts.push({
     key: 'tiles',
+    group: 'planting',
     label: '可种在',
     chips: plantableTiles(cfg).map((tt) => ({
       label: TILES[tt].name,
@@ -537,6 +557,7 @@ function tileFacts(
   const facts: DocFact[] = [
     {
       key: 'growth',
+      group: 'environment',
       label: '生长周期倍率',
       value: `×${cfg.growthFactor}`,
       icon: 'sprout',
@@ -544,6 +565,7 @@ function tileFacts(
     },
     {
       key: 'thirstFactor',
+      group: 'environment',
       label: '浇水次数倍率',
       value: `×${cfg.thirstFactor}`,
       icon: 'drop',
@@ -551,6 +573,7 @@ function tileFacts(
     },
     {
       key: 'water',
+      group: 'environment',
       label: '可取水',
       value: cfg.canCollectWater ? '可以' : '不可以',
       icon: 'drop',
@@ -561,6 +584,7 @@ function tileFacts(
     facts.push(
       {
         key: 'fertility',
+        group: 'land',
         label: '肥力',
         value: `${INITIAL_TILE_FERTILITY} / ${MAX_TILE_FERTILITY}`,
         icon: 'leaf',
@@ -568,6 +592,7 @@ function tileFacts(
       },
       {
         key: 'transform',
+        group: 'land',
         label: '转化',
         value: '肥力 < 0 → 沙地；肥力 > 上限 → 盐碱地',
         icon: 'layers',
@@ -579,6 +604,7 @@ function tileFacts(
   if (cfg.type === TileType.Sand) {
     facts.push({
       key: 'source',
+      group: 'land',
       label: '来源',
       value: '土地肥力过低时沙漠化形成',
       icon: 'arrow',
@@ -589,6 +615,7 @@ function tileFacts(
   if (cfg.type === TileType.Salt) {
     facts.push({
       key: 'source',
+      group: 'land',
       label: '来源',
       value: '土地肥力过高时盐碱化形成',
       icon: 'arrow',
@@ -599,6 +626,7 @@ function tileFacts(
   const plantable = crops.filter((c) => plantableTiles(c).includes(cfg.type));
   facts.push({
     key: 'crops',
+    group: 'planting',
     label: '可种作物',
     chips: plantable.map((c) => ({
       label: c.name,

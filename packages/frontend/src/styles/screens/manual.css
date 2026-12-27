@@ -924,14 +924,22 @@
 /* ---------- Crop / tile fact cards ---------- */
 
 .manual-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.manual-fact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
   gap: 10px;
 }
 
 .manual-fact {
   --fact-color: var(--text-muted);
-  --fact-soft: rgba(166, 181, 172, 0.12);
+  flex: 1 1 175px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -939,49 +947,42 @@
   border: 1px solid var(--border);
   border-left: 3px solid var(--fact-color);
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--fact-soft), var(--bg-panel) 62%);
+  background: var(--bg-panel);
 }
 
 .manual-fact.tone-green,
 .manual-fact-chip.tone-green {
   --fact-color: var(--accent-border);
-  --fact-soft: rgba(155, 221, 156, 0.12);
   --chip-color: var(--accent-border);
 }
 .manual-fact.tone-blue,
 .manual-fact-chip.tone-blue {
   --fact-color: #7fc7ff;
-  --fact-soft: rgba(127, 199, 255, 0.12);
   --chip-color: #7fc7ff;
 }
 .manual-fact.tone-gold,
 .manual-fact-chip.tone-gold {
   --fact-color: var(--money);
-  --fact-soft: rgba(232, 195, 74, 0.12);
   --chip-color: var(--money);
 }
 .manual-fact.tone-orange,
 .manual-fact-chip.tone-orange {
   --fact-color: #f0a35e;
-  --fact-soft: rgba(240, 163, 94, 0.12);
   --chip-color: #f0a35e;
 }
 .manual-fact.tone-red,
 .manual-fact-chip.tone-red {
   --fact-color: var(--danger-text);
-  --fact-soft: rgba(243, 161, 141, 0.12);
   --chip-color: var(--danger-text);
 }
 .manual-fact.tone-purple,
 .manual-fact-chip.tone-purple {
   --fact-color: #c7a4ff;
-  --fact-soft: rgba(199, 164, 255, 0.12);
   --chip-color: #c7a4ff;
 }
 .manual-fact.tone-muted,
 .manual-fact-chip.tone-muted {
   --fact-color: var(--text-faint);
-  --fact-soft: rgba(117, 134, 123, 0.1);
   --chip-color: var(--text-faint);
 }
 .manual-fact-chip.tone-neutral {
@@ -1012,7 +1013,7 @@
 }
 
 .manual-fact-wide {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 .manual-fact-wide .manual-fact-value {
@@ -1036,6 +1037,11 @@
 
 .manual-fact-chip {
   --chip-color: var(--text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    filter 0.12s ease;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1046,6 +1052,11 @@
   color: var(--text-primary);
   font-size: 12px;
   line-height: 1.4;
+}
+
+.manual-fact-chip:hover {
+  border-color: var(--chip-color);
+  filter: brightness(1.12);
 }
 
 .manual-fact-chip-icon {
@@ -1070,7 +1081,7 @@
 }
 
 @media (max-width: 640px) {
-  .manual-facts {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  .manual-fact {
+    flex-basis: 140px;
   }
 }
