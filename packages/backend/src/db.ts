@@ -330,7 +330,7 @@ export function takeLoginToken(state: string, ttlMs: number): string | null {
 }
 
 /**
- * 排行榜只统计新式多局验证 (固定 5 个随机种子) 的提交: 此类提交的 replay 列为
+ * 排行榜只统计新式验证载荷 (scores/replays 数组; 新提交单局, 历史提交多局) 的提交: 此类提交的 replay 列为
  * `{"scores": [...], "replays": [...]}` 载荷; 旧式单局验证的 replay 为单个
  * ReplayFile (以 `{"mode":` 开头), 不计入 v2.1.0 之后的排行榜。
  */

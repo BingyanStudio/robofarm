@@ -45,11 +45,11 @@
   (**基准总缺水次数, 0 = 无需浇水**, 如草莓)。
   **缺水机制**: 作物进入 Thirsty 后长期保持该状态、生长不推进,
   **不枯萎** (GAME.md 已取消枯萎设定), 浇水后从剩余进度继续生长。
-  缺水次数在种植时按 thirstCount 动态计算 (CropData.thirstAt.length),
-  **缺水时机 = 种植时随机选取** (rng.ts 的 pickThirstPoints): 基础随机性来自
-  **游戏开始时随机取得的种子** (WorldState.rngSeed, 对玩家不可预测, 防止把随机
-  机制硬编码进代码), 叠加 玩家/位置/作物/回合 使同局内各次种植互不相同;
-  种子计入回放文件 (ReplayFile.seed), 回放用同一种子重推演, 保证一致。
+  缺水次数在种植时按 thirstCount 动态计算, **缺水时机 = 种植时确定性结算**
+  (thirst.ts 的 thirstSchedule): 成熟回合不能缺水, 可缺水生长回合为第 1..cycles-1
+  回合; 次数 N >= cycles-1 时每个生长回合都缺水, 否则第 k 次在第
+  round(k*(cycles-1)/N) 回合 (触发点存剩余回合数降序, 与 growthRemaining 对齐)。
+  不依赖随机数或随机种子, 回放无需种子即可确定重演。
   沙地 (周期 ×3) / 盐碱地 (×1.5 且浇水 ×2) 等调整过周期的作物缺水次数同步增加。
   当前地块: 土地 / 水池 / 沙地 / 盐碱地。
 - 无人机操作: 玩家侧为**操作类** API (`Move` / `Teleport` / `Plant` / `CollectWater` /
@@ -88,11 +88,10 @@
   (改文档或加地块/作物 = 新建 tiles/ 或 crops/ 文件 + registry.ts 登记, 只改这两处)。
   作物种植数据 (生长周期/缺水时机) 由 `registry.ts` 的 `createCropData` 统一生成,
   供玩家种植与香菇扩散复用。
-- **沙漠化 / 盐碱化 / 间作**: 收获作物时, 土地按扣除该作物 fertilityCost 后的
+- **沙漠化 / 盐碱化**: 收获作物时, 土地按扣除该作物 fertilityCost 后的
   肥力判定: < 0 → 沙漠化转沙地, > 上限 → 盐碱化转盐碱地 (作为**土地地块的
-  `onCropHarvested` 回调** 实现, 见 tiles/soil.ts);
-  若作物的四方向邻格有 ≥2 个不同种类作物,
-  收获收益 +20% (向下取整, ops/helpers.ts `intercroppingValue`)。
+  `onCropHarvested` 回调** 实现, 见 tiles/soil.ts)。收获收益统一按作物基础收益,
+  已取消间作奖励。
 - **成熟特效 (onGrown)**: 每种作物成熟时都会执行其挂接的特效 (多数作物不声明)。
   特效是作物配置上的**函数** (`crops/<type>.ts` 的 `onGrown` 字段), 引擎直接调用,
   无需按 id 查表 (原 engine.ts 的 `MATURITY_EFFECTS` 字典已移除)。
