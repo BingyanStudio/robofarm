@@ -500,7 +500,7 @@ export function tileDocEntries(): DocEntry[] {
       name: cfg.name,
       code: cfg.type,
       summary: cfg.description,
-      def: `地块代码: \`${cfg.type}\``,
+      def: cfg.type,
       desc: cfg.description,
       params,
     };
