@@ -8,7 +8,6 @@ export interface WeatherBarHandle {
 }
 
 export function createWeatherBar(schedule: WeatherType[], maxTurns: number): WeatherBarHandle {
-  const currentLabel = el('span', { class: 'weather-current-label' });
   const turnLabel = el('span', { class: 'weather-turn-label' });
   const track = el('div', { class: 'weather-bar-track' });
   const cursor = el('div', { class: 'weather-bar-cursor' });
@@ -36,7 +35,7 @@ export function createWeatherBar(schedule: WeatherType[], maxTurns: number): Wea
   track.append(cursor);
   const tooltip = el('div', { class: 'weather-tooltip' });
   const wrap = el('div', { class: 'weather-bar' }, [
-    el('div', { class: 'weather-bar-head' }, [currentLabel, turnLabel]),
+    el('div', { class: 'weather-bar-head' }, [turnLabel]),
     track,
     tooltip,
   ]);
@@ -64,10 +63,6 @@ export function createWeatherBar(schedule: WeatherType[], maxTurns: number): Wea
 
   function setTurn(turn: number): void {
     const clamped = Math.max(0, Math.min(maxTurns, turn));
-    const shownTurn = clamped === 0 ? 1 : clamped;
-    const weather = weatherAt(schedule, shownTurn);
-    currentLabel.textContent = `天气: ${WEATHER_LABELS[weather]}`;
-    currentLabel.className = `weather-current-label weather-text-${weather}`;
     turnLabel.textContent =
       clamped === 0 ? `预报 · 共 ${maxTurns} 回合` : `第 ${clamped} / ${maxTurns} 回合`;
     cursor.style.left = `${(clamped / maxTurns) * 100}%`;

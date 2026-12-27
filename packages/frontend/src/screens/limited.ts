@@ -8,6 +8,8 @@ import {
   type ReplayFile,
   GameController,
   ReplayRecorder,
+  WEATHER_LABELS,
+  weatherAt,
 } from '@robofarm/shared';
 import { BrowserProgram } from '../core/browser-program';
 import { GameRunner } from '../core/game-runner';
@@ -91,6 +93,12 @@ export function limitedScreen(root: HTMLElement): () => void {
     const weather = challenge.weather.length ? challenge.weather : Array(maxTurns).fill('clear');
     const createWorld = () => createSingleWorldFromMap(challenge.map, maxTurns, weather);
     const weatherBar = createWeatherBar(weather, maxTurns);
+    const weatherStatus = el('div', { class: 'weather-status-text' });
+    const updateWeatherStatus = (turn: number): void => {
+      const weatherType = weatherAt(weather, Math.max(1, turn));
+      weatherStatus.textContent = `天气: ${WEATHER_LABELS[weatherType]}`;
+      weatherStatus.className = `weather-status-text weather-text-${weatherType}`;
+    };
 
     let recorder: ReplayRecorder | null = null;
     let replayFile: ReplayFile | null = null;
@@ -137,11 +145,17 @@ export function limitedScreen(root: HTMLElement): () => void {
       playerNames: ['玩家'],
       precompute: true,
       onTurn: (events, round, arbitration) => recorder?.afterStep(events, round, arbitration),
-      onDisplayTurn: (turn) => weatherBar.setTurn(turn),
+      onDisplayTurn: (turn) => {
+        weatherBar.setTurn(turn);
+        updateWeatherStatus(turn);
+      },
       onEnd: (result) => handleEnd(result),
     });
 
     runner.layout.canvasHost.parentElement?.insertBefore(weatherBar.el, runner.layout.canvasHost);
+    runner.layout.statusHost.classList.add('has-weather');
+    runner.layout.statusHost.append(weatherStatus);
+    updateWeatherStatus(0);
     runner.layout.editorHost.append(lockBar);
     const editor = createEditor(runner.layout.editorHost, {
       initial: localStorage.getItem(CODE_KEY) ?? DEFAULT_CODE,

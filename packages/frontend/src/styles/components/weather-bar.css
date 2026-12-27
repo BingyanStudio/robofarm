@@ -169,3 +169,24 @@
   color: var(--accent-border);
   font-variant-numeric: tabular-nums;
 }
+
+.weather-bar-head {
+  justify-content: flex-end;
+}
+
+.game-status.has-weather {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.game-status.has-weather .weather-status-text {
+  grid-column: 1 / -1;
+  width: max-content;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+}

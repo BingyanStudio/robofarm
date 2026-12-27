@@ -46,6 +46,12 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
+/** Stable pseudo-random 0..1 for weather particles */
+function hash01(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 interface TileFx {
   type: keyof typeof FX;
   x: number;
@@ -269,6 +275,7 @@ export class Renderer {
     this.state = state;
     if (!this.didFit) this.fit();
     this.draw();
+    if (state.currentWeather && state.currentWeather !== 'clear') this.ensureLoop();
     // Hover content may change after a snapshot update (drone water/crop growth, etc.); refresh the top-right panel.
     this.updateTooltip();
   }
@@ -376,6 +383,7 @@ export class Renderer {
         if (now - start >= FX_DURATION) this.chargeFx.delete(cid);
         else alive = true;
       }
+      if (this.state?.currentWeather && this.state.currentWeather !== 'clear') alive = true;
       if (this.sceneAnim) {
         if (now - this.sceneAnim.start >= SCENE_TOTAL_MS) {
           // Animation finished: keep the final fade state so the map stays invisible after an
@@ -687,6 +695,8 @@ export class Renderer {
       ctx.restore();
     }
 
+    this.drawWeatherEffects(now);
+
     // Hover highlight.
     if (this.hoverPos) {
       const { x, y } = this.hoverPos;
@@ -698,6 +708,126 @@ export class Renderer {
     }
 
     if (this.opts.showCornerCoords) this.drawCornerCoords();
+  }
+
+  /** 限时挑战天气场景特效: 下雨 / 烈日 / 沙尘 */
+  private drawWeatherEffects(now: number): void {
+    if (!this.state) return;
+    const weather = this.state.currentWeather;
+    if (!weather || weather === 'clear') return;
+    const ctx = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    if (w <= 0 || h <= 0) return;
+    const t = now / 1000;
+
+    if (weather === 'rain') {
+      ctx.save();
+      // 整体变暗 (冷色调)
+      ctx.fillStyle = 'rgba(4, 12, 26, 0.32)';
+      ctx.fillRect(0, 0, w, h);
+      // 无人机发光
+      const s = TILE * this.scale;
+      for (const d of this.state.drones) {
+        const pos = this.animatedPosition(d.id, d.position);
+        const dx = this.rx(pos[0]);
+        const cx = this.ox + dx * s + s / 2;
+        const cy = this.oy + pos[1] * s + s / 2;
+        const pulse = 0.3 + 0.08 * Math.sin(t * 3 + d.id);
+        const glow = ctx.createRadialGradient(cx, cy, s * 0.05, cx, cy, s * 1.55);
+        glow.addColorStop(0, `rgba(235, 248, 255, ${(0.55 + pulse * 0.4).toFixed(3)})`);
+        glow.addColorStop(0.35, `rgba(160, 215, 255, ${(pulse * 0.75).toFixed(3)})`);
+        glow.addColorStop(1, 'rgba(120, 190, 255, 0)');
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, s * 1.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // 雨滴粒子下落
+      const count = Math.max(70, Math.round((w * h) / 9000));
+      ctx.strokeStyle = 'rgba(190, 225, 255, 0.55)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const speed = 520 + hash01(i * 3.1) * 520;
+        const xBase = hash01(i * 7.7) * (w + 80) - 40;
+        const y = ((hash01(i * 5.3) * h + t * speed) % (h + 40)) - 20;
+        const x = ((xBase + y * 0.14 + w + 40) % (w + 40)) - 20;
+        const len = 8 + hash01(i * 11.7) * 13;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - len * 0.18, y + len);
+      }
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    if (weather === 'heat') {
+      const breath = (Math.sin(t * 1.7) + 1) / 2;
+      ctx.save();
+      // 整体呼吸变亮
+      ctx.fillStyle = `rgba(255, 205, 115, ${(0.04 + breath * 0.11).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+      // 阳光打下来
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const sway = Math.sin(t * 0.35 + i * 1.7) * w * 0.012;
+        const bx = w * (0.08 + i * 0.3) + sway;
+        const bw = w * (0.08 + i * 0.02);
+        const slant = w * (0.18 + i * 0.04);
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, `rgba(255, 238, 175, ${(0.13 + breath * 0.1).toFixed(3)})`);
+        grad.addColorStop(0.7, `rgba(255, 224, 145, ${(0.04 + breath * 0.04).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255, 220, 140, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx + bw, 0);
+        ctx.lineTo(bx + bw + slant, h);
+        ctx.lineTo(bx + slant, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (weather === 'dust') {
+      ctx.save();
+      // 整体变黄
+      ctx.fillStyle = 'rgba(166, 132, 54, 0.18)';
+      ctx.fillRect(0, 0, w, h);
+      // 风线
+      ctx.strokeStyle = 'rgba(235, 208, 145, 0.16)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const speed = 90 + hash01(i * 2.7) * 90;
+        const y = h * (0.08 + i * 0.14) + Math.sin(t * 0.9 + i) * 8;
+        const span = w * 0.32;
+        const x = ((t * speed + hash01(i * 4.1) * (w + span)) % (w + span * 2)) - span;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.bezierCurveTo(x + span * 0.33, y - 12, x + span * 0.66, y + 12, x + span, y - 2);
+        ctx.stroke();
+      }
+      // 沙尘粒子
+      for (let i = 0; i < 60; i++) {
+        const speed = 45 + hash01(i * 6.3) * 110;
+        const span = w + 80;
+        const x = ((hash01(i * 8.9) * span + t * speed) % span) - 40;
+        const baseY = hash01(i * 3.9) * h;
+        const y = baseY + Math.sin(t * (1.1 + hash01(i * 2.1)) + i) * 16;
+        const r = 1 + hash01(i * 9.1) * 3.4;
+        ctx.fillStyle = `rgba(238, 210, 146, ${(0.12 + hash01(i * 4.7) * 0.22).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 
   /** Tutorial corner coordinates: white (x, y) labels just outside the four map corners. */
