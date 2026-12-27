@@ -92,6 +92,10 @@ export interface CropInfo {
   state: CropState;
   /** 还需要多少回合成熟, 仅 Grown 时为 0 (Growing/Thirsty 均为剩余回合数) */
   cyclesToGrown: number;
+  /** 已完成的收获次数 (0 = 尚未收获) */
+  harvestsDone: number;
+  /** 剩余可收获次数 (包含当前阶段); null 表示可无限重复收获 */
+  harvestsRemaining: number | null;
 }
 
 /** 无人机信息 (玩家 API 视角, 坐标为玩家本地坐标系) */
@@ -156,6 +160,10 @@ export interface CropData {
   thirstAt?: number[];
   /** 已触发的缺水次数 (即 thirstAt 的进度下标) */
   thirstsDone?: number;
+  /** 当前收获阶段 (0-based; 旧数据缺失按 0 处理) */
+  harvestStage?: number;
+  /** 种植时烈日带来的固定缺水加成 (后续轮次保留) */
+  thirstBonus?: number;
   /** 香菇: 成熟后还需扩散的小香菇数量 (每回合 1 个, 按上右下左顺序, 到 0 停止) */
   spreadLeft?: number;
 }
@@ -318,6 +326,8 @@ export type GameEvent =
       value: number;
       stole: boolean;
       via?: 'row' | 'col';
+      stage?: number;
+      final?: boolean;
     }
   | { type: 'charge'; drone: number; pos: Position; energy: number }
   | { type: 'change-tile'; drone: number; pos: Position; tileType: TileType }

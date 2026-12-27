@@ -79,16 +79,32 @@ describe('engine: 种植与收获周期', () => {
 });
 
 describe('engine: 各类作物 (注册表驱动)', () => {
-  it('葡萄: 20 成本, 15 回合成熟, 无需浇水, 收获 +40', () => {
+  it('葡萄: 20 成本, 第一次 15 回合 +20, 第二次 10 回合 +40 后移除', () => {
     const world = single();
     stepTurn(world, actions([0, { type: 'plant', crop: CropType.Grape }]));
     expect(world.players[0].money).toBe(0); // 20 - 20
+    expect(world.map[3][3].crop?.harvestStage).toBe(0);
     for (let i = 0; i < 13; i++) stepTurn(world, actions([0, null]));
     expect(world.map[3][3].crop?.state).toBe(CropState.Growing); // 还差 1 周期
     stepTurn(world, actions([0, null]));
     expect(world.map[3][3].crop?.state).toBe(CropState.Grown);
     stepTurn(world, actions([0, { type: 'harvest' }]));
-    expect(world.players[0].money).toBe(40); // 0 + 40
+    expect(world.players[0].money).toBe(20); // 第一次收获 +20
+    const crop = world.map[3][3].crop;
+    expect(crop).not.toBeNull();
+    expect(crop?.state).toBe(CropState.Growing);
+    expect(crop?.harvestStage).toBe(1);
+    expect(crop?.growthRemaining).toBe(9); // 第二茬 10 周期, 收获当回合已推进 1
+    // 未成熟时不能再次收获
+    const early = stepTurn(world, actions([0, { type: 'harvest' }]));
+    expect(eventsOfType(early, 'invalid-op')).toHaveLength(1);
+    for (let i = 0; i < 7; i++) stepTurn(world, actions([0, null]));
+    expect(world.map[3][3].crop?.state).toBe(CropState.Growing);
+    stepTurn(world, actions([0, null]));
+    expect(world.map[3][3].crop?.state).toBe(CropState.Grown);
+    stepTurn(world, actions([0, { type: 'harvest' }]));
+    expect(world.players[0].money).toBe(60); // 20 + 40
+    expect(world.map[3][3].crop).toBeNull();
   });
 
   it('小麦: 30 成本, 30 回合生长, 缺水 2 次, 收获 +180', () => {
@@ -1043,7 +1059,7 @@ describe('engine: 沙漠化 / 盐碱化 / 收获收益 / NewDrone', () => {
     placeCrop(w, [3, 4], { type: CropType.Strawberry, state: CropState.Grown, growthRemaining: 0 });
     w.drones[0].position = [4, 4];
     stepTurn(w, actions([0, { type: 'harvest' }]));
-    expect(w.players[0].money).toBe(40);
+    expect(w.players[0].money).toBe(20); // 葡萄第一次收获收益 20
   });
 
   it('NewDrone: 花费 4000 金钱创建新无人机, 下一回合开始执行代码', () => {

@@ -91,6 +91,24 @@ export const TILES: Record<TileType, TileTypeConfig> = {
   [TileType.Salt]: new Salt(),
 };
 
+/** 单次收获阶段配置 (多阶段/无限收获作物使用) */
+export interface HarvestStage {
+  /** 本阶段基础生长周期 */
+  cycles: number;
+  /** 本次收获收益 */
+  value: number;
+  /**
+   * 本阶段基础缺水次数 (土地上的次数, 受地块浇水倍率影响);
+   * 省略时沿用作物 thirstCountBase / thirstCount。
+   */
+  thirstCount?: number;
+  /**
+   * 本阶段生长/缺水期间固定使用的贴图阶段 (1-based 文件序号, 如葡萄第二茬用 3 表示 grape_3);
+   * 成熟时仍显示最终贴图。
+   */
+  growSprite?: number;
+}
+
 export interface CropTypeConfig {
   type: CropType;
   name: string;
@@ -138,6 +156,14 @@ export interface CropTypeConfig {
    * 原前端 stats.ts 的 CROP_COLORS 迁入各作物自己的文件。
    */
   color: string;
+  /** 是否无限重复最后收获阶段 */
+  repeatHarvest: boolean;
+  harvestStages(): readonly HarvestStage[];
+  stageCycles(stageIndex: number, tile: Tile, world: WorldState): number;
+  stageThirstCount(stageIndex: number, tile: Tile, world: WorldState): number;
+  harvestValue(stageIndex: number): number;
+  nextHarvestStage(stageIndex: number): number | null;
+  harvestsRemaining(stageIndex: number): number | null;
   /**
    * 成熟特效: 作物成熟时执行的函数 (定义在作物自己的文件里, 引擎直接调用)。
    * 多数作物不声明 (无特效)。
@@ -201,30 +227,55 @@ export function plantableTiles(cfg: CropTypeConfig): TileType[] {
   );
 }
 
+/**
+ * 初始化/重置作物某一收获阶段的生长状态。
+ * 首阶段 (initial=true) 应用种植天气: 下雨周期 75% 向上取整, 烈日缺水次数 +1 (并保留到后续阶段);
+ * 后续阶段只按地块倍率计算阶段周期, 不重复套用种植天气。
+ */
+export function initializeCropStage(
+  crop: CropData,
+  world: WorldState,
+  tile: Tile,
+  stageIndex: number,
+  initial: boolean,
+): void {
+  const cfg = cropConfig(crop.type);
+  const weather = weatherAt(world.weather, world.turn + 1);
+  let cycles = cfg.stageCycles(stageIndex, tile, world);
+  if (initial && weather === 'rain') cycles = Math.ceil(cycles * 0.75);
+  if (initial) crop.thirstBonus = weather === 'heat' ? 1 : 0;
+  const thirstCount = cfg.stageThirstCount(stageIndex, tile, world) + (crop.thirstBonus ?? 0);
+  crop.harvestStage = stageIndex;
+  crop.state = CropState.Growing;
+  crop.growthRemaining = cycles;
+  crop.thirstAt = thirstSchedule(cycles, thirstCount);
+  crop.thirstsDone = 0;
+}
+
 /** 按作物配置生成种植数据 (生长周期与缺水时机); 玩家种植与香菇扩散共用。 */
 export function createCropData(world: WorldState, tile: Tile, crop: CropType): CropData {
-  const cfg = cropConfig(crop);
-  const weather = weatherAt(world.weather, world.turn + 1);
-  let cycles = cfg.growCycles(tile, world);
-  // 下雨时种植: 生长周期缩短为 75% (向上取整)
-  if (weather === 'rain') cycles = Math.ceil(cycles * 0.75);
-  let thirstCount = cfg.thirstCount(tile, world);
-  // 烈日时种植: 最终缺水次数 +1
-  if (weather === 'heat') thirstCount += 1;
-  return {
+  const data: CropData = {
     type: crop,
     state: CropState.Growing,
-    growthRemaining: cycles,
-    thirstAt: thirstSchedule(cycles, thirstCount),
-    thirstsDone: 0,
+    growthRemaining: 0,
   };
+  initializeCropStage(data, world, tile, 0, true);
+  return data;
 }
 
 /** 作物在某一时刻对外暴露的计数 (Grown 为 0, Growing/Thirsty 为剩余回合数) */
-export function cropInfo(type: CropType, state: CropState, growthRemaining: number) {
+export function cropInfo(
+  type: CropType,
+  state: CropState,
+  growthRemaining: number,
+  harvestStage = 0,
+) {
+  const cfg = cropConfig(type);
   return {
     type,
     state,
     cyclesToGrown: state === CropState.Grown ? 0 : Math.max(0, growthRemaining),
+    harvestsDone: Math.max(0, harvestStage),
+    harvestsRemaining: cfg.harvestsRemaining(Math.max(0, harvestStage)),
   };
 }

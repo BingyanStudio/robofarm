@@ -8,7 +8,7 @@ import {
   TileType,
   WorldState,
 } from '../types';
-import { TILES, cropConfig, createCropData } from '../registry';
+import { TILES, cropConfig, createCropData, initializeCropStage } from '../registry';
 import { inBounds, isOwnHalfAt } from '../maps';
 import { weatherAt } from '../weather';
 
@@ -57,7 +57,7 @@ export function tryPlantAt(
   return true;
 }
 
-/** 收获指定格的成熟作物 (单格 Harvest 与行/列收割共用)。 */
+/** 收获指定格的成熟作物 (单格 Harvest 与行/列收割共用; 支持多阶段/无限收获)。 */
 export function harvestCropAt(
   world: WorldState,
   drone: DroneState,
@@ -70,20 +70,33 @@ export function harvestCropAt(
   const ownHalf = isOwnHalfAt(world, drone.player, pos);
   if (opts.requireOwnHalf && world.mode === 'combat' && !ownHalf) return null;
   const cfg = cropConfig(crop.type);
-  const value = cfg.value;
+  const stageIndex = Math.max(0, crop.harvestStage ?? 0);
+  const value = cfg.harvestValue(stageIndex);
+  const nextStage = cfg.nextHarvestStage(stageIndex);
+  const final = nextStage === null;
   const wasSoil = tile.type === TileType.Soil;
-  tile.crop = null;
   const stole = !opts.via && world.mode === 'combat' && !ownHalf;
   if (stole) drone.bounty += value;
   else world.players[drone.player].money += value;
+
+  if (final) tile.crop = null;
   const dustySoil = wasSoil && weatherAt(world.weather, world.turn + 1) === 'dust';
   if (dustySoil) {
-    // 沙尘中收获土地上的作物: 立即变为沙地, 覆盖常规肥力结算
-    world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: null };
+    // 沙尘中收获土地上的作物: 立即变为沙地, 覆盖常规肥力结算; 多阶段作物保留以继续后续收获
+    world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: final ? null : crop };
   } else {
     TILES[tile.type].onCropHarvested?.({ world, pos, crop, events: opts.events });
   }
   cfg.onHarvested?.({ world, pos, crop, events: opts.events });
+
+  if (!final) {
+    // 收获回调可能转换地块 (肥力/沙尘), 在最终地块上继续下一阶段
+    const nextTile = world.map[pos[1]][pos[0]];
+    const regrowing = nextTile.crop ?? crop;
+    nextTile.crop = regrowing;
+    initializeCropStage(regrowing, world, nextTile, nextStage, false);
+  }
+
   opts.events.push({
     type: 'harvest',
     drone: drone.id,
@@ -91,6 +104,8 @@ export function harvestCropAt(
     value,
     stole,
     ...(opts.via ? { via: opts.via } : {}),
+    stage: stageIndex,
+    final,
   });
   return { value, stole };
 }

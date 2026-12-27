@@ -27,9 +27,9 @@ export class Soil extends BaseTile {
     const cost = cropConfig(crop.type).fertilityCost;
     const fertility = (tile.fertility ?? 0) - cost;
     if (fertility < 0) {
-      world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: null };
+      world.map[pos[1]][pos[0]] = { type: TileType.Sand, crop: tile.crop };
     } else if (fertility > MAX_TILE_FERTILITY) {
-      world.map[pos[1]][pos[0]] = { type: TileType.Salt, crop: null };
+      world.map[pos[1]][pos[0]] = { type: TileType.Salt, crop: tile.crop };
     } else {
       tile.fertility = fertility;
     }

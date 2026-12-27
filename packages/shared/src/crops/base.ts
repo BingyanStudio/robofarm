@@ -10,7 +10,7 @@ import type {
   HarvestEffectContext,
   MaturityEffectContext,
 } from '../types';
-import type { CropTypeConfig } from '../registry';
+import type { CropTypeConfig, HarvestStage } from '../registry';
 import { TILES } from '../registry';
 
 export abstract class BaseCrop implements CropTypeConfig {
@@ -37,6 +37,49 @@ export abstract class BaseCrop implements CropTypeConfig {
   abstract readonly thirstCountBase: number;
   /** 统计图表语义色 (饼图 / 图例 / 进度条共用) */
   abstract readonly color: string;
+  /** 是否在最后一次收获后无限重复最后阶段 */
+  readonly repeatHarvest: boolean = false;
+
+  /** 收获阶段表: 默认单个阶段 (growCyclesBase + value) */
+  harvestStages(): readonly HarvestStage[] {
+    return [{ cycles: this.growCyclesBase, value: this.value }];
+  }
+
+  /** 指定阶段的实际生长周期 (0-based): 首阶段沿用 growCycles 覆盖, 后续阶段按地块倍率 */
+  stageCycles(stageIndex: number, tile: Tile, world: WorldState): number {
+    if (stageIndex === 0) return this.growCycles(tile, world);
+    const stages = this.harvestStages();
+    const stage = stages[Math.min(Math.max(0, stageIndex), stages.length - 1)]!;
+    return Math.floor(stage.cycles * TILES[tile.type].growthFactor);
+  }
+
+  /** 指定阶段的基础缺水次数 (阶段可单独指定 thirstCount; 否则沿用 thirstCount) */
+  stageThirstCount(stageIndex: number, tile: Tile, world: WorldState): number {
+    const stages = this.harvestStages();
+    const stage = stages[Math.min(Math.max(0, stageIndex), stages.length - 1)];
+    if (stage?.thirstCount !== undefined) {
+      return stage.thirstCount * TILES[tile.type].thirstFactor;
+    }
+    return this.thirstCount(tile, world);
+  }
+
+  harvestValue(stageIndex: number): number {
+    const stages = this.harvestStages();
+    return stages[Math.min(Math.max(0, stageIndex), stages.length - 1)]?.value ?? this.value;
+  }
+
+  /** 下一次收获的阶段索引; null 表示本次为最后一次收获 */
+  nextHarvestStage(stageIndex: number): number | null {
+    const last = this.harvestStages().length - 1;
+    if (stageIndex < last) return stageIndex + 1;
+    return this.repeatHarvest ? last : null;
+  }
+
+  /** 当前阶段剩余可收获次数 (包含当前阶段); null 表示无限 */
+  harvestsRemaining(stageIndex: number): number | null {
+    if (this.repeatHarvest) return null;
+    return Math.max(0, this.harvestStages().length - Math.max(0, stageIndex));
+  }
 
   /** 成熟特效: 作物成熟时执行 (多数作物不声明) */
   onGrown?(ctx: MaturityEffectContext): void;

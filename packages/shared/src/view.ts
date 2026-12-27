@@ -44,7 +44,12 @@ export function buildPlayerView(
         hasCrop: tile.crop !== null,
         fertility: tile.fertility,
         crop: tile.crop
-          ? cropInfo(tile.crop.type, tile.crop.state, tile.crop.growthRemaining)
+          ? cropInfo(
+              tile.crop.type,
+              tile.crop.state,
+              tile.crop.growthRemaining,
+              tile.crop.harvestStage ?? 0,
+            )
           : null,
       });
     }
@@ -117,7 +122,12 @@ export function snapshotOf(world: WorldState) {
         type: tile.type,
         fertility: tile.fertility,
         crop: tile.crop
-          ? cropInfo(tile.crop.type, tile.crop.state, tile.crop.growthRemaining)
+          ? cropInfo(
+              tile.crop.type,
+              tile.crop.state,
+              tile.crop.growthRemaining,
+              tile.crop.harvestStage ?? 0,
+            )
           : null,
       })),
     ),
