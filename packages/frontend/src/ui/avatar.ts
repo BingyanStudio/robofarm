@@ -13,17 +13,21 @@ export function avatarNode(
   avatar: string | null | undefined,
   className = 'user-avatar',
 ): HTMLElement {
+  const fallback = (): HTMLElement =>
+    el('span', {
+      class: className,
+      text: (name[0] ?? '?').toUpperCase(),
+      style: `background: hsl(${hueOf(name)} 42% 38%)`,
+    });
   if (avatar) {
-    return el('img', {
+    const img = el('img', {
       class: `${className} ${className}-img`,
       src: avatar,
       alt: name,
       referrerpolicy: 'no-referrer',
+      onerror: () => img.replaceWith(fallback()),
     });
+    return img;
   }
-  return el('span', {
-    class: className,
-    text: (name[0] ?? '?').toUpperCase(),
-    style: `background: hsl(${hueOf(name)} 42% 38%)`,
-  });
+  return fallback();
 }

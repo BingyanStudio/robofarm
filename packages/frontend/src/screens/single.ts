@@ -28,7 +28,7 @@ import gsap from 'gsap';
 
 const CODE_KEY = 'robofarm.single';
 
-/** 排行榜头像: 已确认 GitHub 拉取失败的用户名, 避免每次打开排行榜重复请求 */
+/** 排行榜头像: 已确认拉取失败的头像 URL, 避免每次打开排行榜重复请求 */
 const LB_AVATAR_FAILED = new Set<string>();
 
 export function singleScreen(root: HTMLElement): (() => void) | void {

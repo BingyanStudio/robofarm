@@ -399,6 +399,30 @@ export function listLeaderboardSnapshots(): LeaderboardSnapshotRow[] {
     .all() as unknown as LeaderboardSnapshotRow[];
 }
 
+/** 按显示名索引当前用户头像 (供无 avatar 字段的旧排行榜快照补齐; 同名账号头像不同则返回 null) */
+export function avatarsByDisplayName(): Map<string, string | null> {
+  const rows = getDb()
+    .prepare(
+      `SELECT COALESCE(display_name, github_login) AS name,
+              avatar_url, provider, github_id, github_login
+       FROM users`,
+    )
+    .all() as unknown as {
+    name: string;
+    avatar_url: string | null;
+    provider: string;
+    github_id: number | null;
+    github_login: string;
+  }[];
+  const map = new Map<string, string | null>();
+  for (const r of rows) {
+    const avatar = userAvatarUrl(r);
+    if (!map.has(r.name)) map.set(r.name, avatar);
+    else if (map.get(r.name) !== avatar) map.set(r.name, null);
+  }
+  return map;
+}
+
 /** 指定用户的最高分及其在整个榜单上的名次 (1-based), 无成绩返回 null */
 export function userRank(
   login: string,

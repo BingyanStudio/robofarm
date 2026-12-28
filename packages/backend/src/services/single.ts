@@ -11,6 +11,7 @@ import {
   userRank,
   userRankById,
   listLeaderboardSnapshots,
+  avatarsByDisplayName,
   LEADERBOARD_VERSION,
 } from '../db';
 import { availableParallelism } from 'node:os';
@@ -207,11 +208,15 @@ export function singleLeaderboard(userId: number | null) {
       me: e.user_id === userId,
     };
   });
+  const avatarByName = avatarsByDisplayName();
   const tabs = listLeaderboardSnapshots().map((s) => ({
     version: s.version,
     current: false,
-    entries: (JSON.parse(s.payload) as { name: string; score: number }[]).map((e, i) => ({
+    entries: (
+      JSON.parse(s.payload) as { name: string; score: number; avatar?: string | null }[]
+    ).map((e, i) => ({
       ...e,
+      avatar: e.avatar !== undefined ? e.avatar : (avatarByName.get(e.name) ?? null),
       rank: i + 1,
       me: false,
     })),

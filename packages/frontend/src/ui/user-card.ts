@@ -1,11 +1,11 @@
 // Reusable login user card: avatar + name (+ dev badge), click-to-login when signed out.
-// GitHub 登录时展示 GitHub 头像; 无头像 (开发模式/加载失败) 回退为首字母色块。
+// 展示登录 Provider 头像; 无头像或加载失败时回退为首字母色块。
 import { el } from './ui';
 import { fetchUser } from '../core/net';
 import { openLoginModal } from './login-modal';
 import { avatarNode } from './avatar';
 
-/** Build a signed-in avatar card (GitHub avatar or initial tile + name + optional dev badge). */
+/** Build a signed-in avatar card (provider avatar or initial tile + name + optional dev badge). */
 function signedIn(name: string, dev: boolean, avatar: string | null | undefined): HTMLElement {
   const avatarEl = avatarNode(name, avatar);
   const info = el('span', { class: 'user-card-meta' }, [

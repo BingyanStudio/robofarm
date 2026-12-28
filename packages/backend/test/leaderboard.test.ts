@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GAME_VERSION } from '@robofarm/shared';
 import {
+  getDb,
   recordSingleSubmission,
   resetDbForTest,
   upsertHustappUser,
@@ -130,6 +131,20 @@ describe('single leaderboard viewer metadata', () => {
     const noAvatarLive = noAvatarData.tabs[noAvatarData.tabs.length - 1].entries;
     expect(noAvatarLive.find((e: { name: string }) => e.name === '无头像用户')).toMatchObject({
       avatar: null,
+    });
+
+    // 旧快照缺少 avatar 字段时按当前 HUSTAPP 用户头像补齐
+    getDb()
+      .prepare(
+        'INSERT OR REPLACE INTO leaderboard_snapshots (version, payload, created_at) VALUES (?, ?, ?)',
+      )
+      .run('v0.x', JSON.stringify([{ name: 'HUST 用户', score: 500 }]), 1);
+    const snapshotData = singleLeaderboard(withAvatar.id);
+    const snapshotTab = snapshotData.tabs.find((t) => t.version === 'v0.x')!;
+    expect(snapshotTab.entries[0]).toMatchObject({
+      name: 'HUST 用户',
+      score: 500,
+      avatar: 'https://example.com/a.png',
     });
   });
 });

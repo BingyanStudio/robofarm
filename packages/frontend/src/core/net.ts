@@ -69,5 +69,3 @@ export const loginUrls = {
   github: '/auth/github',
   hustapp: '/auth/hustapp',
 } as const;
-
-export const loginUrl = loginUrls.github;
