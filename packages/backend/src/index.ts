@@ -1,5 +1,10 @@
 // 后端入口。
-import { setWasmModule, setWasmUrl } from '@robofarm/shared';
+import {
+  setWasmModule,
+  setWasmUrl,
+  ESBUILD_WASM_VERSION,
+  esbuildWasmMatchesVersion,
+} from '@robofarm/shared';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -48,6 +53,15 @@ tryLoadDotEnv();
 //   用 esbuild-wasm 的浏览器入口在进程内编译; wasm 优先从 ESBUILD_WASM_URL
 //   (单独部署的远程服务器) 下载, 未配置或下载失败时回退到旁边的 esbuild.wasm 文件
 // - 常规运行: esbuild-wasm 自动使用 node_modules 内磁盘上的 wasm 文件
+function checkWasmVersion(bytes: Uint8Array, source: string): boolean {
+  if (esbuildWasmMatchesVersion(bytes)) return true;
+  console.error(
+    `[robofarm] ${source} 的 esbuild.wasm 版本与 esbuild-wasm ${ESBUILD_WASM_VERSION} 不匹配; ` +
+      `请重新运行 bun run package 生成匹配的 release/esbuild.wasm, 或更新 ESBUILD_WASM_URL 指向的 wasm 文件`,
+  );
+  return false;
+}
+
 async function loadCompilerWasm(): Promise<void> {
   if (process.env.ROBOFARM_EMBEDDED_WASM === '1') {
     // browser 入口需要 self 全局 (Node 无 window/self)
@@ -58,6 +72,9 @@ async function loadCompilerWasm(): Promise<void> {
         const res = await fetch(remote);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = new Uint8Array(await res.arrayBuffer());
+        if (!checkWasmVersion(buf, `远程 ${remote}`)) {
+          throw new Error(`esbuild.wasm 版本不匹配 (需要 ${ESBUILD_WASM_VERSION})`);
+        }
         setWasmModule(new WebAssembly.Module(buf));
         console.log(
           `[robofarm] 已从远程服务器加载 esbuild.wasm (${(buf.byteLength / 1024 / 1024).toFixed(1)} MB): ${remote}`,
@@ -66,20 +83,34 @@ async function loadCompilerWasm(): Promise<void> {
       } catch (err) {
         // 回退到本地文件
         console.error(
-          `[robofarm] 从 ${remote} 下载 esbuild.wasm 失败: ${err instanceof Error ? err.message : String(err)}, 回退本地文件`,
+          `[robofarm] 从 ${remote} 加载 esbuild.wasm 失败: ${err instanceof Error ? err.message : String(err)}, 回退本地文件`,
         );
       }
     }
-    const wasmPath = join(__dirname, 'esbuild.wasm');
-    if (!existsSync(wasmPath)) {
+    const candidates = [join(__dirname, 'esbuild.wasm'), join(__dirname, 'public', 'esbuild.wasm')];
+    let matched = false;
+    for (const wasmPath of candidates) {
+      if (!existsSync(wasmPath)) continue;
+      const bytes = readFileSync(wasmPath);
+      if (!checkWasmVersion(bytes, wasmPath)) continue;
+      setWasmModule(new WebAssembly.Module(bytes));
+      matched = true;
+      break;
+    }
+    if (!matched) {
       console.error(
-        `[robofarm] 缺少 ${wasmPath}, 请使用打包脚本生成发布版, 或配置 ESBUILD_WASM_URL 指向远程 esbuild.wasm`,
+        `[robofarm] 缺少可用的 esbuild.wasm (需要 esbuild-wasm ${ESBUILD_WASM_VERSION}), 请使用打包脚本重新生成发布版`,
       );
       process.exit(1);
     }
-    setWasmModule(new WebAssembly.Module(readFileSync(wasmPath)));
   } else {
-    setWasmUrl(pathToFileURL(require.resolve('esbuild-wasm/esbuild.wasm')).href);
+    const wasmPath = require.resolve('esbuild-wasm/esbuild.wasm');
+    const bytes = readFileSync(wasmPath);
+    if (!checkWasmVersion(bytes, wasmPath)) {
+      console.error('[robofarm] 请重新运行 bun install (必要时删除 node_modules 后重装)');
+      process.exit(1);
+    }
+    setWasmUrl(pathToFileURL(wasmPath).href);
   }
 }
 

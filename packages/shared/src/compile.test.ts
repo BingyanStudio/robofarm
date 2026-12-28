@@ -1,13 +1,30 @@
 import { describe, expect, it, beforeAll } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { compilePlayerCode, setWasmUrl } from './compile';
+import {
+  compilePlayerCode,
+  esbuildWasmMatchesVersion,
+  ESBUILD_WASM_VERSION,
+  setWasmUrl,
+} from './compile';
 
 const require = createRequire(import.meta.url);
 
 beforeAll(() => {
   setWasmUrl(pathToFileURL(require.resolve('esbuild-wasm/esbuild.wasm')).href);
 }, 20000);
+
+describe('esbuild.wasm 版本校验', () => {
+  it('当前 wasm 与 esbuild-wasm 版本匹配, 错误版本不匹配', () => {
+    const real = readFileSync(require.resolve('esbuild-wasm/esbuild.wasm'));
+    expect(esbuildWasmMatchesVersion(real)).toBe(true);
+    expect(esbuildWasmMatchesVersion(new Uint8Array(Buffer.from('0.0.0')))).toBe(false);
+    expect(
+      esbuildWasmMatchesVersion(new TextEncoder().encode(`prefix ${ESBUILD_WASM_VERSION} suffix`)),
+    ).toBe(true);
+  });
+});
 
 describe('compilePlayerCode', () => {
   it('编译普通函数声明形式的玩家代码', async () => {

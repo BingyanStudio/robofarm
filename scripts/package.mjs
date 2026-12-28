@@ -13,7 +13,7 @@
 // 启动:  ./release/start.sh   (默认端口 3001)
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync, chmodSync, readFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +48,15 @@ await build({
 
 console.log('==> 复制运行依赖...');
 cpSync(join(backend, 'dist/runner/runner.worker.js'), join(release, 'runner/runner.worker.js'));
+const wasmPkg = JSON.parse(
+  readFileSync(join(root, 'node_modules/esbuild-wasm/package.json'), 'utf8'),
+);
+const wasmBytes = readFileSync(join(root, 'node_modules/esbuild-wasm/esbuild.wasm'));
+if (!wasmBytes.includes(Buffer.from(wasmPkg.version))) {
+  throw new Error(
+    `node_modules/esbuild-wasm/esbuild.wasm 与 esbuild-wasm ${wasmPkg.version} 不匹配, 请重新运行 bun install`,
+  );
+}
 cpSync(join(root, 'node_modules/esbuild-wasm/esbuild.wasm'), join(release, 'esbuild.wasm'));
 // 前端产物整体复制到 public/
 cpSync(join(frontend, 'dist'), join(release, 'public'), { recursive: true });

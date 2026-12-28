@@ -174,6 +174,8 @@ export {
   compilePlayerCode,
   setWasmUrl,
   setWasmModule,
+  ESBUILD_WASM_VERSION,
+  esbuildWasmMatchesVersion,
   isCompilerInitialized,
   compilerState,
   prewarmCompiler,

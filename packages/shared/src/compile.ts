@@ -10,9 +10,30 @@
 // - 前端: public/esbuild.wasm (由 scripts/copy-wasm.mjs 复制)
 // - 后端: node_modules/esbuild-wasm/esbuild.wasm (file:// URL)
 // - 测试: 同后端
-import { build, initialize } from 'esbuild-wasm';
+import { build, initialize, version as esbuildWasmVersion } from 'esbuild-wasm';
 
 const STUB = '\n;export const __robofarm_run = typeof run !== "undefined" ? run : null;\n';
+
+/** 当前 esbuild-wasm JS 包版本 (必须与加载的 esbuild.wasm 二进制版本完全一致) */
+export const ESBUILD_WASM_VERSION = esbuildWasmVersion;
+
+/** 校验 esbuild.wasm 二进制是否包含当前 JS 版本字符串 (提前发现版本不匹配) */
+export function esbuildWasmMatchesVersion(bytes: Uint8Array): boolean {
+  const needle = new Uint8Array(ESBUILD_WASM_VERSION.length);
+  for (let k = 0; k < needle.length; k++) needle[k] = ESBUILD_WASM_VERSION.charCodeAt(k);
+  const limit = bytes.length - needle.length;
+  for (let i = 0; i <= limit; i++) {
+    let match = true;
+    for (let j = 0; j < needle.length; j++) {
+      if (bytes[i + j] !== needle[j]) {
+        match = false;
+        break;
+      }
+    }
+    if (match) return true;
+  }
+  return false;
+}
 
 let wasmUrl: string | null = null;
 let wasmModule: WebAssembly.Module | null = null;
