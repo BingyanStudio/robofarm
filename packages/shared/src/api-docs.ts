@@ -201,11 +201,11 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/limited/leaderboard',
         title: '限时挑战排行榜',
         description:
-          '返回当前或指定 ?season=<id> 周期的排行榜 (entries: name/score/rank/me) 与结束状态。',
+          '返回当前或指定 ?season=<id> 周期的排行榜 (entries: name/score/rank/avatar/me) 与结束状态; avatar 为后端保存的头像 URL (HUSTAPP picture / GitHub 头像, 无头像为 null)。',
         responses: [
           {
             code: '200',
-            body: '{ "seasonId": "weekly-2026-12-27", "title": "每周挑战", "ended": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "me": false } ] }',
+            body: '{ "seasonId": "weekly-2026-12-27", "title": "每周挑战", "ended": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "avatar": "https://example.com/alice.png", "me": false } ] }',
           },
         ],
       },
@@ -295,13 +295,16 @@ export const API_DOC_GROUPS: ApiDocGroup[] = [
         path: '/single/leaderboard',
         title: '排行榜',
         description:
-          '公开排行榜, 按大版本分 Tab (tabs): 历史冻结快照 + 当前版本实时榜前 50 名 (登录用户带 me 标记)。携带 ?user=<用户名> 查询指定玩家的最高分与其在当前版本全榜的名次。',
+          '公开排行榜, 按大版本分 Tab (tabs): 历史冻结快照 + 当前版本实时榜前 50 名 (登录用户带 me 标记; entries 含 avatar 头像 URL, 无头像为 null)。携带 ?user=<用户名> 查询指定玩家的最高分与其在当前版本全榜的名次。',
         responses: [
           {
             code: '200',
-            body: '{ "tabs": [ { "version": "v0.x", "current": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "me": false } ] }, { "version": "v3.x", "current": true, "entries": [ { "name": "bob", "score": 1500, "rank": 1, "me": true } ] } ], "viewer": { "name": "bob", "score": 1500, "rank": 1 } }',
+            body: '{ "tabs": [ { "version": "v0.x", "current": false, "entries": [ { "name": "alice", "score": 1200, "rank": 1, "avatar": null, "me": false } ] }, { "version": "v3.x", "current": true, "entries": [ { "name": "bob", "score": 1500, "rank": 1, "avatar": "https://avatars.githubusercontent.com/u/1?v=4", "me": true } ] } ], "viewer": { "name": "bob", "score": 1500, "rank": 1, "avatar": "https://avatars.githubusercontent.com/u/1?v=4" } }',
           },
-          { code: '200', body: '{ "user": { "name": "alice", "score": 1200, "rank": 3 } }' },
+          {
+            code: '200',
+            body: '{ "user": { "name": "alice", "score": 1200, "rank": 3, "avatar": "https://example.com/alice.png" } }',
+          },
         ],
       },
       {

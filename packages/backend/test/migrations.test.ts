@@ -72,7 +72,9 @@ describe('大版本迁移', () => {
       .prepare("SELECT payload FROM leaderboard_snapshots WHERE version = 'v2.x'")
       .get() as { payload: string } | undefined;
     expect(snapshot).toBeDefined();
-    expect(JSON.parse(snapshot!.payload)).toEqual([{ name: 'alice', score: 42 }]);
+    expect(JSON.parse(snapshot!.payload)).toEqual([
+      { name: 'alice', score: 42, avatar: 'https://avatars.githubusercontent.com/u/1?v=4' },
+    ]);
 
     // 迁移幂等: 3.x 期间的新提交不会被再次清除, v2.x 快照也不会被覆盖
     upsertCombatCode(user.id, 'new-combat-code');
@@ -95,6 +97,8 @@ describe('大版本迁移', () => {
     const snapshot2 = reopened2
       .prepare("SELECT payload FROM leaderboard_snapshots WHERE version = 'v2.x'")
       .get() as { payload: string };
-    expect(JSON.parse(snapshot2.payload)).toEqual([{ name: 'alice', score: 42 }]);
+    expect(JSON.parse(snapshot2.payload)).toEqual([
+      { name: 'alice', score: 42, avatar: 'https://avatars.githubusercontent.com/u/1?v=4' },
+    ]);
   });
 });

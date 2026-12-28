@@ -8,6 +8,7 @@ import {
   upsertHustappUser,
   upsertUserByLogin,
   userDisplayName,
+  userAvatarUrl,
   setLoginToken,
   takeLoginToken,
   setHustappLoginTransaction,
@@ -192,27 +193,8 @@ export interface AuthUser {
   avatar: string | null;
 }
 
-/** GitHub 用户头像 URL (按用户 id 稳定寻址; 兼容老数据用登录名兜底) */
-function githubAvatarUrl(githubId: number | null, login: string): string | null {
-  return githubId != null
-    ? `https://avatars.githubusercontent.com/u/${githubId}?v=4`
-    : `https://github.com/${encodeURIComponent(login)}.png`;
-}
-
 const clientId = () => process.env.GITHUB_CLIENT_ID ?? '';
 const clientSecret = () => process.env.GITHUB_CLIENT_SECRET ?? '';
-
-/** 用户头像: 优先 Provider 保存的 URL, GitHub 用户按 github_id/登录名推导 */
-function rowAvatar(row: {
-  provider: string;
-  avatar_url: string | null;
-  github_id: number | null;
-  github_login: string;
-}): string | null {
-  if (row.avatar_url) return row.avatar_url;
-  if (row.provider === 'github') return githubAvatarUrl(row.github_id, row.github_login);
-  return null;
-}
 
 /** 请求来源协议: 优先 X-Forwarded-Proto (反向代理), 否则按连接 TLS 判断 (需 app 开启 trust proxy) */
 export function requestProto(req: Request): string {
@@ -379,7 +361,7 @@ export function currentUser(req: Request): AuthUser | null {
     id: row.id,
     name: userDisplayName(row),
     dev: false,
-    avatar: rowAvatar(row),
+    avatar: userAvatarUrl(row),
   };
 }
 
@@ -396,7 +378,7 @@ export function userFromToken(token: string | null): AuthUser | null {
     id: row.id,
     name: userDisplayName(row),
     dev: false,
-    avatar: rowAvatar(row),
+    avatar: userAvatarUrl(row),
   };
 }
 

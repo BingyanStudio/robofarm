@@ -3,7 +3,13 @@ import { unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GAME_VERSION } from '@robofarm/shared';
-import { recordSingleSubmission, resetDbForTest, upsertUserByLogin } from '../src/db';
+import {
+  recordSingleSubmission,
+  resetDbForTest,
+  upsertHustappUser,
+  upsertUserByLogin,
+} from '../src/db';
+import { limitedLeaderboardData } from '../src/services/limited-challenges';
 import { singleLeaderboard } from '../src/services/single';
 
 const dbPath = join(tmpdir(), `robofarm-leaderboard-${process.pid}-${Date.now()}.db`);
@@ -50,15 +56,80 @@ describe('single leaderboard viewer metadata', () => {
     const live = top.tabs[top.tabs.length - 1].entries;
     expect(live).toHaveLength(50);
     expect(live[0]).toMatchObject({ name: 'player54', score: 550, rank: 1 });
-    expect(top.viewer).toEqual({ name: 'player10', score: 110, rank: 45 });
+    expect(top.viewer).toEqual({
+      name: 'player10',
+      score: 110,
+      rank: 45,
+      avatar: 'https://avatars.githubusercontent.com/u/11?v=4',
+    });
 
     const below50 = singleLeaderboard(players[2].user.id);
-    expect(below50.viewer).toEqual({ name: 'player2', score: 30, rank: 53 });
+    expect(below50.viewer).toEqual({
+      name: 'player2',
+      score: 30,
+      rank: 53,
+      avatar: 'https://avatars.githubusercontent.com/u/3?v=4',
+    });
     expect(below50.tabs[below50.tabs.length - 1].entries.some((e: { me?: boolean }) => e.me)).toBe(
       false,
     );
     expect(singleLeaderboard(null).viewer).toBeNull();
     const fresh = upsertUserByLogin('fresh', 999);
     expect(singleLeaderboard(fresh.id).viewer).toBeNull();
+  });
+
+  it('HUSTAPP 用户排行榜返回保存的头像 URL (含无头像时为 null)', () => {
+    const withAvatar = upsertHustappUser('hust-sub-1', 'HUST 用户', 'https://example.com/a.png');
+    recordSingleSubmission(
+      withAvatar.id,
+      'x',
+      900,
+      null,
+      JSON.stringify({ scores: [900], replays: [] }),
+      'classic',
+      'all-time',
+    );
+    recordSingleSubmission(
+      withAvatar.id,
+      'x',
+      800,
+      null,
+      JSON.stringify({ scores: [800], replays: [] }),
+      'limited',
+      'weekly-avatar-test',
+    );
+    const data = singleLeaderboard(withAvatar.id);
+    const live = data.tabs[data.tabs.length - 1].entries;
+    expect(live.find((e: { name: string }) => e.name === 'HUST 用户')).toMatchObject({
+      avatar: 'https://example.com/a.png',
+      score: 900,
+    });
+    expect(data.viewer).toMatchObject({
+      name: 'HUST 用户',
+      score: 900,
+      rank: 1,
+      avatar: 'https://example.com/a.png',
+    });
+    const limited = limitedLeaderboardData(withAvatar.id, 'weekly-avatar-test');
+    expect(limited.entries.find((e) => e.name === 'HUST 用户')).toMatchObject({
+      avatar: 'https://example.com/a.png',
+      score: 800,
+    });
+
+    const noAvatar = upsertHustappUser('hust-sub-2', '无头像用户', null);
+    recordSingleSubmission(
+      noAvatar.id,
+      'x',
+      700,
+      null,
+      JSON.stringify({ scores: [700], replays: [] }),
+      'classic',
+      'all-time',
+    );
+    const noAvatarData = singleLeaderboard(noAvatar.id);
+    const noAvatarLive = noAvatarData.tabs[noAvatarData.tabs.length - 1].entries;
+    expect(noAvatarLive.find((e: { name: string }) => e.name === '无头像用户')).toMatchObject({
+      avatar: null,
+    });
   });
 });

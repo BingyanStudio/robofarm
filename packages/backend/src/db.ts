@@ -22,6 +22,17 @@ export function userDisplayName(row: Pick<UserRow, 'display_name' | 'github_logi
   return row.display_name || row.github_login;
 }
 
+/** 用户头像 URL: 优先 Provider 保存的头像 (如 HUSTAPP picture), GitHub 用户按 id/login 推导 */
+export function userAvatarUrl(
+  row: Pick<UserRow, 'provider' | 'avatar_url' | 'github_id' | 'github_login'>,
+): string | null {
+  if (row.avatar_url) return row.avatar_url;
+  if (row.provider !== 'github') return null;
+  return row.github_id != null
+    ? `https://avatars.githubusercontent.com/u/${row.github_id}?v=4`
+    : `https://github.com/${encodeURIComponent(row.github_login)}.png`;
+}
+
 export interface SessionRow {
   token: string;
   user_id: number;
@@ -357,16 +368,29 @@ function applyVersionMigrations(d: DatabaseSync): void {
 export function takeLeaderboardSnapshot(d: DatabaseSync, version: string): void {
   const rows = d
     .prepare(
-      `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
+      `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score,
+              u.avatar_url, u.provider, u.github_id, u.github_login
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL AND s.challenge_id = 'classic' AND s.season_id = 'all-time'
        GROUP BY s.user_id
        ORDER BY score DESC LIMIT 50`,
     )
-    .all() as unknown as { name: string; score: number }[];
+    .all() as unknown as {
+    name: string;
+    score: number;
+    avatar_url: string | null;
+    provider: string;
+    github_id: number | null;
+    github_login: string;
+  }[];
+  const payload = rows.map((r) => ({
+    name: r.name,
+    score: r.score,
+    avatar: userAvatarUrl(r),
+  }));
   d.prepare(
     'INSERT OR REPLACE INTO leaderboard_snapshots (version, payload, created_at) VALUES (?, ?, ?)',
-  ).run(version, JSON.stringify(rows), Date.now());
+  ).run(version, JSON.stringify(payload), Date.now());
 }
 
 export function listLeaderboardSnapshots(): LeaderboardSnapshotRow[] {
@@ -380,20 +404,30 @@ export function userRank(
   login: string,
   challengeId = 'classic',
   seasonId = 'all-time',
-): { name: string; score: number; rank: number } | null {
+): { name: string; score: number; rank: number; avatar: string | null } | null {
   const d = getDb();
   const row = d
     .prepare(
-      `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
+      `SELECT COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score,
+              u.avatar_url, u.provider, u.github_id, u.github_login
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE COALESCE(u.display_name, u.github_login) = ? AND s.score IS NOT NULL${NEW_VALIDATION_FILTER}
          AND s.challenge_id = ? AND s.season_id = ?
        GROUP BY s.user_id`,
     )
-    .get(login, challengeId, seasonId) as unknown as { name: string; score: number } | undefined;
+    .get(login, challengeId, seasonId) as unknown as
+    | {
+        name: string;
+        score: number;
+        avatar_url: string | null;
+        provider: string;
+        github_id: number | null;
+        github_login: string;
+      }
+    | undefined;
   if (!row) return null;
   const rank = singleRankForScore(row.score, challengeId, seasonId);
-  return { name: row.name, score: row.score, rank };
+  return { name: row.name, score: row.score, rank, avatar: userAvatarUrl(row) };
 }
 
 /** 按用户 id 查询其最佳成绩与竞争排名 (当前登录者排行榜粘性行使用) */
@@ -401,7 +435,7 @@ export function userRankById(
   userId: number,
   challengeId = 'classic',
   seasonId = 'all-time',
-): { name: string; score: number; rank: number } | null {
+): { name: string; score: number; rank: number; avatar: string | null } | null {
   const best = getSingleBest(userId, challengeId, seasonId);
   if (!best) return null;
   const user = getUserById(userId);
@@ -410,6 +444,7 @@ export function userRankById(
     name: userDisplayName(user),
     score: best.bestScore,
     rank: singleRankForScore(best.bestScore, challengeId, seasonId),
+    avatar: userAvatarUrl(user),
   };
 }
 
@@ -630,10 +665,11 @@ export function leaderboard(
   limit = 50,
   challengeId = 'classic',
   seasonId = 'all-time',
-): { user_id: number; name: string; score: number }[] {
-  return getDb()
+): { user_id: number; name: string; score: number; avatar: string | null }[] {
+  const rows = getDb()
     .prepare(
-      `SELECT u.id AS user_id, COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score
+      `SELECT u.id AS user_id, COALESCE(u.display_name, u.github_login) AS name, MAX(s.score) AS score,
+              u.avatar_url, u.provider, u.github_id, u.github_login
        FROM single_submissions s JOIN users u ON u.id = s.user_id
        WHERE s.score IS NOT NULL${NEW_VALIDATION_FILTER}
          AND s.challenge_id = ? AND s.season_id = ?
@@ -644,7 +680,17 @@ export function leaderboard(
     user_id: number;
     name: string;
     score: number;
+    avatar_url: string | null;
+    provider: string;
+    github_id: number | null;
+    github_login: string;
   }[];
+  return rows.map((r) => ({
+    user_id: r.user_id,
+    name: r.name,
+    score: r.score,
+    avatar: userAvatarUrl(r),
+  }));
 }
 
 /** 指定挑战/赛期内, 某用户的最佳成绩与提交次数 */

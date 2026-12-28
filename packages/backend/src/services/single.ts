@@ -203,6 +203,7 @@ export function singleLeaderboard(userId: number | null) {
       name: e.name,
       score: e.score,
       rank,
+      avatar: e.avatar,
       me: e.user_id === userId,
     };
   });

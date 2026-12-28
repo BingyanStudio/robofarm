@@ -189,9 +189,15 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
     else toast(`验证完成, 得分: ${r.score}`);
   }
 
-  type LbEntry = { name: string; score: number; me?: boolean; rank?: number };
+  type LbEntry = {
+    name: string;
+    score: number;
+    me?: boolean;
+    rank?: number;
+    avatar?: string | null;
+  };
   type LbTab = { version: string; entries: LbEntry[]; current?: boolean };
-  type LbViewer = { name: string; score: number; rank: number };
+  type LbViewer = { name: string; score: number; rank: number; avatar?: string | null };
 
   function showLeaderboard(): void {
     void (async () => {
@@ -251,7 +257,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         meFooter.replaceChildren(...rowContents(viewer.rank, viewer.name, viewer.score, true));
       }
 
-      function avatarTile(name: string, size = 40): HTMLElement {
+      function avatarTile(name: string, avatar: string | null | undefined, size = 40): HTMLElement {
         let h = 0;
         for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
         const letter = (): HTMLElement =>
@@ -260,17 +266,22 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
             text: (name[0] ?? '?').toUpperCase(),
             style: `width:${size}px;height:${size}px;background:hsl(${h} 42% 38%)`,
           });
-        // 优先 GitHub 头像 (按用户名拉取), 加载失败 (无账号/网络错误) 回退到字母块
-        if (LB_AVATAR_FAILED.has(name)) return letter();
+        // 优先使用后端返回的头像 URL (HUSTAPP picture / GitHub 头像); 旧快照无字段时回退按 GitHub 用户名拉取
+        const src =
+          avatar !== undefined
+            ? avatar
+            : `https://github.com/${encodeURIComponent(name)}.png?size=${size * 2}`;
+        if (!src) return letter();
+        if (LB_AVATAR_FAILED.has(src)) return letter();
         const img = el('img', {
           class: 'lb-avatar lb-avatar-img',
-          src: `https://github.com/${encodeURIComponent(name)}.png?size=${size * 2}`,
+          src,
           alt: name,
           loading: 'lazy',
           referrerpolicy: 'no-referrer',
           style: `width:${size}px;height:${size}px`,
           onerror: () => {
-            LB_AVATAR_FAILED.add(name);
+            LB_AVATAR_FAILED.add(src);
             img.replaceWith(letter());
           },
         }) as HTMLImageElement;
@@ -355,7 +366,7 @@ export function singleScreen(root: HTMLElement): (() => void) | void {
         order.forEach((r) => {
           const person = el('div', { class: 'lb-podium__person' }, [
             el('div', { class: 'lb-podium__head' }, [
-              avatarTile(r.name, r.rank === 1 ? 52 : 44),
+              avatarTile(r.name, r.avatar, r.rank === 1 ? 52 : 44),
               el('div', { class: 'lb-podium__medal', text: ['🥇', '🥈', '🥉'][r.rank - 1] }),
             ]),
             el('div', { class: 'lb-podium__name', text: r.name }),
