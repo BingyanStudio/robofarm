@@ -19,6 +19,16 @@ export interface UpdateEntry {
 /** Update log (from newest to oldest) */
 export const UPDATE_LOG: UpdateEntry[] = [
   {
+    version: '3.1.4',
+    title: 'v3.1.4',
+    items: [
+      '## Bug 修复',
+      '修复使用 HUSTAPP 登录时排行榜头像无法加载的问题: 排行榜接口现在返回账号保存的头像 URL, 领奖台不再按用户名猜测 GitHub 头像',
+      '顶部栏与个人信息页头像加载失败时回退为首字母色块; 旧排行榜历史快照也会补齐当前账号头像',
+      'esbuild.wasm 与 esbuild-wasm JS 版本不匹配时提前给出明确错误 (如 0.25.12 与 0.28.2 混用), 远端版本不匹配时自动回退本地匹配副本',
+    ],
+  },
+  {
     version: '3.1.3',
     title: 'v3.1.3',
     items: [
